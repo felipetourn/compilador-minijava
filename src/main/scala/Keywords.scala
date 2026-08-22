@@ -9,7 +9,7 @@ object Keywords:
     "boolean" -> TokenType.KW_BOOLEAN,
     "char" -> TokenType.KW_CHAR,
     "int" -> TokenType.KW_INT,
-    "float" -> TokenType.KW_FLOAT,  // TODO preguntar
+    "float" -> TokenType.KW_FLOAT, // TODO preguntar
     "void" -> TokenType.KW_VOID,
     "public" -> TokenType.KW_PUBLIC,
     "if" -> TokenType.KW_IF,
@@ -24,5 +24,5 @@ object Keywords:
     "false" -> TokenType.KW_FALSE,
   )
 
-  def get(lexeme : String): Option[TokenType] =
+  def get(lexeme: String): Option[TokenType] =
     keywordMap.get(lexeme)

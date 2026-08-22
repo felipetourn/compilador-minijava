@@ -1,8 +1,10 @@
+
 import scala.annotation.tailrec
 
 class Lexer {
   private var lexeme: String = ""
-  private val sourceManager: SourceManager = new SourceManagerImpl()
+  private var tokenLine = 1
+  private val sourceManager: SourceManager = new EfficientSourceManager()
   private var actualCharacter: Char = SourceManager.END_OF_FILE
   private val MAX_INT_DIGITS = 9
 
@@ -26,12 +28,23 @@ class Lexer {
   @tailrec
   private def handleStart(): Token =
     actualCharacter match
-      case SourceManager.END_OF_FILE => lexeme = "$"; handleFinish(TokenType.EOF);
-      case '/' => updateLexeme(); updateActualCharacter(); handleSlash();
-      case c if c.isWhitespace => updateActualCharacter(); handleStart();
+      case SourceManager.END_OF_FILE =>
+        tokenLine=sourceManager.getLineNumber
+        lexeme = "$"
+        handleFinish(TokenType.EOF);
+      case c if c.isWhitespace =>
+        updateActualCharacter()
+        handleStart()
+      case _ =>
+        tokenLine = sourceManager.getLineNumber
+        handleTokenStart()
+
+  private def handleTokenStart(): Token =
+    actualCharacter match
       case c if c.isDigit => updateLexeme(); updateActualCharacter(); handleNumber(1);
       case c if c.isUpper => updateLexeme(); updateActualCharacter(); handleUpperStart();
       case c if c.isLower => updateLexeme(); updateActualCharacter(); handleMetVarIdentifier();
+      case '/' => updateLexeme(); updateActualCharacter(); handleSlash();
       case '"' => updateLexeme(); updateActualCharacter(); handleString();
       case '\'' => updateLexeme(); updateActualCharacter(); handleChar();
       case '(' => singleCharToken(TokenType.LPAREN)
@@ -61,7 +74,7 @@ class Lexer {
   @tailrec
   private def handleNumber(digits: Int): Token =
     actualCharacter match
-      case c if c.isDigit => updateLexeme(); updateActualCharacter(); handleNumber(digits+1)
+      case c if c.isDigit => updateLexeme(); updateActualCharacter(); handleNumber(digits + 1)
       case '.' => updateLexeme(); updateActualCharacter(); handleFloatDot();
       case 'e' | 'E' => updateLexeme(); updateActualCharacter(); handleExponentStart();
       case 'f' | 'F' => updateLexeme(); updateActualCharacter(); handleFinish(TokenType.FLOAT)
@@ -144,9 +157,9 @@ class Lexer {
       updateActualCharacter()
       handleMetVarIdentifier()
     } else {
-        Keywords.get(lexeme) match
-          case Some(kw) => handleFinish(kw)
-          case None     => handleFinish(TokenType.METVAR_IDENTIFIER)
+      Keywords.get(lexeme) match
+        case Some(kw) => handleFinish(kw)
+        case None => handleFinish(TokenType.METVAR_IDENTIFIER)
     }
 
   // Comentarios
@@ -258,10 +271,10 @@ class Lexer {
       case _ => handleError("Another | expected")
 
   private def handleError(message: String): Nothing =
-    throw LexicalException(lexeme, sourceManager.getLineNumber, message)
+    throw LexicalException(lexeme, tokenLine, message)
 
   private def handleFinish(tokenType: TokenType): Token =
-    new Token(tokenType, lexeme, sourceManager.getLineNumber)
+    Token(tokenType, lexeme, tokenLine)
 
   private def singleCharToken(t: TokenType): Token =
     updateLexeme()

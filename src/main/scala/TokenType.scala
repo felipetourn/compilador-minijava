@@ -1,7 +1,7 @@
 enum TokenType(val display: String):
   case CLASS_IDENTIFIER extends TokenType("idClase")
   case GEN_IDENTIFIER extends TokenType("idGen")
-  case METVAR_IDENTIFIER extends TokenType("IdMetVar")
+  case METVAR_IDENTIFIER extends TokenType("idMetVar")
 
   case INTEGER extends TokenType("intLiteral")
   case FLOAT extends TokenType("floatLiteral")
@@ -63,4 +63,4 @@ enum TokenType(val display: String):
   case DOT extends TokenType(".")
   case COLON extends TokenType(":")
 
-  case EOF extends TokenType("$")
+  case EOF extends TokenType("EOF")

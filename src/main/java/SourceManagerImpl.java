@@ -3,7 +3,7 @@
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 
-public class SourceManagerImpl implements SourceManager{
+public class SourceManagerImpl implements SourceManager {
     private BufferedReader reader;
     private String currentLine;
     private int lineNumber;
@@ -35,14 +35,14 @@ public class SourceManagerImpl implements SourceManager{
     public char getNextChar() throws IOException {
         char currentChar = ' ';
 
-        if(mustReadNextLine) {
+        if (mustReadNextLine) {
             currentLine = reader.readLine();
             lineNumber++;
             lineIndexNumber = 0;
             mustReadNextLine = false;
         }
 
-        if(lineIndexNumber < currentLine.length()) {
+        if (lineIndexNumber < currentLine.length()) {
             currentChar = currentLine.charAt(lineIndexNumber);
             lineIndexNumber++;
         } else if (reader.ready()) {
