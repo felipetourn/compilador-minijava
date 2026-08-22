@@ -1,0 +1,273 @@
+import scala.annotation.tailrec
+
+class Lexer {
+  private var lexeme: String = ""
+  private val sourceManager: SourceManager = new SourceManagerImpl()
+  private var actualCharacter: Char = SourceManager.END_OF_FILE
+  private val MAX_INT_DIGITS = 9
+
+  def open(path: String): Unit =
+    sourceManager.open(path)
+    actualCharacter = sourceManager.getNextChar
+
+  def nextToken(): Token = {
+    lexeme = ""
+    handleStart()
+  }
+
+  private def updateLexeme(): Unit =
+    lexeme += actualCharacter
+
+  private def updateActualCharacter(): Char = {
+    actualCharacter = sourceManager.getNextChar
+    actualCharacter
+  }
+
+  @tailrec
+  private def handleStart(): Token =
+    actualCharacter match
+      case SourceManager.END_OF_FILE => lexeme = "$"; handleFinish(TokenType.EOF);
+      case '/' => updateLexeme(); updateActualCharacter(); handleSlash();
+      case c if c.isWhitespace => updateActualCharacter(); handleStart();
+      case c if c.isDigit => updateLexeme(); updateActualCharacter(); handleNumber(1);
+      case c if c.isUpper => updateLexeme(); updateActualCharacter(); handleUpperStart();
+      case c if c.isLower => updateLexeme(); updateActualCharacter(); handleMetVarIdentifier();
+      case '"' => updateLexeme(); updateActualCharacter(); handleString();
+      case '\'' => updateLexeme(); updateActualCharacter(); handleChar();
+      case '(' => singleCharToken(TokenType.LPAREN)
+      case ')' => singleCharToken(TokenType.RPAREN)
+      case '{' => singleCharToken(TokenType.LBRACE)
+      case '}' => singleCharToken(TokenType.RBRACE)
+      case '[' => singleCharToken(TokenType.LBRACKET)
+      case ']' => singleCharToken(TokenType.RBRACKET)
+      case ';' => singleCharToken(TokenType.SEMICOLON)
+      case ',' => singleCharToken(TokenType.COMMA)
+      case '.' => singleCharToken(TokenType.DOT)
+      case ':' => singleCharToken(TokenType.COLON)
+      case '*' => singleCharToken(TokenType.TIMES)
+      case '%' => singleCharToken(TokenType.MODULO)
+      case '=' => updateLexeme(); updateActualCharacter(); handleEquals()
+      case '!' => updateLexeme(); updateActualCharacter(); handleNot()
+      case '<' => updateLexeme(); updateActualCharacter(); handleLess()
+      case '>' => updateLexeme(); updateActualCharacter(); handleGreater()
+      case '+' => updateLexeme(); updateActualCharacter(); handlePlus()
+      case '-' => updateLexeme(); updateActualCharacter(); handleMinus()
+      case '&' => updateLexeme(); updateActualCharacter(); handleAmpersand()
+      case '|' => updateLexeme(); updateActualCharacter(); handlePipe()
+      case _ => updateLexeme(); handleError("Invalid symbol");
+
+  // Numeros
+
+  @tailrec
+  private def handleNumber(digits: Int): Token =
+    actualCharacter match
+      case c if c.isDigit => updateLexeme(); updateActualCharacter(); handleNumber(digits+1)
+      case '.' => updateLexeme(); updateActualCharacter(); handleFloatDot();
+      case 'e' | 'E' => updateLexeme(); updateActualCharacter(); handleExponentStart();
+      case 'f' | 'F' => updateLexeme(); updateActualCharacter(); handleFinish(TokenType.FLOAT)
+      case _ => if (digits > MAX_INT_DIGITS) handleError("Integer literal exceeds the 9 digit limit") else handleFinish(TokenType.INTEGER)
+
+  private def handleFloatDot(): Token =
+    if (actualCharacter.isDigit) {
+      updateLexeme()
+      updateActualCharacter()
+      handleFloatDigits()
+    } else {
+      handleError("A digit is expected after the decimal dot")
+    }
+
+  @tailrec
+  private def handleFloatDigits(): Token =
+    actualCharacter match
+      case c if c.isDigit => updateLexeme(); updateActualCharacter(); handleFloatDigits()
+      case 'e' | 'E' => updateLexeme(); updateActualCharacter(); handleExponentStart();
+      case 'f' | 'F' => updateLexeme(); updateActualCharacter(); handleFinish(TokenType.FLOAT)
+      case _ => handleFinish(TokenType.FLOAT)
+
+  private def handleExponentStart(): Token =
+    if (actualCharacter == '+' || actualCharacter == '-') {
+      updateLexeme();
+      updateActualCharacter();
+      handleExponentRequiredDigit()
+    } else {
+      handleExponentRequiredDigit()
+    }
+
+  private def handleExponentRequiredDigit(): Token =
+    if (actualCharacter.isDigit) {
+      updateLexeme();
+      updateActualCharacter();
+      handleExponentDigits()
+    } else {
+      handleError("A digit was expected after the exponent")
+    }
+
+  @tailrec
+  private def handleExponentDigits(): Token =
+    if (actualCharacter.isDigit) {
+      updateLexeme();
+      updateActualCharacter();
+      handleExponentDigits()
+    } else if (actualCharacter == 'f' || actualCharacter == 'F') {
+      updateLexeme();
+      updateActualCharacter();
+      handleFinish(TokenType.FLOAT)
+    } else {
+      handleFinish(TokenType.FLOAT)
+    }
+
+  // Identificadores
+
+  private def handleUpperStart(): Token =
+    if (isIdPart(actualCharacter)) {
+      updateLexeme()
+      updateActualCharacter()
+      handleClassIdentifier()
+    } else {
+      handleFinish(TokenType.GEN_IDENTIFIER)
+    }
+
+  @tailrec
+  private def handleClassIdentifier(): Token =
+    if (isIdPart(actualCharacter)) {
+      updateLexeme()
+      updateActualCharacter()
+      handleClassIdentifier()
+    } else {
+      handleFinish(TokenType.CLASS_IDENTIFIER)
+    }
+
+  @tailrec
+  private def handleMetVarIdentifier(): Token =
+    if (isIdPart(actualCharacter)) {
+      updateLexeme()
+      updateActualCharacter()
+      handleMetVarIdentifier()
+    } else {
+        Keywords.get(lexeme) match
+          case Some(kw) => handleFinish(kw)
+          case None     => handleFinish(TokenType.METVAR_IDENTIFIER)
+    }
+
+  // Comentarios
+
+  private def handleSlash(): Token =
+    actualCharacter match
+      case '/' => updateActualCharacter(); handleLineComment();
+      case '*' => updateActualCharacter(); handleMultilineComment();
+      case _ => handleFinish(TokenType.DIVIDE);
+
+  @tailrec
+  private def handleLineComment(): Token =
+    actualCharacter match
+      case SourceManager.END_OF_FILE => lexeme = ""; handleStart();
+      case '\n' => updateActualCharacter(); lexeme = ""; handleStart();
+      case _ => updateActualCharacter(); handleLineComment();
+
+  @tailrec
+  private def handleMultilineComment(): Token =
+    actualCharacter match
+      case SourceManager.END_OF_FILE => handleError("Open multiline comment");
+      case '*' => updateActualCharacter(); handleMultilineCommentStar()
+      case _ => updateActualCharacter(); handleMultilineComment()
+
+  @tailrec
+  private def handleMultilineCommentStar(): Token =
+    actualCharacter match
+      case SourceManager.END_OF_FILE => handleError("Open multiline comment");
+      case '/' => updateActualCharacter(); lexeme = ""; handleStart();
+      case '*' => updateActualCharacter(); handleMultilineCommentStar()
+      case _ => updateActualCharacter(); handleMultilineComment();
+
+  // Strings y chars
+
+  @tailrec
+  private def handleString(): Token =
+    actualCharacter match
+      case '"' => singleCharToken(TokenType.STRING);
+      case SourceManager.END_OF_FILE => handleError("Open string at the end of the file");
+      case '\n' => handleError("Open string at the end of the line");
+      case '\\' => updateLexeme(); updateActualCharacter(); handleStringEscape();
+      case _ => updateLexeme(); updateActualCharacter(); handleString();
+
+  private def handleStringEscape(): Token =
+    actualCharacter match
+      case SourceManager.END_OF_FILE => handleError("Incomplete string escape at the end of the file");
+      case '\n' => handleError("Incomplete string escape at the end of the line");
+      case _ => updateLexeme(); updateActualCharacter(); handleString();
+
+  private def handleChar(): Token =
+    actualCharacter match
+      case SourceManager.END_OF_FILE => handleError("Open character at the end of the file");
+      case '\n' => handleError("Open character at the end of the line")
+      case '\'' => handleError("Empty character")
+      case '\\' => updateLexeme(); updateActualCharacter(); handleCharEscape()
+      case _ => updateLexeme(); updateActualCharacter(); handleCharClose()
+
+  private def handleCharEscape(): Token =
+    actualCharacter match
+      case SourceManager.END_OF_FILE => handleError("Incomplete character escape at the end of the file")
+      case '\n' => handleError("Incomplete character escape at the end of the line")
+      case _ => updateLexeme(); updateActualCharacter(); handleCharClose()
+
+  private def handleCharClose(): Token =
+    actualCharacter match
+      case '\'' => singleCharToken(TokenType.CHAR)
+      case _ => handleError("Closing single quote")
+
+  // Operadores
+
+  private def handleEquals(): Token =
+    actualCharacter match
+      case '=' => singleCharToken(TokenType.EQUAL_EQUAL);
+      case _ => handleFinish(TokenType.ASSIGN);
+
+  private def handleNot(): Token =
+    actualCharacter match
+      case '=' => singleCharToken(TokenType.NOT_EQUAL);
+      case _ => handleFinish(TokenType.NOT);
+
+  private def handleLess(): Token =
+    actualCharacter match
+      case '=' => singleCharToken(TokenType.LESS_EQUAL);
+      case _ => handleFinish(TokenType.LESS);
+
+  private def handleGreater(): Token =
+    actualCharacter match
+      case '=' => singleCharToken(TokenType.GREATER_EQUAL);
+      case _ => handleFinish(TokenType.GREATER);
+
+  private def handlePlus(): Token =
+    actualCharacter match
+      case '+' => singleCharToken(TokenType.INCREMENT);
+      case _ => handleFinish(TokenType.PLUS);
+
+  private def handleMinus(): Token =
+    actualCharacter match
+      case '-' => singleCharToken(TokenType.DECREMENT);
+      case _ => handleFinish(TokenType.MINUS);
+
+  private def handleAmpersand(): Token =
+    actualCharacter match
+      case '&' => singleCharToken(TokenType.AND)
+      case _ => handleError("Another & expected")
+
+  private def handlePipe(): Token =
+    actualCharacter match
+      case '|' => singleCharToken(TokenType.OR)
+      case _ => handleError("Another | expected")
+
+  private def handleError(message: String): Nothing =
+    throw LexicalException(lexeme, sourceManager.getLineNumber, message)
+
+  private def handleFinish(tokenType: TokenType): Token =
+    new Token(tokenType, lexeme, sourceManager.getLineNumber)
+
+  private def singleCharToken(t: TokenType): Token =
+    updateLexeme()
+    updateActualCharacter()
+    handleFinish(t)
+
+  private def isIdPart(c: Char): Boolean =
+    c.isLetter || c.isDigit || c == '_'
+}
