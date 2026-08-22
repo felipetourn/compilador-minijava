@@ -8,20 +8,25 @@ object Main:
       return
 
     val lexer = Lexer()
+    var errorCount = 0
     try
       lexer.open(args(0))
-      var token = lexer.nextToken()
-      while token.tokenType != TokenType.EOF do
-        printToken(token)
-        token = lexer.nextToken()
-      printToken(token)
+      var keepGoing = true
+      while keepGoing do
+        try
+          val token = lexer.nextToken()
+          printToken(token)
+          if token.tokenType == TokenType.EOF then keepGoing = false
+        catch
+          case e: LexicalException =>
+            errorCount += 1
+            System.out.println(s"Lexic error in line ${e.line}: ${e.lexeme} ${e.getMessage}")
+            System.out.println(s"Detail: ${e.lineText}")
+            System.out.println(" " * (7 + e.column) + "^")
+            System.out.println(s"[Error:${e.lexeme}|${e.line}]")
       System.out.println()
-      System.out.println("[SinErrores]")
+      if errorCount == 0 then System.out.println("[SinErrores]")
     catch
-      case e: LexicalException =>
-        System.out.println(s"Lexic error in line ${e.line}: ${e.lexeme} ${e.getMessage}")
-        System.out.println()
-        System.out.println(s"[Error:${e.lexeme}|${e.line}]")
       case e: java.io.FileNotFoundException =>
         System.out.println(s"Can't open file: ${args(0)}")
       case e: java.io.IOException =>

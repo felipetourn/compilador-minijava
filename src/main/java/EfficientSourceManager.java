@@ -2,10 +2,11 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 
 public class EfficientSourceManager implements SourceManager {
-    private Reader reader;
+    protected Reader reader;
     private int lineNumber;
-    private int pendingChar;
+    protected int pendingChar;
     private boolean endReached;
+    protected java.util.ArrayDeque<Integer> pending = new java.util.ArrayDeque<>();
 
     public EfficientSourceManager(){
         lineNumber = 1;
@@ -60,13 +61,15 @@ public class EfficientSourceManager implements SourceManager {
         return (char) c;
     }
 
-    private int readRaw() throws IOException {
-        if (pendingChar != -1) {
-            int c = pendingChar;
-            pendingChar = -1;
-            return c;
+    protected int readRaw() throws IOException {
+        if (!pending.isEmpty()) {
+            return pending.poll();
         }
         return reader.read();
+    }
+
+    protected void pushBack(int c) {
+        pending.addLast(c);
     }
 
     @Override

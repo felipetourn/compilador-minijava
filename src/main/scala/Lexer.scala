@@ -4,7 +4,8 @@ import scala.annotation.tailrec
 class Lexer {
   private var lexeme: String = ""
   private var tokenLine = 1
-  private val sourceManager: SourceManager = new EfficientSourceManager()
+  private var tokenColumn = 1
+  private val sourceManager: DetailedSourceManager = new DetailedEfficientSourceManager()
   private var actualCharacter: Char = SourceManager.END_OF_FILE
   private val MAX_INT_DIGITS = 9
 
@@ -30,6 +31,7 @@ class Lexer {
     actualCharacter match
       case SourceManager.END_OF_FILE =>
         tokenLine=sourceManager.getLineNumber
+        tokenColumn = sourceManager.getColumnNumber
         lexeme = "$"
         handleFinish(TokenType.EOF);
       case c if c.isWhitespace =>
@@ -37,6 +39,7 @@ class Lexer {
         handleStart()
       case _ =>
         tokenLine = sourceManager.getLineNumber
+        tokenColumn = sourceManager.getColumnNumber
         handleTokenStart()
 
   private def handleTokenStart(): Token =
@@ -67,7 +70,7 @@ class Lexer {
       case '-' => updateLexeme(); updateActualCharacter(); handleMinus()
       case '&' => updateLexeme(); updateActualCharacter(); handleAmpersand()
       case '|' => updateLexeme(); updateActualCharacter(); handlePipe()
-      case _ => updateLexeme(); handleError("Invalid symbol");
+      case _ => updateLexeme(); updateActualCharacter(); handleError("Invalid symbol");
 
   // Numeros
 
@@ -213,7 +216,7 @@ class Lexer {
     actualCharacter match
       case SourceManager.END_OF_FILE => handleError("Open character at the end of the file");
       case '\n' => handleError("Open character at the end of the line")
-      case '\'' => handleError("Empty character")
+      case '\'' => updateLexeme(); updateActualCharacter(); handleError("Empty character")
       case '\\' => updateLexeme(); updateActualCharacter(); handleCharEscape()
       case _ => updateLexeme(); updateActualCharacter(); handleCharClose()
 
@@ -226,7 +229,7 @@ class Lexer {
   private def handleCharClose(): Token =
     actualCharacter match
       case '\'' => singleCharToken(TokenType.CHAR)
-      case _ => handleError("Closing single quote")
+      case _ => updateActualCharacter(); handleError("Closing single quote")
 
   // Operadores
 
@@ -263,15 +266,15 @@ class Lexer {
   private def handleAmpersand(): Token =
     actualCharacter match
       case '&' => singleCharToken(TokenType.AND)
-      case _ => handleError("Another & expected")
+      case _ => updateActualCharacter(); handleError("Another & expected")
 
   private def handlePipe(): Token =
     actualCharacter match
       case '|' => singleCharToken(TokenType.OR)
-      case _ => handleError("Another | expected")
+      case _ => updateActualCharacter(); handleError("Another | expected")
 
   private def handleError(message: String): Nothing =
-    throw LexicalException(lexeme, tokenLine, message)
+    throw LexicalException(lexeme, tokenLine, tokenColumn, sourceManager.getCurrentLineText, message)
 
   private def handleFinish(tokenType: TokenType): Token =
     Token(tokenType, lexeme, tokenLine)
