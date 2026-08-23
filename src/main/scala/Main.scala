@@ -3,6 +3,7 @@ import java.nio.charset.StandardCharsets
 
 object Main:
   def main(args: Array[String]): Unit =
+    System.setOut(new PrintStream(System.out, true, StandardCharsets.UTF_8))
     if args.length != 1 then
       System.out.println("Use: java -jar Compilador.jar <source-file>")
       return

@@ -3,6 +3,7 @@ import scala.annotation.tailrec
 
 class Lexer {
   private var lexeme: String = ""
+  private var tokenValue = ""
   private var tokenLine = 1
   private var tokenColumn = 1
   private val sourceManager: DetailedSourceManager = new DetailedEfficientSourceManager()
@@ -15,10 +16,15 @@ class Lexer {
 
   def nextToken(): Token = {
     lexeme = ""
+    tokenValue = ""
     handleStart()
   }
 
   private def updateLexeme(): Unit =
+    lexeme += actualCharacter
+    tokenValue += actualCharacter
+
+  private def updateLexemeOnly(): Unit =
     lexeme += actualCharacter
 
   private def updateActualCharacter(): Char = {
@@ -203,33 +209,82 @@ class Lexer {
       case '"' => singleCharToken(TokenType.STRING);
       case SourceManager.END_OF_FILE => handleError("Open string at the end of the file");
       case '\n' => handleError("Open string at the end of the line");
-      case '\\' => updateLexeme(); updateActualCharacter(); handleStringEscape();
+      case '\\' => updateLexemeOnly(); updateActualCharacter(); handleStringEscape();
       case _ => updateLexeme(); updateActualCharacter(); handleString();
 
   private def handleStringEscape(): Token =
     actualCharacter match
       case SourceManager.END_OF_FILE => handleError("Incomplete string escape at the end of the file");
       case '\n' => handleError("Incomplete string escape at the end of the line");
-      case _ => updateLexeme(); updateActualCharacter(); handleString();
+      case 'u' => updateLexemeOnly(); updateActualCharacter(); handleUnicodeEscape(0, 0, handleString);
+      case _ =>
+        lexeme += actualCharacter
+        tokenValue += interpretEscape(actualCharacter)
+        updateActualCharacter()
+        handleString()
 
   private def handleChar(): Token =
     actualCharacter match
       case SourceManager.END_OF_FILE => handleError("Open character at the end of the file");
       case '\n' => handleError("Open character at the end of the line")
       case '\'' => updateLexeme(); updateActualCharacter(); handleError("Empty character")
-      case '\\' => updateLexeme(); updateActualCharacter(); handleCharEscape()
+      case '\\' => updateLexemeOnly(); updateActualCharacter(); handleCharEscape()
+      case c if Character.isHighSurrogate(c) =>
+        updateLexeme()
+        updateActualCharacter()
+        if Character.isLowSurrogate(actualCharacter) then
+          updateLexeme(); updateActualCharacter(); handleCharClose()
+        else handleError("Invalid surrogate pair")
       case _ => updateLexeme(); updateActualCharacter(); handleCharClose()
 
   private def handleCharEscape(): Token =
     actualCharacter match
       case SourceManager.END_OF_FILE => handleError("Incomplete character escape at the end of the file")
       case '\n' => handleError("Incomplete character escape at the end of the line")
-      case _ => updateLexeme(); updateActualCharacter(); handleCharClose()
+      case 'u' => updateLexemeOnly(); updateActualCharacter(); handleUnicodeEscape(0, 0, handleCharClose)
+      case _ =>
+        lexeme += actualCharacter
+        tokenValue += interpretEscape(actualCharacter)
+        updateActualCharacter()
+        handleCharClose()
 
   private def handleCharClose(): Token =
     actualCharacter match
       case '\'' => singleCharToken(TokenType.CHAR)
       case _ => updateActualCharacter(); handleError("Closing single quote")
+
+  private def interpretEscape(c: Char): Char =
+    c match
+      case 'n' => '\n'
+      case 't' => '\t'
+      case 'r' => '\r'
+      case 'b' => '\b'
+      case 'f' => '\f'
+      case '0' => '\u0000'
+      case other => other
+
+  //Unicode
+
+  @tailrec
+  private def handleUnicodeEscape(digits: Int, value: Int, continuation: () => Token): Token =
+    if digits == 4 then {
+      tokenValue += value.toChar
+      continuation()
+    } else {
+      val d = hexValue(actualCharacter)
+      if d < 0 then handleError("Invalid unicode escape sequence")
+      else {
+        updateLexemeOnly()
+        updateActualCharacter()
+        handleUnicodeEscape(digits + 1, value * 16 + d, continuation)
+      }
+    }
+
+  private def hexValue(c: Char): Int =
+    if c >= '0' && c <= '9' then c - '0'
+    else if c >= 'a' && c <= 'f' then c - 'a' + 10
+    else if c >= 'A' && c <= 'F' then c - 'A' + 10
+    else -1
 
   // Operadores
 
@@ -277,7 +332,7 @@ class Lexer {
     throw LexicalException(lexeme, tokenLine, tokenColumn, sourceManager.getCurrentLineText, message)
 
   private def handleFinish(tokenType: TokenType): Token =
-    Token(tokenType, lexeme, tokenLine)
+    Token(tokenType, lexeme, tokenLine, tokenValue)
 
   private def singleCharToken(t: TokenType): Token =
     updateLexeme()

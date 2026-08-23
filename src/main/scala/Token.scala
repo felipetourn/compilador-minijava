@@ -1,2 +1,2 @@
 
-case class Token(tokenType: TokenType, lexeme: String, line: Int)
+case class Token(tokenType: TokenType, lexeme: String, line: Int, value: String = "")
