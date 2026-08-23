@@ -36,7 +36,7 @@ class Lexer {
   private def handleStart(): Token =
     actualCharacter match
       case SourceManager.END_OF_FILE =>
-        tokenLine=sourceManager.getLineNumber
+        tokenLine = sourceManager.getLineNumber
         tokenColumn = sourceManager.getColumnNumber
         lexeme = "$"
         handleFinish(TokenType.EOF);
@@ -233,7 +233,9 @@ class Lexer {
         updateLexeme()
         updateActualCharacter()
         if Character.isLowSurrogate(actualCharacter) then
-          updateLexeme(); updateActualCharacter(); handleCharClose()
+          updateLexeme();
+          updateActualCharacter();
+          handleCharClose()
         else handleError("Invalid surrogate pair")
       case _ => updateLexeme(); updateActualCharacter(); handleCharClose()
 

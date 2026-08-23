@@ -57,7 +57,7 @@ public class DetailedEfficientSourceManager extends EfficientSourceManager imple
             consumed.add(c);
             c = readRaw();
         }
-        
+
         if (c != -1) {
             consumed.add(c);
         }
@@ -65,7 +65,7 @@ public class DetailedEfficientSourceManager extends EfficientSourceManager imple
         for (int ch : consumed) {
             pushBack(ch);
         }
-        
+
         return full.toString();
     }
 }

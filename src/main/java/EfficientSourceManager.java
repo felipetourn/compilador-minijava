@@ -8,7 +8,7 @@ public class EfficientSourceManager implements SourceManager {
     private boolean endReached;
     protected java.util.ArrayDeque<Integer> pending = new java.util.ArrayDeque<>();
 
-    public EfficientSourceManager(){
+    public EfficientSourceManager() {
         lineNumber = 1;
         pendingChar = -1;
         endReached = false;
@@ -26,14 +26,14 @@ public class EfficientSourceManager implements SourceManager {
 
     @Override
     public void close() throws IOException {
-        if(reader != null){
+        if (reader != null) {
             reader.close();
         }
     }
 
     @Override
     public char getNextChar() throws IOException {
-        if (endReached){
+        if (endReached) {
             return END_OF_FILE;
         }
 
@@ -41,12 +41,12 @@ public class EfficientSourceManager implements SourceManager {
 
         switch (c) {
             case -1: {
-                endReached=true;
+                endReached = true;
                 return END_OF_FILE;
             }
             case '\r': {
                 int next = readRaw();
-                if(next != '\n' && next != -1){
+                if (next != '\n' && next != -1) {
                     pendingChar = next;
                 }
                 lineNumber++;
