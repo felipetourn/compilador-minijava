@@ -50,9 +50,9 @@ class Lexer {
 
   private def handleTokenStart(): Token =
     actualCharacter match
-      case c if c.isDigit => updateLexeme(); updateActualCharacter(); handleNumber(1);
-      case c if c.isUpper => updateLexeme(); updateActualCharacter(); handleUpperStart();
-      case c if c.isLower => updateLexeme(); updateActualCharacter(); handleMetVarIdentifier();
+      case c if isAsciiDigit(c) => updateLexeme(); updateActualCharacter(); handleNumber(1);
+      case c if isAsciiUpper(c) => updateLexeme(); updateActualCharacter(); handleUpperStart();
+      case c if isAsciiLower(c) => updateLexeme(); updateActualCharacter(); handleMetVarIdentifier();
       case '/' => updateLexeme(); updateActualCharacter(); handleSlash();
       case '"' => updateLexeme(); updateActualCharacter(); handleString();
       case '\'' => updateLexeme(); updateActualCharacter(); handleChar();
@@ -83,14 +83,14 @@ class Lexer {
   @tailrec
   private def handleNumber(digits: Int): Token =
     actualCharacter match
-      case c if c.isDigit => updateLexeme(); updateActualCharacter(); handleNumber(digits + 1)
+      case c if isAsciiDigit(c) => updateLexeme(); updateActualCharacter(); handleNumber(digits + 1)
       case '.' => updateLexeme(); updateActualCharacter(); handleFloatDot();
       case 'e' | 'E' => updateLexeme(); updateActualCharacter(); handleExponentStart();
       case 'f' | 'F' => updateLexeme(); updateActualCharacter(); handleFinish(TokenType.FLOAT)
       case _ => if (digits > MAX_INT_DIGITS) handleError("Integer literal exceeds the 9 digit limit") else handleFinish(TokenType.INTEGER)
 
   private def handleFloatDot(): Token =
-    if (actualCharacter.isDigit) {
+    if (isAsciiDigit(actualCharacter)) {
       updateLexeme()
       updateActualCharacter()
       handleFloatDigits()
@@ -101,7 +101,7 @@ class Lexer {
   @tailrec
   private def handleFloatDigits(): Token =
     actualCharacter match
-      case c if c.isDigit => updateLexeme(); updateActualCharacter(); handleFloatDigits()
+      case c if isAsciiDigit(c) => updateLexeme(); updateActualCharacter(); handleFloatDigits()
       case 'e' | 'E' => updateLexeme(); updateActualCharacter(); handleExponentStart();
       case 'f' | 'F' => updateLexeme(); updateActualCharacter(); handleFinish(TokenType.FLOAT)
       case _ => handleFinish(TokenType.FLOAT)
@@ -116,7 +116,7 @@ class Lexer {
     }
 
   private def handleExponentRequiredDigit(): Token =
-    if (actualCharacter.isDigit) {
+    if (isAsciiDigit(actualCharacter)) {
       updateLexeme();
       updateActualCharacter();
       handleExponentDigits()
@@ -126,7 +126,7 @@ class Lexer {
 
   @tailrec
   private def handleExponentDigits(): Token =
-    if (actualCharacter.isDigit) {
+    if (isAsciiDigit(actualCharacter)) {
       updateLexeme();
       updateActualCharacter();
       handleExponentDigits()
@@ -341,6 +341,18 @@ class Lexer {
     updateActualCharacter()
     handleFinish(t)
 
+  private def isAsciiLetter(c: Char): Boolean =
+    (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+
+  private def isAsciiDigit(c: Char): Boolean =
+    c >= '0' && c <= '9'
+
+  private def isAsciiUpper(c: Char): Boolean =
+    c >= 'A' && c <= 'Z'
+
+  private def isAsciiLower(c: Char): Boolean =
+    c >= 'a' && c <= 'z'
+
   private def isIdPart(c: Char): Boolean =
-    c.isLetter || c.isDigit || c == '_'
+    isAsciiLetter(c) || isAsciiDigit(c) || c == '_'
 }
