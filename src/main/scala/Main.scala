@@ -1,3 +1,7 @@
+import lexer.{Lexer, LexicalException}
+import entity.{Token, TokenType}
+import sourcemanager.DetailedEfficientSourceManager
+
 import java.io.PrintStream
 import java.nio.charset.StandardCharsets
 

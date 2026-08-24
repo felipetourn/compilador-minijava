@@ -1,4 +1,4 @@
-//Author: Juan Dingevan
+package sourcemanager;//Author: Juan Dingevan
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;

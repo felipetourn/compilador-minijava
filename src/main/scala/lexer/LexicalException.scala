@@ -1,3 +1,5 @@
+package lexer
+
 class LexicalException(
                         val lexeme: String,
                         val line: Int,

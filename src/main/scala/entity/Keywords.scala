@@ -1,3 +1,6 @@
+package entity
+
+import entity.TokenType
 
 object Keywords:
   private val keywordMap: Map[String, TokenType] = Map(

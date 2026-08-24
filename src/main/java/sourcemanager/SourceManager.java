@@ -1,4 +1,4 @@
-//Author: Juan Dingevan
+package sourcemanager;//Author: Juan Dingevan
 
 import java.io.FileNotFoundException;
 import java.io.IOException;

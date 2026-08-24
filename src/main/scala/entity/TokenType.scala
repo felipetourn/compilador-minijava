@@ -1,3 +1,5 @@
+package entity
+
 enum TokenType(val display: String):
   case CLASS_IDENTIFIER extends TokenType("idClass")
   case GEN_IDENTIFIER extends TokenType("idGen")

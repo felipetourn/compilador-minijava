@@ -1,3 +1,5 @@
+package sourcemanager;
+
 import java.io.IOException;
 
 public class DetailedEfficientSourceManager extends EfficientSourceManager implements DetailedSourceManager {
