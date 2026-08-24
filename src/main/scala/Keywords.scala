@@ -9,7 +9,8 @@ object Keywords:
     "boolean" -> TokenType.KW_BOOLEAN,
     "char" -> TokenType.KW_CHAR,
     "int" -> TokenType.KW_INT,
-    "float" -> TokenType.KW_FLOAT, // TODO preguntar
+    "float" -> TokenType.KW_FLOAT,
+    "double" -> TokenType.KW_DOUBLE,
     "void" -> TokenType.KW_VOID,
     "public" -> TokenType.KW_PUBLIC,
     "if" -> TokenType.KW_IF,

@@ -5,11 +5,13 @@ enum TokenType(val display: String):
 
   case INTEGER extends TokenType("intLiteral")
   case FLOAT extends TokenType("floatLiteral")
+  case DOUBLE extends TokenType("doubleLiteral")
   case CHAR extends TokenType("charLiteral")
   case STRING extends TokenType("stringLiteral")
 
   case KW_INT extends TokenType("kw_int")
-  case KW_FLOAT extends TokenType("kw_float") // TODO preguntar
+  case KW_FLOAT extends TokenType("kw_float")
+  case KW_DOUBLE extends TokenType("kw_double")
   case KW_CHAR extends TokenType("kw_char")
   case KW_BOOLEAN extends TokenType("kw_boolean")
   case KW_CLASS extends TokenType("kw_class")

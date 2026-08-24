@@ -111,7 +111,7 @@ class Lexer {
       case c if isAsciiDigit(c) => updateLexeme(); updateActualCharacter(); handleFloatDigits()
       case 'e' | 'E' => updateLexeme(); updateActualCharacter(); handleExponentStart();
       case 'f' | 'F' => handleFloatSuffix()
-      case _ => handleFinish(TokenType.FLOAT)
+      case _ => handleFinish(TokenType.DOUBLE)
 
   // actualCharacter es 'f' o 'F', todavia no consumido
   private def handleFloatSuffix(wasFloat: Boolean = true): Token =
@@ -121,7 +121,7 @@ class Lexer {
       pendingChar = actualCharacter
       hasPending = true
       actualCharacter = suffix
-      handleFinish(if wasFloat then TokenType.FLOAT else TokenType.INTEGER)
+      handleFinish(if wasFloat then TokenType.DOUBLE else TokenType.INTEGER)
     } else {
       lexeme += suffix
       tokenValue += suffix
@@ -155,7 +155,7 @@ class Lexer {
     } else if (actualCharacter == 'f' || actualCharacter == 'F') {
       handleFloatSuffix()
     } else {
-      handleFinish(TokenType.FLOAT)
+      handleFinish(TokenType.DOUBLE)
     }
 
   // Identificadores
