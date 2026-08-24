@@ -1,5 +1,5 @@
-import lexer.{Lexer, LexicalException}
 import entity.{Token, TokenType}
+import lexer.{Lexer, LexicalException}
 import sourcemanager.DetailedEfficientSourceManager
 
 import java.io.PrintStream

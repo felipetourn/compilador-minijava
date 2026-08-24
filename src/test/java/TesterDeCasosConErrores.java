@@ -20,7 +20,7 @@ public class TesterDeCasosConErrores {
     private final ByteArrayOutputStream outContent = new ByteArrayOutputStream();
     private final PrintStream originalOut = System.out;
     private static final String testFilesDirectoryPath = "resources/conErrores/";
-    private boolean fullCompilerOuputPrintingInEachTest = true;
+    private final boolean fullCompilerOuputPrintingInEachTest = true;
 
     @Before
     public void setUpClass() {
@@ -43,7 +43,7 @@ public class TesterDeCasosConErrores {
         return names;
     }
 
-    private String input;
+    private final String input;
 
     public TesterDeCasosConErrores(String input) {
         this.input = input;
@@ -59,11 +59,11 @@ public class TesterDeCasosConErrores {
         String testCaseFilePath = testFilesDirectoryPath + name;
         String errorCode = getErrorCode(testCaseFilePath);
         String[] args = {testCaseFilePath};
-        init.main(args);
+        Main.main(args);
 
         if (fullCompilerOuputPrintingInEachTest) {
             System.setOut(originalOut);
-            System.out.println(outContent.toString());
+            System.out.println(outContent);
         }
 
         assertThat("No se encontro el codigo: " + errorCode, outContent.toString(), CoreMatchers.containsString(errorCode));

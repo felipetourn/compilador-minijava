@@ -129,8 +129,8 @@ class Lexer(private val sourceManager: DetailedSourceManager) {
 
   private def handleExponentStart(): Token =
     if (actualCharacter == '+' || actualCharacter == '-') {
-      updateLexeme();
-      updateActualCharacter();
+      updateLexeme()
+      updateActualCharacter()
       handleExponentRequiredDigit()
     } else {
       handleExponentRequiredDigit()
@@ -138,8 +138,8 @@ class Lexer(private val sourceManager: DetailedSourceManager) {
 
   private def handleExponentRequiredDigit(): Token =
     if (isAsciiDigit(actualCharacter)) {
-      updateLexeme();
-      updateActualCharacter();
+      updateLexeme()
+      updateActualCharacter()
       handleExponentDigits()
     } else {
       handleError("A digit was expected after the exponent")
@@ -148,8 +148,8 @@ class Lexer(private val sourceManager: DetailedSourceManager) {
   @tailrec
   private def handleExponentDigits(): Token =
     if (isAsciiDigit(actualCharacter)) {
-      updateLexeme();
-      updateActualCharacter();
+      updateLexeme()
+      updateActualCharacter()
       handleExponentDigits()
     } else if (actualCharacter == 'f' || actualCharacter == 'F') {
       handleFloatSuffix()
@@ -252,8 +252,8 @@ class Lexer(private val sourceManager: DetailedSourceManager) {
         updateLexeme()
         updateActualCharacter()
         if Character.isLowSurrogate(actualCharacter) then
-          updateLexeme();
-          updateActualCharacter();
+          updateLexeme()
+          updateActualCharacter()
           handleCharClose()
         else handleError("Invalid surrogate pair")
       case _ => updateLexeme(); updateActualCharacter(); handleCharClose()

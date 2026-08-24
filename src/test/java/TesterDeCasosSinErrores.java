@@ -80,7 +80,7 @@ public class TesterDeCasosSinErrores {
         String path = TEST_FILES_DIRECTORY_PATH + name;
         List<TokenEsperado> tokensEsperados = leerTokensEsperados(path);
 
-        init.main(new String[]{path});
+        Main.main(new String[]{path});
 
         String salida = outContent.toString();
 
@@ -274,18 +274,11 @@ public class TesterDeCasosSinErrores {
         }
     }
 
-    private static class TokenEsperado {
-        private final String lexema;
-        private final int linea;
-
-        private TokenEsperado(String lexema, int linea) {
-            this.lexema = lexema;
-            this.linea = linea;
-        }
+    private record TokenEsperado(String lexema, int linea) {
 
         @Override
-        public String toString() {
-            return "(" + lexema + "," + linea + ")";
+            public String toString() {
+                return "(" + lexema + "," + linea + ")";
+            }
         }
-    }
 }

@@ -12,5 +12,5 @@ public interface SourceManager {
 
     int getLineNumber();
 
-    public static final char END_OF_FILE = (char) 26;
+    char END_OF_FILE = (char) 26;
 }
