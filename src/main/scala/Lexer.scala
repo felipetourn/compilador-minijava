@@ -1,21 +1,16 @@
 
 import scala.annotation.tailrec
 
-class Lexer {
+class Lexer(private val sourceManager: DetailedSourceManager) {
   private var lexeme: String = ""
   private var tokenValue = ""
   private var tokenLine = 1
   private var tokenColumn = 1
-  private val sourceManager: DetailedSourceManager = new DetailedEfficientSourceManager()
-  private var actualCharacter: Char = SourceManager.END_OF_FILE
+  private var actualCharacter: Char = sourceManager.getNextChar
   private var pendingChar: Char = '\u0000'
   private var hasPending = false
 
   private val MAX_INT_DIGITS = 9
-
-  def open(path: String): Unit =
-    sourceManager.open(path)
-    actualCharacter = sourceManager.getNextChar
 
   def nextToken(): Token = {
     lexeme = ""

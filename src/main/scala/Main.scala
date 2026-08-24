@@ -8,10 +8,12 @@ object Main:
       System.out.println("Use: java -jar Compilador.jar <source-file>")
       return
 
-    val lexer = Lexer()
     var errorCount = 0
     try
-      lexer.open(args(0))
+      val manager = DetailedEfficientSourceManager()
+      manager.open(args(0))
+      val lexer = Lexer(manager)
+
       var keepGoing = true
       while keepGoing do
         try
