@@ -8,6 +8,9 @@ class Lexer {
   private var tokenColumn = 1
   private val sourceManager: DetailedSourceManager = new DetailedEfficientSourceManager()
   private var actualCharacter: Char = SourceManager.END_OF_FILE
+  private var pendingChar: Char = '\u0000'
+  private var hasPending = false
+
   private val MAX_INT_DIGITS = 9
 
   def open(path: String): Unit =
@@ -28,7 +31,11 @@ class Lexer {
     lexeme += actualCharacter
 
   private def updateActualCharacter(): Char = {
-    actualCharacter = sourceManager.getNextChar
+    if hasPending then
+      actualCharacter = pendingChar
+      hasPending = false
+    else
+      actualCharacter = sourceManager.getNextChar
     actualCharacter
   }
 
@@ -56,26 +63,26 @@ class Lexer {
       case '/' => updateLexeme(); updateActualCharacter(); handleSlash();
       case '"' => updateLexeme(); updateActualCharacter(); handleString();
       case '\'' => updateLexeme(); updateActualCharacter(); handleChar();
-      case '(' => singleCharToken(TokenType.OPAREN)
-      case ')' => singleCharToken(TokenType.CPAREN)
-      case '{' => singleCharToken(TokenType.OBRACE)
-      case '}' => singleCharToken(TokenType.CBRACE)
-      case '[' => singleCharToken(TokenType.OBRACKET)
-      case ']' => singleCharToken(TokenType.CBRACKET)
-      case ';' => singleCharToken(TokenType.SEMICOLON)
-      case ',' => singleCharToken(TokenType.COMMA)
-      case '.' => singleCharToken(TokenType.DOT)
-      case ':' => singleCharToken(TokenType.COLON)
-      case '*' => singleCharToken(TokenType.TIMES)
-      case '%' => singleCharToken(TokenType.MODULO)
-      case '=' => updateLexeme(); updateActualCharacter(); handleEquals()
-      case '!' => updateLexeme(); updateActualCharacter(); handleNot()
-      case '<' => updateLexeme(); updateActualCharacter(); handleLess()
-      case '>' => updateLexeme(); updateActualCharacter(); handleGreater()
-      case '+' => updateLexeme(); updateActualCharacter(); handlePlus()
-      case '-' => updateLexeme(); updateActualCharacter(); handleMinus()
-      case '&' => updateLexeme(); updateActualCharacter(); handleAmpersand()
-      case '|' => updateLexeme(); updateActualCharacter(); handlePipe()
+      case '(' => singleCharToken(TokenType.OPAREN);
+      case ')' => singleCharToken(TokenType.CPAREN);
+      case '{' => singleCharToken(TokenType.OBRACE);
+      case '}' => singleCharToken(TokenType.CBRACE);
+      case '[' => singleCharToken(TokenType.OBRACKET);
+      case ']' => singleCharToken(TokenType.CBRACKET);
+      case ';' => singleCharToken(TokenType.SEMICOLON);
+      case ',' => singleCharToken(TokenType.COMMA);
+      case '.' => singleCharToken(TokenType.DOT);
+      case ':' => singleCharToken(TokenType.COLON);
+      case '*' => singleCharToken(TokenType.TIMES);
+      case '%' => singleCharToken(TokenType.MODULO);
+      case '=' => updateLexeme(); updateActualCharacter(); handleEquals();
+      case '!' => updateLexeme(); updateActualCharacter(); handleNot();
+      case '<' => updateLexeme(); updateActualCharacter(); handleLess();
+      case '>' => updateLexeme(); updateActualCharacter(); handleGreater();
+      case '+' => updateLexeme(); updateActualCharacter(); handlePlus();
+      case '-' => updateLexeme(); updateActualCharacter(); handleMinus();
+      case '&' => updateLexeme(); updateActualCharacter(); handleAmpersand();
+      case '|' => updateLexeme(); updateActualCharacter(); handlePipe();
       case _ => updateLexeme(); updateActualCharacter(); handleError("Invalid symbol");
 
   // Numeros
@@ -83,11 +90,11 @@ class Lexer {
   @tailrec
   private def handleNumber(digits: Int): Token =
     actualCharacter match
-      case c if isAsciiDigit(c) => updateLexeme(); updateActualCharacter(); handleNumber(digits + 1)
+      case c if isAsciiDigit(c) => updateLexeme(); updateActualCharacter(); handleNumber(digits + 1);
       case '.' => updateLexeme(); updateActualCharacter(); handleFloatDot();
       case 'e' | 'E' => updateLexeme(); updateActualCharacter(); handleExponentStart();
-      case 'f' | 'F' => updateLexeme(); updateActualCharacter(); handleFinish(TokenType.FLOAT)
-      case _ => if (digits > MAX_INT_DIGITS) handleError("Integer literal exceeds the 9 digit limit") else handleFinish(TokenType.INTEGER)
+      case 'f' | 'F' => handleFloatSuffix(false);
+      case _ => if (digits > MAX_INT_DIGITS) handleError("Integer literal exceeds the 9 digit limit") else handleFinish(TokenType.INTEGER);
 
   private def handleFloatDot(): Token =
     if (isAsciiDigit(actualCharacter)) {
@@ -95,7 +102,7 @@ class Lexer {
       updateActualCharacter()
       handleFloatDigits()
     } else {
-      handleError("A digit is expected after the decimal dot")
+      handleFloatDigits()
     }
 
   @tailrec
@@ -103,8 +110,23 @@ class Lexer {
     actualCharacter match
       case c if isAsciiDigit(c) => updateLexeme(); updateActualCharacter(); handleFloatDigits()
       case 'e' | 'E' => updateLexeme(); updateActualCharacter(); handleExponentStart();
-      case 'f' | 'F' => updateLexeme(); updateActualCharacter(); handleFinish(TokenType.FLOAT)
+      case 'f' | 'F' => handleFloatSuffix()
       case _ => handleFinish(TokenType.FLOAT)
+
+  // actualCharacter es 'f' o 'F', todavia no consumido
+  private def handleFloatSuffix(wasFloat: Boolean = true): Token =
+    val suffix = actualCharacter
+    updateActualCharacter()
+    if (isIdPart(actualCharacter)) {
+      pendingChar = actualCharacter
+      hasPending = true
+      actualCharacter = suffix
+      handleFinish(if wasFloat then TokenType.FLOAT else TokenType.INTEGER)
+    } else {
+      lexeme += suffix
+      tokenValue += suffix
+      handleFinish(TokenType.FLOAT)
+    }
 
   private def handleExponentStart(): Token =
     if (actualCharacter == '+' || actualCharacter == '-') {
@@ -131,9 +153,7 @@ class Lexer {
       updateActualCharacter();
       handleExponentDigits()
     } else if (actualCharacter == 'f' || actualCharacter == 'F') {
-      updateLexeme();
-      updateActualCharacter();
-      handleFinish(TokenType.FLOAT)
+      handleFloatSuffix()
     } else {
       handleFinish(TokenType.FLOAT)
     }
