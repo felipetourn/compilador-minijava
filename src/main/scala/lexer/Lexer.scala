@@ -92,7 +92,8 @@ class Lexer(private val sourceManager: DetailedSourceManager) {
       case c if isAsciiDigit(c) => updateLexeme(); updateActualCharacter(); handleNumber(digits + 1);
       case '.' => updateLexeme(); updateActualCharacter(); handleFloatDot();
       case 'e' | 'E' => updateLexeme(); updateActualCharacter(); handleExponentStart();
-      case 'f' | 'F' => handleFloatSuffix(false);
+      case 'f' | 'F' => handleSuffix(true, false)
+      case 'd' | 'D' => handleSuffix(false, false)
       case _ => if (digits > MAX_INT_DIGITS) handleError("Integer literal exceeds the 9 digit limit") else handleFinish(TokenType.INTEGER);
 
   private def handleFloatDot(): Token =
@@ -109,22 +110,23 @@ class Lexer(private val sourceManager: DetailedSourceManager) {
     actualCharacter match
       case c if isAsciiDigit(c) => updateLexeme(); updateActualCharacter(); handleFloatDigits()
       case 'e' | 'E' => updateLexeme(); updateActualCharacter(); handleExponentStart();
-      case 'f' | 'F' => handleFloatSuffix()
+      case 'f' | 'F' => handleSuffix(true)
+      case 'd' | 'D' => handleSuffix(false)
       case _ => handleFinish(TokenType.DOUBLE)
 
   // actualCharacter es 'f' o 'F', todavia no consumido
-  private def handleFloatSuffix(wasFloat: Boolean = true): Token =
+  private def handleSuffix(isFloatSuffix: Boolean, wasDecimal: Boolean = true): Token =
     val suffix = actualCharacter
     updateActualCharacter()
     if (isIdPart(actualCharacter)) {
       pendingChar = actualCharacter
       hasPending = true
       actualCharacter = suffix
-      handleFinish(if wasFloat then TokenType.DOUBLE else TokenType.INTEGER)
+      handleFinish(if wasDecimal then TokenType.DOUBLE else TokenType.INTEGER)
     } else {
       lexeme += suffix
       tokenValue += suffix
-      handleFinish(TokenType.FLOAT)
+      handleFinish(if isFloatSuffix then TokenType.FLOAT else TokenType.DOUBLE)
     }
 
   private def handleExponentStart(): Token =
@@ -152,7 +154,9 @@ class Lexer(private val sourceManager: DetailedSourceManager) {
       updateActualCharacter()
       handleExponentDigits()
     } else if (actualCharacter == 'f' || actualCharacter == 'F') {
-      handleFloatSuffix()
+      handleSuffix(true)
+    } else if (actualCharacter == 'd' || actualCharacter == 'D') {
+      handleSuffix(false)
     } else {
       handleFinish(TokenType.DOUBLE)
     }

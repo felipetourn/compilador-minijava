@@ -41,4 +41,3 @@ object Main:
 
   private def printToken(t: Token): Unit =
     System.out.println(s"(${t.tokenType.display},${t.lexeme},${t.line})")
-    System.out.println(s"    value=[${t.value}]")
