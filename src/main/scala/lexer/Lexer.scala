@@ -73,7 +73,7 @@ class Lexer(private val sourceManager: DetailedSourceManager) {
       case '.' => singleCharToken(TokenType.DOT);
       case ':' => singleCharToken(TokenType.COLON);
       case '*' => singleCharToken(TokenType.TIMES);
-      case '%' => singleCharToken(TokenType.MODULO);
+      case '%' => singleCharToken(TokenType.MODULE);
       case '=' => updateLexeme(); updateActualCharacter(); handleEquals();
       case '!' => updateLexeme(); updateActualCharacter(); handleNot();
       case '<' => updateLexeme(); updateActualCharacter(); handleLess();
@@ -235,7 +235,7 @@ class Lexer(private val sourceManager: DetailedSourceManager) {
     actualCharacter match
       case SourceManager.END_OF_FILE => handleError("Incomplete string escape at the end of the file");
       case '\n' => handleError("Incomplete string escape at the end of the line");
-      case 'u' => updateLexemeOnly(); updateActualCharacter(); handleUnicodeEscape(0, 0, handleString);
+      case 'u' => updateLexemeOnly(); updateActualCharacter(); handleUnicodeU(handleString);
       case _ =>
         lexeme += actualCharacter
         tokenValue += interpretEscape(actualCharacter)
@@ -262,7 +262,7 @@ class Lexer(private val sourceManager: DetailedSourceManager) {
     actualCharacter match
       case SourceManager.END_OF_FILE => handleError("Incomplete character escape at the end of the file")
       case '\n' => handleError("Incomplete character escape at the end of the line")
-      case 'u' => updateLexemeOnly(); updateActualCharacter(); handleUnicodeEscape(0, 0, handleCharClose)
+      case 'u' => updateLexemeOnly(); updateActualCharacter(); handleUnicodeU(handleCharClose);
       case _ =>
         lexeme += actualCharacter
         tokenValue += interpretEscape(actualCharacter)
@@ -285,6 +285,15 @@ class Lexer(private val sourceManager: DetailedSourceManager) {
       case other => other
 
   //Unicode
+
+  @tailrec
+  private def handleUnicodeU(continuation: () => Token): Token =
+    if actualCharacter == 'u' then
+      updateLexemeOnly()
+      updateActualCharacter()
+      handleUnicodeU(continuation)
+    else
+      handleUnicodeEscape(0, 0, continuation)
 
   @tailrec
   private def handleUnicodeEscape(digits: Int, value: Int, continuation: () => Token): Token =
