@@ -277,8 +277,8 @@ public class TesterDeCasosSinErrores {
     private record TokenEsperado(String lexema, int linea) {
 
         @Override
-            public String toString() {
-                return "(" + lexema + "," + linea + ")";
-            }
+        public String toString() {
+            return "(" + lexema + "," + linea + ")";
         }
+    }
 }

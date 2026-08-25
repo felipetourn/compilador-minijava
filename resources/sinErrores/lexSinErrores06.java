@@ -1,4 +1,6 @@
-a /**/ b /***/ c /* x **/ d / e
+a /**/ b
+/***/
+c /* x **/ d /e
 // comentario final
 //#a,1
 //#b,1
