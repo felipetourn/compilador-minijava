@@ -27,7 +27,7 @@ object Main:
         catch
           case e: LexicalException =>
             errorCount += 1
-            System.out.println(s"Lexic error in line ${e.line}: ${e.lexeme} ${e.getMessage}")
+            System.out.println(s"Lexic error in line ${e.line}: ${e.lexeme} => ${e.getMessage}")
             System.out.println(s"Detail: ${e.lineText}")
             System.out.println(" " * (7 + e.column) + "^")
             System.out.println(s"[Error:${e.lexeme}|${e.line}]")
