@@ -1,7 +1,7 @@
 ThisBuild / scalaVersion := "3.3.6"
 ThisBuild / version := "0.1.0-SNAPSHOT"
-ThisBuild / javacOptions ++= Seq("-encoding", "UTF-8")
-ThisBuild / scalacOptions ++= Seq("-encoding", "UTF-8")
+ThisBuild / scalacOptions ++= Seq("-encoding", "UTF-8", "-release", "21")
+ThisBuild / javacOptions ++= Seq("-encoding", "UTF-8", "--release", "21")
 
 lazy val root = (project in file("."))
   .settings(
@@ -9,5 +9,8 @@ lazy val root = (project in file("."))
     Compile / mainClass := Some("Main"),
     assembly / mainClass := Some("Main"),
     assembly / assemblyJarName := "Compilador.jar",
-    fork := true
+    libraryDependencies ++= Seq(
+    "junit" % "junit" % "4.13.2" % Test,
+    "org.hamcrest" % "hamcrest-core" % "1.3" % Test
+  )
   )
