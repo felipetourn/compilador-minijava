@@ -84,8 +84,6 @@ class Lexer(private val sourceManager: DetailedSourceManager) {
       case '|' => updateLexeme(); updateActualCharacter(); handlePipe();
       case _ => updateLexeme(); updateActualCharacter(); handleError("Invalid symbol");
 
-  // Numeros
-
   @tailrec
   private def handleNumber(digits: Int): Token =
     actualCharacter match
@@ -114,7 +112,6 @@ class Lexer(private val sourceManager: DetailedSourceManager) {
       case 'd' | 'D' => handleSuffix(false)
       case _ => handleFinish(TokenType.DOUBLE)
 
-  // actualCharacter es 'f' o 'F', todavia no consumido
   private def handleSuffix(isFloatSuffix: Boolean, wasDecimal: Boolean = true): Token =
     val suffix = actualCharacter
     updateActualCharacter()
@@ -161,8 +158,6 @@ class Lexer(private val sourceManager: DetailedSourceManager) {
       handleFinish(TokenType.DOUBLE)
     }
 
-  // Identificadores
-
   private def handleUpperStart(): Token =
     if (isIdPart(actualCharacter)) {
       updateLexeme()
@@ -194,8 +189,6 @@ class Lexer(private val sourceManager: DetailedSourceManager) {
         case None => handleFinish(TokenType.METVAR_IDENTIFIER)
     }
 
-  // Comentarios
-
   private def handleSlash(): Token =
     actualCharacter match
       case '/' => updateActualCharacter(); handleLineComment();
@@ -224,7 +217,6 @@ class Lexer(private val sourceManager: DetailedSourceManager) {
       case '*' => updateActualCharacter(); handleMultilineCommentStar()
       case _ => updateActualCharacter(); handleMultilineComment();
 
-  // Strings y chars
 
   @tailrec
   private def handleString(): Token =
@@ -288,8 +280,6 @@ class Lexer(private val sourceManager: DetailedSourceManager) {
       case '0' => '\u0000'
       case other => other
 
-  //Unicode
-
   @tailrec
   private def handleUnicodeU(continuation: () => Token): Token =
     if actualCharacter == 'u' then
@@ -319,8 +309,6 @@ class Lexer(private val sourceManager: DetailedSourceManager) {
     else if c >= 'a' && c <= 'f' then c - 'a' + 10
     else if c >= 'A' && c <= 'F' then c - 'A' + 10
     else -1
-
-  // Operadores
 
   private def handleEquals(): Token =
     actualCharacter match
