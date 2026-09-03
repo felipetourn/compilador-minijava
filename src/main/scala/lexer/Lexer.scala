@@ -74,6 +74,7 @@ class Lexer(private val sourceManager: DetailedSourceManager) {
       case ':' => singleCharToken(TokenType.COLON);
       case '*' => singleCharToken(TokenType.TIMES);
       case '%' => singleCharToken(TokenType.MODULE);
+      case '?' => singleCharToken(TokenType.QUESTION);
       case '=' => updateLexeme(); updateActualCharacter(); handleEquals();
       case '!' => updateLexeme(); updateActualCharacter(); handleNot();
       case '<' => updateLexeme(); updateActualCharacter(); handleLess();
@@ -337,8 +338,9 @@ class Lexer(private val sourceManager: DetailedSourceManager) {
 
   private def handleMinus(): Token =
     actualCharacter match
-      case '-' => singleCharToken(TokenType.DECREMENT);
-      case _ => handleFinish(TokenType.MINUS);
+      case '>' => updateLexeme(); updateActualCharacter(); handleFinish(TokenType.ARROW)
+      case '-' => updateLexeme(); updateActualCharacter(); handleFinish(TokenType.DECREMENT)
+      case _   => handleFinish(TokenType.MINUS)
 
   private def handleAmpersand(): Token =
     actualCharacter match
