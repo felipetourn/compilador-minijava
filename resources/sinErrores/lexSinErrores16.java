@@ -48,8 +48,29 @@ class Producto implements Comparable {
         var distintos = this.stock != 0;
         var nulo = null;   // referencia vacia
         var nuevo = new Producto();
+        var caro = this.precio >= 100.0 ? true : false;
+        var doble = x -> x * 2;
+        var suma = (a, b) -> a + b;
+        var cero = () -> 0;
+        var previo = this.stock--;
+        var resta = this.stock - -1;
+    }
+
+    private double aplicarDescuento(double base) {
+        for (var k = 0; k < this.stock; k++) {
+            base = base - base * this.descuento;
+        }
+        return base;
+    }
+
+    private void contar(int limite) {
+        var j = 0;
+        for (var n = 0; n <= limite; n++) {
+            j++;
+        }
     }
 }
+
 //#interface,1
 //#Comparable,1
 //#{,1
@@ -291,6 +312,140 @@ class Producto implements Comparable {
 //#(,50
 //#),50
 //#;,50
-//#},51
-//#},52
-//#$,296
+//#var,51
+//#caro,51
+//#=,51
+//#this,51
+//#.,51
+//#precio,51
+//#>=,51
+//#100.0,51
+//#?,51
+//#true,51
+//#:,51
+//#false,51
+//#;,51
+//#var,52
+//#doble,52
+//#=,52
+//#x,52
+//#->,52
+//#x,52
+//#*,52
+//#2,52
+//#;,52
+//#var,53
+//#suma,53
+//#=,53
+//#(,53
+//#a,53
+//#,,53
+//#b,53
+//#),53
+//#->,53
+//#a,53
+//#+,53
+//#b,53
+//#;,53
+//#var,54
+//#cero,54
+//#=,54
+//#(,54
+//#),54
+//#->,54
+//#0,54
+//#;,54
+//#var,55
+//#previo,55
+//#=,55
+//#this,55
+//#.,55
+//#stock,55
+//#--,55
+//#;,55
+//#var,56
+//#resta,56
+//#=,56
+//#this,56
+//#.,56
+//#stock,56
+//#-,56
+//#-,56
+//#1,56
+//#;,56
+//#},57
+//#private,59
+//#double,59
+//#aplicarDescuento,59
+//#(,59
+//#double,59
+//#base,59
+//#),59
+//#{,59
+//#for,60
+//#(,60
+//#var,60
+//#k,60
+//#=,60
+//#0,60
+//#;,60
+//#k,60
+//#<,60
+//#this,60
+//#.,60
+//#stock,60
+//#;,60
+//#k,60
+//#++,60
+//#),60
+//#{,60
+//#base,61
+//#=,61
+//#base,61
+//#-,61
+//#base,61
+//#*,61
+//#this,61
+//#.,61
+//#descuento,61
+//#;,61
+//#},62
+//#return,63
+//#base,63
+//#;,63
+//#},64
+//#private,66
+//#void,66
+//#contar,66
+//#(,66
+//#int,66
+//#limite,66
+//#),66
+//#{,66
+//#var,67
+//#j,67
+//#=,67
+//#0,67
+//#;,67
+//#for,68
+//#(,68
+//#var,68
+//#n,68
+//#=,68
+//#0,68
+//#;,68
+//#n,68
+//#<=,68
+//#limite,68
+//#;,68
+//#n,68
+//#++,68
+//#),68
+//#{,68
+//#j,69
+//#++,69
+//#;,69
+//#},70
+//#},71
+//#},72
+//#$,451
