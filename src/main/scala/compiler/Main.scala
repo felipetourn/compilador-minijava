@@ -1,5 +1,7 @@
-import entity.{Token, TokenType}
-import lexer.{Lexer, LexicalException}
+package compiler
+
+import compiler.entity.{Token, TokenType}
+import compiler.lexer.{Lexer, LexicalException}
 import sourcemanager.DetailedEfficientSourceManager
 
 import java.io.PrintStream

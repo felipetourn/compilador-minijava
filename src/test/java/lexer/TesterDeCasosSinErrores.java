@@ -1,3 +1,6 @@
+package lexer;
+
+import compiler.Main;
 import org.hamcrest.CoreMatchers;
 import org.junit.After;
 import org.junit.Before;

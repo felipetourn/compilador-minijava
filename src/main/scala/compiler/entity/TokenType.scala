@@ -1,4 +1,4 @@
-package entity
+package compiler.entity
 
 enum TokenType(val display: String):
   case CLASS_IDENTIFIER extends TokenType("idClass")

@@ -1,6 +1,6 @@
-package lexer
+package compiler.lexer
 
-import entity.{Keywords, Token, TokenType}
+import compiler.entity.{Keywords, Token, TokenType}
 import sourcemanager.{DetailedSourceManager, SourceManager}
 
 import scala.annotation.tailrec

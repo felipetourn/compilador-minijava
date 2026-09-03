@@ -1,4 +1,4 @@
-package lexer
+package compiler.lexer
 
 class LexicalException(
                         val lexeme: String,

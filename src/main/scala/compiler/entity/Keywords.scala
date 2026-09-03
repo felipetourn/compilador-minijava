@@ -1,4 +1,4 @@
-package entity
+package compiler.entity
 
 object Keywords:
   private val keywordMap: Map[String, TokenType] = Map(
