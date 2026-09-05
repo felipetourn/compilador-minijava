@@ -163,13 +163,13 @@ class Parser(private val lexer: Lexer) {
 
   private def restoMiembro(): Unit =
     actualToken.tokenType match {
-      case t if primerosDeExpresion.contains(t) =>
-        expresion()
+      case ASSIGN | SEMICOLON =>
+        inicOpcional()
         matchToken(SEMICOLON)
       case OPAREN =>
         argsFormales()
         bloque()
-      case _ => expect(primerosDeExpresion + OPAREN)
+      case _ => expect(Set(ASSIGN, SEMICOLON, OPAREN))
     }
 
   private def metodoInterfaz(): Unit = {
@@ -231,13 +231,6 @@ class Parser(private val lexer: Lexer) {
     actualToken.tokenType match {
       case GEN_IDENTIFIER => matchToken(GEN_IDENTIFIER)
       case CLASS_IDENTIFIER => matchToken(CLASS_IDENTIFIER); tipoGenericoOpcional()
-      case _ => expect(Set(CLASS_IDENTIFIER, GEN_IDENTIFIER))
-    }
-
-  private def instanciadoOParametrico(): Unit =
-    actualToken.tokenType match {
-      case GEN_IDENTIFIER => matchToken(GEN_IDENTIFIER)
-      case CLASS_IDENTIFIER => matchToken(CLASS_IDENTIFIER)
       case _ => expect(Set(CLASS_IDENTIFIER, GEN_IDENTIFIER))
     }
 
@@ -622,15 +615,58 @@ class Parser(private val lexer: Lexer) {
     actualToken.tokenType match {
       case t if tiposPrimitivos.contains(t) =>
         tipoPrimitivo()
-        dimensionesConTamanio()
+        restoArreglo()
       case GEN_IDENTIFIER =>
         matchToken(GEN_IDENTIFIER)
-        dimensionesConTamanio()
+        restoArreglo()
       case CLASS_IDENTIFIER =>
         matchToken(CLASS_IDENTIFIER)
         genericoInstancia()
         restoCreacion()
       case _ => expect(tiposPrimitivos + GEN_IDENTIFIER + CLASS_IDENTIFIER)
+    }
+
+  private def restoArreglo(): Unit =
+    matchToken(TokenType.OBRACKET)
+    restoCorchete()
+
+  private def restoCorchete(): Unit =
+    actualToken.tokenType match {
+      case t if primerosDeExpresion.contains(t) =>
+        expresion()
+        matchToken(CBRACKET)
+        restoDimensionesConTamanio()
+      case CBRACKET =>
+        matchToken(CBRACKET)
+        restoDimensionesVacias()
+        matchToken(OBRACE)
+        listaInicOpcional()
+        matchToken(CBRACE)
+      case _ => expect(primerosDeExpresion + CBRACKET)
+    }
+
+  @tailrec
+  private def restoDimensionesVacias(): Unit =
+    if (matchOpcional(OBRACKET)){
+      matchToken(CBRACKET)
+      restoDimensionesVacias()
+    }
+
+  private def listaInicOpcional(): Unit =
+    if primerosDeExpresion.contains(actualToken.tokenType) then listaInic()
+
+  private def listaInic(): Unit =
+    expresion()
+    restoListaInic()
+
+  private def restoListaInic(): Unit =
+    if matchOpcional(COMMA) then listaInic()
+
+  private def restoCreacion(): Unit =
+    actualToken.tokenType match {
+      case OPAREN => argsActuales()
+      case OBRACKET =>  restoArreglo()
+      case _ => expect(Set(OPAREN, OBRACKET))
     }
 
   private def genericoInstancia(): Unit =
@@ -640,13 +676,6 @@ class Parser(private val lexer: Lexer) {
     if (actualToken.tokenType == TokenType.CLASS_IDENTIFIER || actualToken.tokenType == TokenType.GEN_IDENTIFIER)
       argumentoGenerico()
     matchToken(TokenType.GREATER)
-
-  private def restoCreacion(): Unit =
-    actualToken.tokenType match {
-      case OBRACKET => dimensionesConTamanio()
-      case OPAREN => argsActuales()
-      case _ => expect(Set(OBRACKET, OPAREN))
-    }
 
   private def expresionParentizada(): Unit = {
     matchToken(OPAREN)
