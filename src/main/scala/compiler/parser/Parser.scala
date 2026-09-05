@@ -1,175 +1,187 @@
 package compiler.parser
 
 import compiler.entity.{Token, TokenType}
+import compiler.entity.TokenType.*
 import compiler.lexer.Lexer
+import compiler.parser.Firsts.*
 
 import scala.annotation.tailrec
 
 class Parser(private val lexer: Lexer) {
-  private var actualToken : Token = lexer.nextToken()
+  private var actualToken: Token = lexer.nextToken()
 
-  def matchToken(expected: TokenType, message: String): Unit = {
-    if (expected.equals(actualToken.tokenType)){
+  private def matchToken(expected: TokenType): Unit =
+    if actualToken.tokenType == expected then
       actualToken = lexer.nextToken()
-    } else{
-      throw new SyntacticException(actualToken, message)
-    }
-  }
+    else
+      handleError(expected.description)
+
+  private def matchOpcional(t: TokenType): Boolean =
+    if actualToken.tokenType == t then {matchToken(t); true} else false
+
+  private def expect(expected: Set[TokenType]): Nothing =
+    handleError(describe(expected))
+
+  private def describe(types: Set[TokenType]): String =
+    types.toSeq.map(_.description).sorted match
+      case Seq(one) => one
+      case init :+ last => s"${init.mkString(", ")} or $last"
+      case _ => "a valid token"
+
+  private def handleError(expected: String): Nothing =
+    throw SyntacticException(actualToken, expected)
+
 
   def inicial(): Unit = {
     listaClases()
-    matchToken(TokenType.EOF, "eof")
+    matchToken(EOF)
   }
 
   @tailrec
   private def listaClases(): Unit =
     actualToken.tokenType match {
-      case TokenType.KW_CLASS => clase(); listaClases()
-      case TokenType.KW_INTERFACE => interfaz(); listaClases()
-      case TokenType.EOF => ()
-      case _ => handleError("\"class\", \"interface\" or end of file")
+      case KW_CLASS =>
+        clase()
+        listaClases()
+      case KW_INTERFACE =>
+        interfaz()
+        listaClases()
+      case EOF => ()
+      case _ => expect(Set(KW_CLASS, KW_INTERFACE, EOF))
     }
 
   private def clase(): Unit =
-    matchToken(TokenType.KW_CLASS, "\"class\"")
-    matchToken(TokenType.CLASS_IDENTIFIER, "a class identifier")
+    matchToken(KW_CLASS)
+    matchToken(CLASS_IDENTIFIER)
     genericidadOpcional()
     herenciaOpcional()
-    matchToken(TokenType.OBRACE, "{")
+    matchToken(OBRACE)
     listaMiembros()
-    matchToken(TokenType.CBRACE, "}")
+    matchToken(CBRACE)
 
 
   private def interfaz(): Unit =
-    matchToken(TokenType.KW_INTERFACE, "\"interface\"")
-    matchToken(TokenType.CLASS_IDENTIFIER, "a class identifier")
+    matchToken(KW_INTERFACE)
+    matchToken(CLASS_IDENTIFIER)
     genericidadOpcional()
     extensionOpcional()
-    matchToken(TokenType.OBRACE, "{")
+    matchToken(OBRACE)
     listaMetodosInterfaz()
-    matchToken(TokenType.CBRACE, "}")
+    matchToken(CBRACE)
 
   private def genericidadOpcional(): Unit =
     actualToken.tokenType match {
-      case TokenType.LESS =>
-        matchToken(TokenType.LESS, "<")
-        matchToken(TokenType.GEN_IDENTIFIER, "a generic identifier")
-        matchToken(TokenType.GREATER, ">")
+      case LESS =>
+        matchToken(LESS)
+        matchToken(GEN_IDENTIFIER)
+        matchToken(GREATER)
       case _ => ()
     }
 
   private def herenciaOpcional(): Unit =
     actualToken.tokenType match {
-      case TokenType.KW_EXTENDS => matchToken(TokenType.KW_EXTENDS, "\"extends\""); tipoReferencia()
-      case TokenType.KW_IMPLEMENTS => matchToken(TokenType.KW_IMPLEMENTS, "\"extends\""); tipoReferencia()
+      case t@(KW_EXTENDS | KW_IMPLEMENTS) =>
+        matchToken(t)
+        tipoReferencia()
       case _ => ()
     }
 
   private def extensionOpcional(): Unit =
     actualToken.tokenType match {
-      case TokenType.KW_EXTENDS => matchToken(TokenType.KW_EXTENDS, "\"extends\""); tipoReferencia()
+      case KW_EXTENDS =>
+        matchToken(KW_EXTENDS)
+        tipoReferencia()
       case _ => ()
     }
 
   @tailrec
   private def listaMiembros(): Unit =
-    actualToken.tokenType match {
-      case TokenType.KW_PUBLIC | TokenType.KW_PRIVATE | TokenType.KW_STATIC
-           | TokenType.KW_VOID | TokenType.GEN_IDENTIFIER | TokenType.CLASS_IDENTIFIER
-           | TokenType.KW_BOOLEAN | TokenType.KW_CHAR | TokenType.KW_INT | TokenType.KW_FLOAT
-           | TokenType.KW_DOUBLE => miembro(); listaMiembros()
-      case _ => ()
+    if primerosDeMiembro.contains(actualToken.tokenType) then {
+      miembro()
+      listaMiembros()
     }
 
   @tailrec
   private def listaMetodosInterfaz(): Unit =
-    actualToken.tokenType match {
-      case TokenType.KW_BOOLEAN | TokenType.KW_CHAR | TokenType.KW_INT | TokenType.KW_FLOAT
-           | TokenType.KW_DOUBLE | TokenType.CLASS_IDENTIFIER | TokenType.GEN_IDENTIFIER
-           | TokenType.KW_VOID => metodoInterfaz(); listaMetodosInterfaz()
-      case _ => ()
+    if primerosDeTipoMetodo.contains(actualToken.tokenType) then {
+      metodoInterfaz()
+      listaMetodosInterfaz()
     }
 
-  private def miembro(): Unit =
-    actualToken.tokenType match {
-      case TokenType.KW_PUBLIC | TokenType.KW_PRIVATE => visibilidad(); miembroSinVis()
-      case TokenType.KW_STATIC | TokenType.KW_VOID | TokenType.KW_BOOLEAN
-           | TokenType.KW_CHAR | TokenType.KW_INT | TokenType.KW_FLOAT
-           | TokenType.KW_DOUBLE | TokenType.GEN_IDENTIFIER
-           | TokenType.CLASS_IDENTIFIER => miembroSinVis()
-      case _ => handleError("\"static\", \"void\", \"boolean\", \"char\", \"int\", \"float\", \"double\"" +
-        "a generic identifier or a class identifier")
-    }
+  private def miembro(): Unit = {
+    visibilidad()
+    miembroSinVis()
+  }
 
   private def visibilidad(): Unit =
     actualToken.tokenType match {
-      case TokenType.KW_PUBLIC => matchToken(TokenType.KW_PUBLIC, "\"public\"")
-      case TokenType.KW_PRIVATE => matchToken(TokenType.KW_PRIVATE, "\"private\"")
+      case t@(KW_PUBLIC | KW_PRIVATE) => matchToken(t)
       case _ => ()
     }
 
   private def miembroSinVis(): Unit =
     actualToken.tokenType match {
-      case TokenType.KW_STATIC =>
-        matchToken(TokenType.KW_STATIC,"\"static\"")
+      case KW_STATIC =>
+        matchToken(KW_STATIC)
         tipoMetodo()
-        matchToken(TokenType.METVAR_IDENTIFIER,"methor or variable identifier")
+        matchToken(METVAR_IDENTIFIER)
         argsFormales()
         bloque()
-      case TokenType.KW_VOID =>
-        matchToken(TokenType.KW_VOID,"\"void\"")
-        matchToken(TokenType.METVAR_IDENTIFIER,"method or variable identifier")
+      case KW_VOID =>
+        matchToken(KW_VOID)
+        matchToken(METVAR_IDENTIFIER)
         argsFormales()
         bloque()
-      case TokenType.KW_BOOLEAN | TokenType.KW_CHAR | TokenType.KW_INT
-           | TokenType.KW_FLOAT | TokenType.KW_DOUBLE =>
+      case t if tiposPrimitivos.contains(t) =>
         tipoPrimitivo()
         dimensionesOpcionales()
-        matchToken(TokenType.METVAR_IDENTIFIER,"method or variable identifier")
+        matchToken(METVAR_IDENTIFIER)
         restoMiembro()
-      case TokenType.CLASS_IDENTIFIER =>
-        matchToken(TokenType.CLASS_IDENTIFIER,"class identifier")
+      case CLASS_IDENTIFIER =>
+        matchToken(CLASS_IDENTIFIER)
         tipoGenericoOpcional()
         restoIdClase()
-      case TokenType.GEN_IDENTIFIER =>
-        matchToken(TokenType.METVAR_IDENTIFIER,"method or variable identifier")
+      case GEN_IDENTIFIER =>
+        matchToken(GEN_IDENTIFIER)
         dimensionesOpcionales()
+        matchToken(METVAR_IDENTIFIER)
         restoMiembro()
-      case _ => handleError("\"static\", \"void\", \"boolean\", \"char\", \"int\", \"float\", \"double\"" +
-        "a class identifier or a generic identifier")
+      case _ => expect(primerosDeMiembroSinVis)
     }
 
   private def restoIdClase(): Unit =
     actualToken.tokenType match {
-      case TokenType.OPAREN => argsFormales(); bloque()
-      case TokenType.OBRACKET =>
+      case OPAREN =>
+        argsFormales()
+        bloque()
+      case OBRACKET | METVAR_IDENTIFIER =>
         dimensionesOpcionales()
-        matchToken(TokenType.METVAR_IDENTIFIER,"method or variable identifier")
+        matchToken(METVAR_IDENTIFIER)
         restoMiembro()
-      case _ => handleError("( or [")
+      case _ => expect(Set(OPAREN, OBRACKET, METVAR_IDENTIFIER))
     }
 
   private def restoMiembro(): Unit =
     actualToken.tokenType match {
-      case TokenType.SEMICOLON => matchToken(TokenType.SEMICOLON, "\";\"")
-      case TokenType.OPAREN => argsFormales(); bloque()
-      case _ => handleError("( or ;")
+      case SEMICOLON => matchToken(SEMICOLON)
+      case OPAREN =>
+        argsFormales()
+        bloque()
+      case _ => expect(Set(SEMICOLON, OPAREN))
     }
 
-  private def metodoInterfaz(): Unit =
+  private def metodoInterfaz(): Unit = {
     tipoMetodo()
-    matchToken(TokenType.METVAR_IDENTIFIER,"method or variable identifier")
+    matchToken(METVAR_IDENTIFIER)
     argsFormales()
-    matchToken(TokenType.SEMICOLON, "\";\"")
+    matchToken(SEMICOLON)
+  }
 
   private def tipoMetodo(): Unit =
     actualToken.tokenType match {
-      case TokenType.KW_VOID => matchToken(TokenType.KW_VOID,"\"void\"")
-      case TokenType.KW_BOOLEAN | TokenType.KW_CHAR | TokenType.KW_INT
-           | TokenType.KW_FLOAT | TokenType.KW_DOUBLE | TokenType.CLASS_IDENTIFIER
-           | TokenType.GEN_IDENTIFIER => tipo()
-      case _ => handleError("\"void\", \"boolean\", \"char\", \"int\", \"float\", \"double\"" +
-        "a class identifier or a generic identifier")
+      case KW_VOID => matchToken(KW_VOID)
+      case t if primerosDeTipo.contains(t) => tipo()
+      case _ => expect(primerosDeTipoMetodo)
     }
 
   private def tipo(): Unit =
@@ -178,64 +190,56 @@ class Parser(private val lexer: Lexer) {
 
   private def tipoBase(): Unit =
     actualToken.tokenType match {
-      case TokenType.KW_BOOLEAN | TokenType.KW_CHAR | TokenType.KW_INT
-                | TokenType.KW_FLOAT | TokenType.KW_DOUBLE => tipoPrimitivo()
-      case TokenType.CLASS_IDENTIFIER => tipoReferencia()
-      case TokenType.GEN_IDENTIFIER => matchToken(TokenType.GEN_IDENTIFIER, "a generic identifier")
-      case _ => handleError("\"boolean\", \"char\", \"int\", \"float\", \"double\"" +
-        "a class identifier or a generic identifier")
+      case t if tiposPrimitivos.contains(t) => tipoPrimitivo()
+      case CLASS_IDENTIFIER => tipoReferencia()
+      case GEN_IDENTIFIER => matchToken(GEN_IDENTIFIER)
+      case _ => expect(primerosDeTipo)
     }
 
   @tailrec
   private def dimensionesOpcionales(): Unit =
-    if (actualToken.tokenType.equals(TokenType.OBRACKET)){
-      matchToken(TokenType.OBRACKET, "\"[\"")
-      matchToken(TokenType.CBRACKET, "\"]\"")
+    if (actualToken.tokenType == OBRACKET) {
+      matchToken(OBRACKET)
+      matchToken(CBRACKET)
       dimensionesOpcionales()
     }
 
   private def tipoReferencia(): Unit =
-    if (actualToken.tokenType.equals(TokenType.CLASS_IDENTIFIER)) {
-      matchToken(TokenType.CLASS_IDENTIFIER, "a class identifier")
+    if (actualToken.tokenType == CLASS_IDENTIFIER) {
+      matchToken(CLASS_IDENTIFIER)
       tipoGenericoOpcional()
-    } else{
-      handleError("a class identifier")
+    } else {
+      expect(Set(CLASS_IDENTIFIER))
     }
 
   private def tipoPrimitivo(): Unit =
     actualToken.tokenType match {
-      case TokenType.KW_BOOLEAN => matchToken(TokenType.KW_BOOLEAN, "\"boolean\"")
-      case TokenType.KW_CHAR => matchToken(TokenType.KW_CHAR, "\"char\"")
-      case TokenType.KW_INT => matchToken(TokenType.KW_INT, "\"int\"")
-      case TokenType.KW_FLOAT => matchToken(TokenType.KW_FLOAT, "\"float\"")
-      case TokenType.KW_DOUBLE => matchToken(TokenType.KW_DOUBLE, "\"double\"")
-      case _ => handleError("\"boolean\", \"char\", \"int\", \"float\", \"double\"")
+      case t if tiposPrimitivos.contains(t) => matchToken(t)
+      case _ => expect(tiposPrimitivos)
     }
 
   private def tipoGenericoOpcional(): Unit =
-    if (actualToken.tokenType.equals(TokenType.LESS)) {
-      matchToken(TokenType.LESS, "\"<\"")
+    if (actualToken.tokenType == LESS) {
+      matchToken(LESS)
       instanciadoOParametrico()
-      matchToken(TokenType.LESS, "\">\"")
+      matchToken(GREATER)
     }
 
   private def instanciadoOParametrico(): Unit =
     actualToken.tokenType match {
-      case TokenType.CLASS_IDENTIFIER => matchToken(TokenType.CLASS_IDENTIFIER, "a class identifier")
-      case TokenType.GEN_IDENTIFIER => matchToken(TokenType.GEN_IDENTIFIER, "a generic identifier")
-      case _ => handleError("a class identifier or a generic identifier")
+      case CLASS_IDENTIFIER => matchToken(CLASS_IDENTIFIER)
+      case GEN_IDENTIFIER => matchToken(GEN_IDENTIFIER)
+      case _ => expect(Set(CLASS_IDENTIFIER, GEN_IDENTIFIER))
     }
 
   private def argsFormales(): Unit =
-    matchToken(TokenType.OPAREN, "\"(\"")
+    matchToken(OPAREN)
     listaArgsFormalesOpcionales()
-    matchToken(TokenType.CPAREN, "\")\"")
+    matchToken(CPAREN)
 
   private def listaArgsFormalesOpcionales(): Unit =
-    if (actualToken.tokenType.equals(TokenType.KW_BOOLEAN) | equals(TokenType.KW_CHAR)
-      | equals(TokenType.KW_INT) | equals(TokenType.KW_FLOAT) | equals(TokenType.KW_DOUBLE)
-      | equals(TokenType.CLASS_IDENTIFIER) | equals(TokenType.GEN_IDENTIFIER)){
-        listaArgsFormales()
+    if (primerosDeTipo.contains(actualToken.tokenType)) {
+      listaArgsFormales()
     }
 
   private def listaArgsFormales(): Unit =
@@ -244,28 +248,457 @@ class Parser(private val lexer: Lexer) {
 
   @tailrec
   private def restoArgumentos(): Unit =
-    if (actualToken.tokenType.equals(TokenType.COMMA)){
-      matchToken(TokenType.COMMA, "\",\"")
+    if (actualToken.tokenType == COMMA) {
+      matchToken(COMMA)
       argFormal()
       restoArgumentos()
     }
 
   private def argFormal(): Unit =
     tipo()
-    matchToken(TokenType.METVAR_IDENTIFIER, "a methor or variable identifier")
+    matchToken(METVAR_IDENTIFIER)
 
   private def bloque(): Unit =
-    matchToken(TokenType.OBRACE, "\"{\"")
+    matchToken(OBRACE)
     listaSentencias()
-    matchToken(TokenType.CBRACE, "\"}\"")
+    matchToken(CBRACE)
 
   @tailrec
   private def listaSentencias(): Unit =
-    if (actualToken.tokenType.equals(TokenType.SEMICOLON)){
+    if (primerosDeSentencia.contains(actualToken.tokenType)) {
       sentencia()
       listaSentencias()
     }
 
-  private def handleError(message: String): Nothing =
-    throw SyntacticException(actualToken, message)
+  private def sentencia(): Unit =
+    actualToken.tokenType match {
+      case SEMICOLON => matchToken(SEMICOLON)
+      case KW_VAR => varLocal(); matchToken(SEMICOLON)
+      case KW_RETURN => returnMet(); matchToken(SEMICOLON)
+      case KW_IF => ifMet()
+      case KW_WHILE => whileMet()
+      case OBRACE => bloque()
+      case KW_FOR => forMet()
+      case t if tiposPrimitivos.contains(t) =>
+        tipoPrimitivo()
+        dimensionesOpcionales()
+        listaDecl()
+        matchToken(SEMICOLON)
+      case GEN_IDENTIFIER =>
+        matchToken(GEN_IDENTIFIER)
+        dimensionesOpcionales()
+        listaDecl()
+        matchToken(SEMICOLON)
+      case CLASS_IDENTIFIER =>
+        matchToken(CLASS_IDENTIFIER)
+        tipoGenericoOpcional()
+        restoSentIdClase()
+      case t if primerosDeExpresionSinIdClase.contains(t) => expresionSinIdClase(); matchToken(SEMICOLON)
+      case _ => expect(primerosDeSentencia)
+    }
+
+  private def listaDecl(): Unit =
+    if (actualToken.tokenType == METVAR_IDENTIFIER) {
+      matchToken(METVAR_IDENTIFIER)
+      inicOpcional()
+      restoListaDecl()
+    } else {
+      expect(Set(METVAR_IDENTIFIER))
+    }
+
+  private def inicOpcional(): Unit =
+    if matchOpcional(ASSIGN) then expresion()
+
+  private def restoListaDecl(): Unit =
+    if matchOpcional(COMMA) then listaDecl()
+
+  private def restoSentIdClase(): Unit =
+    actualToken.tokenType match {
+      case OBRACKET | METVAR_IDENTIFIER =>
+        dimensionesOpcionales()
+        listaDecl()
+        matchToken(SEMICOLON)
+      case DOT =>
+        matchToken(DOT)
+        matchToken(METVAR_IDENTIFIER)
+        argsActuales()
+        colaExpresion()
+        matchToken(SEMICOLON)
+      case _ => expect(Set(OBRACKET, DOT))
+    }
+
+  private def colaExpresion(): Unit = {
+      restoReferencia()
+      postfijoOpcional()
+      restoExpresionCompuestaOpcional()
+      restoExpresion()
+  }
+
+  private def expresionSinIdClase(): Unit = {
+    expresionCompuestaSinIdClase()
+    restoExpresion()
+  }
+
+  private def expresionCompuestaSinIdClase(): Unit = {
+    expresionBasicaSinIdClase()
+    restoExpresionCompuestaOpcional()
+  }
+
+  private def expresionBasicaSinIdClase(): Unit =
+    actualToken.tokenType match {
+      case t if operadoresUnarios.contains(t) => operadorUnario(); operando()
+      case t if (literales ++ primerosDePrimarioSinIdClase).contains(t) => operandoSinIdClase()
+      case _ => expect(operadoresUnarios ++ literales ++ primerosDePrimarioSinIdClase)
+    }
+
+  private def operandoSinIdClase(): Unit =
+    actualToken.tokenType match {
+      case t if literales.contains(t) => primitivo()
+      case t if primerosDePrimarioSinIdClase.contains(t) => referenciaSinIdClase(); postfijoOpcional()
+      case _ => expect(literales ++ primerosDePrimarioSinIdClase)
+    }
+
+  private def referenciaSinIdClase(): Unit = {
+    primarioSinIdClase()
+    restoReferencia()
+  }
+
+  private def primarioSinIdClase(): Unit =
+    actualToken.tokenType match {
+      case KW_THIS => matchToken(KW_THIS)
+      case STRING => matchToken(STRING)
+      case METVAR_IDENTIFIER =>
+        matchToken(METVAR_IDENTIFIER)
+        restoIdMetVar()
+      case KW_NEW =>
+        matchToken(KW_NEW)
+        creacion()
+      case OPAREN => expresionParentizada()
+      case _ => expect(primerosDePrimarioSinIdClase)
+    }
+
+  private def restoIdMetVar(): Unit =
+    actualToken.tokenType match {
+      case OPAREN => argsActuales()
+      case ARROW =>
+        matchToken(ARROW)
+        expresion()
+      case _ => ()
+    }
+
+  private def varLocal(): Unit =
+    if (actualToken.tokenType == KW_VAR) {
+      matchToken(KW_VAR)
+      matchToken(METVAR_IDENTIFIER)
+      matchToken(ASSIGN)
+      expresion()
+    } else {
+      expect(Set(KW_VAR))
+    }
+
+  private def returnMet(): Unit = {
+    matchToken(KW_RETURN)
+    expresionOpcional()
+  }
+
+  private def expresionOpcional(): Unit =
+    if (primerosDeExpresion.contains(actualToken.tokenType)) {
+      expresion()
+    }
+
+  private def ifMet(): Unit = {
+    matchToken(KW_IF)
+    matchToken(OPAREN)
+    expresion()
+    matchToken(CPAREN)
+    sentencia()
+    elseOpcional()
+  }
+
+  private def elseOpcional(): Unit =
+    if matchOpcional(KW_ELSE) then sentencia()
+
+  private def whileMet(): Unit = {
+    matchToken(KW_WHILE)
+    matchToken(OPAREN)
+    expresion()
+    matchToken(CPAREN)
+    sentencia()
+  }
+
+  private def forMet(): Unit = {
+    matchToken(KW_FOR)
+    matchToken(OPAREN)
+    forCuerpo()
+    matchToken(CPAREN)
+    sentencia()
+  }
+
+  private def forCuerpo(): Unit =
+    actualToken.tokenType match {
+      case SEMICOLON =>
+        matchToken(SEMICOLON)
+        restoForClasico()
+      case KW_VAR =>
+        varLocal()
+        matchToken(SEMICOLON)
+        restoForClasico()
+      case t if tiposPrimitivos.contains(t) =>
+        tipoPrimitivo()
+        dimensionesOpcionales()
+        matchToken(METVAR_IDENTIFIER)
+        restoForDecl()
+      case GEN_IDENTIFIER =>
+        matchToken(GEN_IDENTIFIER)
+        dimensionesOpcionales()
+        matchToken(METVAR_IDENTIFIER)
+        restoForDecl()
+      case CLASS_IDENTIFIER =>
+        matchToken(CLASS_IDENTIFIER)
+        tipoGenericoOpcional()
+        restoForIdClase()
+      case t if primerosDeExpresionSinIdClase.contains(t) =>
+        expresionSinIdClase()
+        matchToken(SEMICOLON)
+        restoForClasico()
+      case _ => expect(primerosDeForCuerpo)
+    }
+
+  private def restoForDecl(): Unit =
+    actualToken.tokenType match {
+      case ASSIGN =>
+        matchToken(ASSIGN)
+        expresion()
+        matchToken(SEMICOLON)
+        restoForClasico()
+      case SEMICOLON =>
+        matchToken(SEMICOLON)
+        restoForClasico()
+      case COLON =>
+        matchToken(COLON)
+        expresion()
+      case _ => expect(Set(ASSIGN, SEMICOLON, COLON))
+    }
+
+  private def restoForIdClase(): Unit =
+    actualToken.tokenType match {
+      case OBRACKET | METVAR_IDENTIFIER =>
+        dimensionesOpcionales()
+        matchToken(METVAR_IDENTIFIER)
+        restoForDecl()
+      case DOT =>
+        matchToken(DOT)
+        matchToken(METVAR_IDENTIFIER)
+        argsActuales()
+        colaExpresion()
+        matchToken(SEMICOLON)
+        restoForClasico()
+      case _ => expect(Set(OBRACKET, DOT))
+    }
+
+  private def restoForClasico(): Unit = {
+    expresionOpcional()
+    matchToken(SEMICOLON)
+    expresionOpcional()
+  }
+
+  private def expresion(): Unit = {
+    expresionCompuesta()
+    restoExpresion()
+  }
+
+  private def restoExpresion(): Unit =
+    actualToken.tokenType match {
+      case ASSIGN =>
+        matchToken(ASSIGN)
+        expresion()
+      case QUESTION =>
+        matchToken(QUESTION)
+        expresion()
+        matchToken(COLON)
+        expresion()
+      case _ => ()
+    }
+
+  private def expresionCompuesta(): Unit = {
+    expresionBasica()
+    restoExpresionCompuestaOpcional()
+  }
+
+  @tailrec
+  private def restoExpresionCompuestaOpcional(): Unit = {
+    if (operadoresBinarios.contains(actualToken.tokenType)) {
+      operadorBinario()
+      expresionBasica()
+      restoExpresionCompuestaOpcional()
+    }
+  }
+
+  private def operadorBinario(): Unit =
+    actualToken.tokenType match {
+      case t if operadoresBinarios.contains(t) => matchToken(t)
+      case _ => expect(operadoresBinarios)
+    }
+
+  private def expresionBasica(): Unit = {
+    if (operadoresUnarios.contains(actualToken.tokenType)) {
+      operadorUnario()
+    }
+    operando()
+  }
+
+  private def operadorUnario(): Unit =
+    actualToken.tokenType match
+      case t if operadoresUnarios.contains(t) => matchToken(t)
+      case _ => expect(operadoresUnarios)
+
+  private def operando(): Unit =
+    actualToken.tokenType match {
+      case t if literales.contains(t) => primitivo()
+      case t if primerosDePrimario.contains(t) => referencia(); postfijoOpcional()
+      case _ => expect(literales ++ primerosDePrimario)
+    }
+
+  private def postfijoOpcional(): Unit =
+    actualToken.tokenType match
+      case t if postfijos.contains(t) => matchToken(t)
+      case _ => ()
+
+  private def primitivo(): Unit =
+    actualToken.tokenType match {
+      case t if literales.contains(t) => matchToken(t)
+      case _ => expect(literales)
+    }
+
+  private def referencia(): Unit = {
+    primario()
+    restoReferencia()
+  }
+
+  @tailrec
+  private def restoReferencia(): Unit =
+    actualToken.tokenType match {
+      case DOT =>
+        matchToken(DOT)
+        matchToken(METVAR_IDENTIFIER)
+        argsActualesOpcional()
+        restoReferencia()
+      case OBRACKET =>
+        matchToken(OBRACKET)
+        expresion()
+        matchToken(CBRACKET)
+        restoReferencia()
+      case _ => ()
+    }
+
+  private def argsActualesOpcional(): Unit =
+    if actualToken.tokenType == OPAREN then argsActuales()
+
+  private def primario(): Unit =
+    actualToken.tokenType match {
+      case KW_THIS => matchToken(KW_THIS)
+      case STRING => matchToken(STRING)
+      case METVAR_IDENTIFIER =>
+        matchToken(METVAR_IDENTIFIER)
+        restoIdMetVar()
+      case KW_NEW =>
+        matchToken(KW_NEW)
+        creacion()
+      case CLASS_IDENTIFIER => llamadaMetodoEstatico()
+      case OPAREN => expresionParentizada()
+      case _ => expect(primerosDePrimario)
+    }
+
+  private def creacion(): Unit =
+    actualToken.tokenType match {
+      case t if tiposPrimitivos.contains(t) =>
+        tipoPrimitivo()
+        dimensionesConTamanio()
+      case GEN_IDENTIFIER =>
+        matchToken(GEN_IDENTIFIER)
+        dimensionesConTamanio()
+      case CLASS_IDENTIFIER =>
+        matchToken(CLASS_IDENTIFIER)
+        tipoGenericoOpcional()
+        restoCreacion()
+      case _ => expect(tiposPrimitivos + GEN_IDENTIFIER + CLASS_IDENTIFIER)
+    }
+
+  private def restoCreacion(): Unit =
+    actualToken.tokenType match {
+      case OBRACKET => dimensionesConTamanio()
+      case OPAREN => argsActuales()
+      case _ => expect(Set(OBRACKET, OPAREN))
+    }
+
+  private def expresionParentizada(): Unit = {
+    matchToken(OPAREN)
+    restoParentizado()
+  }
+
+  private def restoParentizado(): Unit =
+    actualToken.tokenType match {
+      case CPAREN =>
+        matchToken(CPAREN)
+        matchToken(ARROW)
+        expresion()
+      case t if primerosDeExpresion.contains(t) =>
+        expresion()
+        restoListaParen()
+        matchToken(CPAREN)
+        flechaOpcional()
+      case _ => expect(primerosDeExpresion + CPAREN)
+    }
+
+  @tailrec
+  private def restoListaParen(): Unit =
+    if (actualToken.tokenType == COMMA) {
+      matchToken(COMMA)
+      expresion()
+      restoListaParen()
+    }
+
+  private def flechaOpcional(): Unit =
+    if matchOpcional(ARROW) then expresion()
+
+  private def llamadaMetodoEstatico(): Unit = {
+    matchToken(CLASS_IDENTIFIER)
+    matchToken(DOT)
+    matchToken(METVAR_IDENTIFIER)
+    argsActuales()
+  }
+
+  private def dimensionesConTamanio(): Unit = {
+    matchToken(OBRACKET)
+    expresion()
+    matchToken(CBRACKET)
+    restoDimensionesConTamanio()
+  }
+
+  private def restoDimensionesConTamanio(): Unit =
+    if actualToken.tokenType == OBRACKET then dimensionesConTamanio()
+
+  private def argsActuales(): Unit = {
+    matchToken(OPAREN)
+    listaExpsOpcional()
+    matchToken(CPAREN)
+  }
+
+  private def listaExpsOpcional(): Unit = {
+    if (primerosDeExpresion.contains(actualToken.tokenType)) {
+      listaExps()
+    }
+  }
+
+  private def listaExps(): Unit = {
+    expresion()
+    restoListaExps()
+  }
+
+  private def restoListaExps(): Unit = {
+    if (actualToken.tokenType == COMMA) {
+      matchToken(COMMA)
+      listaExps()
+    }
+  }
 }
