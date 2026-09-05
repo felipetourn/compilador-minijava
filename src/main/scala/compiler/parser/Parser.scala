@@ -163,11 +163,13 @@ class Parser(private val lexer: Lexer) {
 
   private def restoMiembro(): Unit =
     actualToken.tokenType match {
-      case SEMICOLON => matchToken(SEMICOLON)
+      case t if primerosDeExpresion.contains(t) =>
+        expresion()
+        matchToken(SEMICOLON)
       case OPAREN =>
         argsFormales()
         bloque()
-      case _ => expect(Set(SEMICOLON, OPAREN))
+      case _ => expect(primerosDeExpresion + OPAREN)
     }
 
   private def metodoInterfaz(): Unit = {
