@@ -21,7 +21,7 @@ import static org.hamcrest.MatcherAssert.assertThat;
 public class TesterDeCasosSinErrores {
 
     private static final String msgExito = "[SinErrores]";
-    private static final String testFilesDirectoryPath = "resources/sinErrores/";
+    private static final String testFilesDirectoryPath = "resources/sinErrores/parser/";
 
     private static final Main init = null;
    
