@@ -223,14 +223,21 @@ class Parser(private val lexer: Lexer) {
   private def tipoGenericoOpcional(): Unit =
     if (actualToken.tokenType == LESS) {
       matchToken(LESS)
-      instanciadoOParametrico()
+      argumentoGenerico()
       matchToken(GREATER)
+    }
+
+  private def argumentoGenerico(): Unit =
+    actualToken.tokenType match {
+      case GEN_IDENTIFIER => matchToken(GEN_IDENTIFIER)
+      case CLASS_IDENTIFIER => matchToken(CLASS_IDENTIFIER); tipoGenericoOpcional()
+      case _ => expect(Set(CLASS_IDENTIFIER, GEN_IDENTIFIER))
     }
 
   private def instanciadoOParametrico(): Unit =
     actualToken.tokenType match {
-      case CLASS_IDENTIFIER => matchToken(CLASS_IDENTIFIER)
       case GEN_IDENTIFIER => matchToken(GEN_IDENTIFIER)
+      case CLASS_IDENTIFIER => matchToken(CLASS_IDENTIFIER)
       case _ => expect(Set(CLASS_IDENTIFIER, GEN_IDENTIFIER))
     }
 
@@ -621,10 +628,18 @@ class Parser(private val lexer: Lexer) {
         dimensionesConTamanio()
       case CLASS_IDENTIFIER =>
         matchToken(CLASS_IDENTIFIER)
-        tipoGenericoOpcional()
+        genericoInstancia()
         restoCreacion()
       case _ => expect(tiposPrimitivos + GEN_IDENTIFIER + CLASS_IDENTIFIER)
     }
+
+  private def genericoInstancia(): Unit =
+    if matchOpcional(TokenType.LESS) then restoDiamante()
+
+  private def restoDiamante(): Unit =
+    if (actualToken.tokenType == TokenType.CLASS_IDENTIFIER || actualToken.tokenType == TokenType.GEN_IDENTIFIER)
+      argumentoGenerico()
+    matchToken(TokenType.GREATER)
 
   private def restoCreacion(): Unit =
     actualToken.tokenType match {
