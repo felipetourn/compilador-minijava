@@ -6,8 +6,8 @@ ThisBuild / javacOptions ++= Seq("-encoding", "UTF-8", "--release", "21")
 lazy val root = (project in file("."))
   .settings(
     name := "compilador",
-    Compile / mainClass := Some("Main"),
-    assembly / mainClass := Some("Main"),
+    Compile / mainClass := Some("compiler.Main"),
+    assembly / mainClass := Some("compiler.Main"),
     assembly / assemblyJarName := "Compilador.jar",
     libraryDependencies ++= Seq(
     "junit" % "junit" % "4.13.2" % Test,
