@@ -1,7 +1,7 @@
 package compiler
 
 import compiler.lexer.{Lexer, LexicalException}
-import compiler.parser.{Parser, SyntacticException}
+import compiler.parser.Parser
 import sourcemanager.DetailedEfficientSourceManager
 
 import java.io.PrintStream
@@ -14,22 +14,25 @@ object Main:
       System.out.println("Use: java -jar Compilador.jar <source-file>")
       return
 
-    try
+    try {
       val manager = DetailedEfficientSourceManager()
       manager.open(args(0))
-      Parser(Lexer(manager)).inicial()
-      System.out.println("Compilacion exitosa")
-      System.out.println("[SinErrores]")
-    catch
-      case e: SyntacticException =>
-        System.out.println(e.getMessage)
-        System.out.println(s"[Error:${e.actualToken.lexeme}|${e.actualToken.line}]")
+      val parser = Parser(Lexer(manager))
+      parser.inicial()
+      val errores = parser.detectedErrors
+      if errores.isEmpty then
+        System.out.println("Compilacion exitosa")
+        System.out.println("[SinErrores]")
+      else
+        errores.foreach { e =>
+          System.out.println(e.getMessage)
+          System.out.println(s"[Error:${e.actualToken.lexeme}|${e.actualToken.line}]")
+        }
+    } catch
       case e: LexicalException =>
-        System.out.println(s"Lexic error in line ${e.line}: ${e.lexeme} => ${e.getMessage}")
-        System.out.println(s"Detail: ${e.lineText}")
-        System.out.println(" " * (7 + e.column) + "^")
-        System.out.println(s"[Error:${e.lexeme}|${e.line}]")
+        println(s"Lexic error in line ${e.line}: ${e.lexeme} => ${e.getMessage}")
+        println(s"[Error:${e.lexeme}|${e.line}]")
       case e: java.io.FileNotFoundException =>
-        System.out.println(s"Can't open file: ${args(0)}")
+        println(s"Can't open file: ${args(0)}")
       case e: java.io.IOException =>
-        System.out.println(s"Can't read: ${e.getMessage}")
+        println(s"Can't read: ${e.getMessage}")
