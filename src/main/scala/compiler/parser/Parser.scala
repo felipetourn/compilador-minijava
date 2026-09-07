@@ -1,7 +1,7 @@
 package compiler.parser
 
-import compiler.entity.{Token, TokenType}
 import compiler.entity.TokenType.*
+import compiler.entity.{Token, TokenType}
 import compiler.lexer.Lexer
 import compiler.parser.Firsts.*
 
@@ -10,7 +10,9 @@ import scala.annotation.tailrec
 class Parser(private val lexer: Lexer) {
   private var actualToken: Token = lexer.nextToken()
   private val errors = scala.collection.mutable.ListBuffer.empty[SyntacticException]
+
   private def logError(e: SyntacticException): Unit = errors += e
+
   def detectedErrors: List[SyntacticException] = errors.toList
 
   private def matchToken(expected: TokenType): Unit =
@@ -20,7 +22,10 @@ class Parser(private val lexer: Lexer) {
       handleError(expected.description)
 
   private def matchOpcional(t: TokenType): Boolean =
-    if actualToken.tokenType == t then {matchToken(t); true} else false
+    if actualToken.tokenType == t then {
+      matchToken(t)
+      true
+    } else false
 
   private def expect(expected: Set[TokenType]): Nothing =
     handleError(describe(expected))
@@ -45,9 +50,9 @@ class Parser(private val lexer: Lexer) {
                             consume: Set[TokenType] = Set.empty): Unit = {
     try production()
     catch case e: SyntacticException =>
-        logError(e)
-        synchronize(recoveryTokens)
-        if consume.contains(actualToken.tokenType) then matchToken(actualToken.tokenType)
+      logError(e)
+      synchronize(recoveryTokens)
+      if consume.contains(actualToken.tokenType) then matchToken(actualToken.tokenType)
   }
 
   private def synchronize(recoveryTokens: Set[TokenType]): Unit =
@@ -355,10 +360,10 @@ class Parser(private val lexer: Lexer) {
     }
 
   private def colaExpresion(): Unit = {
-      restoReferencia()
-      postfijoOpcional()
-      restoExpresionCompuestaOpcional()
-      restoExpresion()
+    restoReferencia()
+    postfijoOpcional()
+    restoExpresionCompuestaOpcional()
+    restoExpresion()
   }
 
   private def expresionSinIdClase(): Unit = {
@@ -672,7 +677,7 @@ class Parser(private val lexer: Lexer) {
 
   @tailrec
   private def restoDimensionesVacias(): Unit =
-    if (matchOpcional(OBRACKET)){
+    if (matchOpcional(OBRACKET)) {
       matchToken(CBRACKET)
       restoDimensionesVacias()
     }
@@ -690,7 +695,7 @@ class Parser(private val lexer: Lexer) {
   private def restoCreacion(): Unit =
     actualToken.tokenType match {
       case OPAREN => argsActuales()
-      case OBRACKET =>  restoArreglo()
+      case OBRACKET => restoArreglo()
       case _ => expect(Set(OPAREN, OBRACKET))
     }
 

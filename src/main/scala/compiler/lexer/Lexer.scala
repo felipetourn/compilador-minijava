@@ -340,7 +340,7 @@ class Lexer(private val sourceManager: DetailedSourceManager) {
     actualCharacter match
       case '>' => updateLexeme(); updateActualCharacter(); handleFinish(TokenType.ARROW)
       case '-' => updateLexeme(); updateActualCharacter(); handleFinish(TokenType.DECREMENT)
-      case _   => handleFinish(TokenType.MINUS)
+      case _ => handleFinish(TokenType.MINUS)
 
   private def handleAmpersand(): Token =
     actualCharacter match
