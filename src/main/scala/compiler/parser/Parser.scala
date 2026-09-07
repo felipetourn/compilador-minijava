@@ -9,6 +9,9 @@ import scala.annotation.tailrec
 
 class Parser(private val lexer: Lexer) {
   private var actualToken: Token = lexer.nextToken()
+  private val errors = scala.collection.mutable.ListBuffer.empty[SyntacticException]
+  private def logError(e: SyntacticException): Unit = errors += e
+  def detectedErrors: List[SyntacticException] = errors.toList
 
   private def matchToken(expected: TokenType): Unit =
     if actualToken.tokenType == expected then
@@ -23,7 +26,13 @@ class Parser(private val lexer: Lexer) {
     handleError(describe(expected))
 
   private def describe(types: Set[TokenType]): String =
-    types.toSeq.map(_.description).sorted match
+    val (names, rest) = nombresOrdenados.foldLeft((List.empty[String], types)) {
+      case ((acc, pendent), (set, name)) =>
+        if set.subsetOf(pendent) then (acc :+ name, pendent -- set)
+        else (acc, pendent)
+    }
+    val parts = names ++ rest.toSeq.map(_.description).sorted
+    parts match
       case Seq(one) => one
       case init :+ last => s"${init.mkString(", ")} or $last"
       case _ => "a valid token"
@@ -31,6 +40,19 @@ class Parser(private val lexer: Lexer) {
   private def handleError(expected: String): Nothing =
     throw SyntacticException(actualToken, expected)
 
+  private def tryProduction(production: () => Unit,
+                            recoveryTokens: Set[TokenType],
+                            consume: Set[TokenType] = Set.empty): Unit = {
+    try production()
+    catch case e: SyntacticException =>
+        logError(e)
+        synchronize(recoveryTokens)
+        if consume.contains(actualToken.tokenType) then matchToken(actualToken.tokenType)
+  }
+
+  private def synchronize(recoveryTokens: Set[TokenType]): Unit =
+    while !recoveryTokens.contains(actualToken.tokenType) && actualToken.tokenType != EOF do
+      actualToken = lexer.nextToken()
 
   def inicial(): Unit = {
     listaClases()
@@ -41,13 +63,16 @@ class Parser(private val lexer: Lexer) {
   private def listaClases(): Unit =
     actualToken.tokenType match {
       case KW_CLASS =>
-        clase()
+        tryProduction(() => clase(), Set(KW_CLASS, KW_INTERFACE))
         listaClases()
       case KW_INTERFACE =>
-        interfaz()
+        tryProduction(() => interfaz(), Set(KW_CLASS, KW_INTERFACE))
         listaClases()
       case EOF => ()
-      case _ => expect(Set(KW_CLASS, KW_INTERFACE, EOF))
+      case _ =>
+        logError(SyntacticException(actualToken, describe(Set(KW_CLASS, KW_INTERFACE, EOF))))
+        synchronize(Set(KW_CLASS, KW_INTERFACE))
+        listaClases()
     }
 
   private def clase(): Unit =
@@ -97,7 +122,7 @@ class Parser(private val lexer: Lexer) {
   @tailrec
   private def listaMiembros(): Unit =
     if primerosDeMiembro.contains(actualToken.tokenType) then {
-      miembro()
+      tryProduction(() => miembro(), Set(SEMICOLON, CBRACE), Set(SEMICOLON))
       listaMiembros()
     }
 
@@ -268,7 +293,7 @@ class Parser(private val lexer: Lexer) {
   @tailrec
   private def listaSentencias(): Unit =
     if (primerosDeSentencia.contains(actualToken.tokenType)) {
-      sentencia()
+      tryProduction(() => sentencia(), Set(SEMICOLON, CBRACE), Set(SEMICOLON))
       listaSentencias()
     }
 
@@ -349,15 +374,15 @@ class Parser(private val lexer: Lexer) {
   private def expresionBasicaSinIdClase(): Unit =
     actualToken.tokenType match {
       case t if operadoresUnarios.contains(t) => operadorUnario(); operando()
-      case t if (literales ++ primerosDePrimarioSinIdClase).contains(t) => operandoSinIdClase()
-      case _ => expect(operadoresUnarios ++ literales ++ primerosDePrimarioSinIdClase)
+      case t if primerosDeOperandoSinIdClase.contains(t) => operandoSinIdClase()
+      case _ => expect(primerosDeExpresionSinIdClase)
     }
 
   private def operandoSinIdClase(): Unit =
     actualToken.tokenType match {
       case t if literales.contains(t) => primitivo()
       case t if primerosDePrimarioSinIdClase.contains(t) => referenciaSinIdClase(); postfijoOpcional()
-      case _ => expect(literales ++ primerosDePrimarioSinIdClase)
+      case _ => expect(primerosDeOperandoSinIdClase)
     }
 
   private def referenciaSinIdClase(): Unit = {
@@ -558,7 +583,7 @@ class Parser(private val lexer: Lexer) {
     actualToken.tokenType match {
       case t if literales.contains(t) => primitivo()
       case t if primerosDePrimario.contains(t) => referencia(); postfijoOpcional()
-      case _ => expect(literales ++ primerosDePrimario)
+      case _ => expect(primerosDeOperando)
     }
 
   private def postfijoOpcional(): Unit =
