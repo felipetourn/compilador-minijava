@@ -19,7 +19,7 @@ object Firsts {
   val postfijos: Set[TokenType] =
     Set(INCREMENT, DECREMENT)
 
-  val visibilidades: Set[TokenType] = Set(KW_PUBLIC, KW_PRIVATE)
+  private val visibilidades: Set[TokenType] = Set(KW_PUBLIC, KW_PRIVATE)
 
   val primerosDeTipo: Set[TokenType] =
     tiposPrimitivos ++ Set(CLASS_IDENTIFIER, GEN_IDENTIFIER)
@@ -30,9 +30,8 @@ object Firsts {
   val primerosDeMiembroSinVis: Set[TokenType] =
     Set(KW_STATIC, KW_VOID) ++ primerosDeTipo
 
-  val primerosDeMiembro: Set[TokenType] = {
+  val primerosDeMiembro: Set[TokenType] =
     visibilidades ++ primerosDeMiembroSinVis
-  }
 
   val primerosDePrimario: Set[TokenType] =
     Set(KW_THIS, STRING, METVAR_IDENTIFIER, KW_NEW, CLASS_IDENTIFIER, OPAREN)
@@ -52,8 +51,24 @@ object Firsts {
       Set(GEN_IDENTIFIER, CLASS_IDENTIFIER) ++
       primerosDeExpresionSinIdClase
 
-  val primerosDeForCuerpo: Set[TokenType] = {
+  val primerosDeForCuerpo: Set[TokenType] =
     Set(SEMICOLON, KW_VAR, GEN_IDENTIFIER, CLASS_IDENTIFIER) ++ tiposPrimitivos ++ primerosDeExpresionSinIdClase
-  }
 
+  val primerosDeOperando: Set[TokenType] =
+    literales ++ primerosDePrimario
+
+  val primerosDeOperandoSinIdClase: Set[TokenType] =
+    literales ++ primerosDePrimarioSinIdClase
+
+  val nombresDeConjuntos: Map[Set[TokenType], String] = Map(
+    primerosDeExpresion -> "an expression",
+    primerosDeExpresionSinIdClase -> "an expression",
+    primerosDeOperando -> "an expression",
+    primerosDeOperandoSinIdClase -> "an expression",
+    primerosDeSentencia -> "a statement",
+    primerosDeTipo -> "a type"
+  )
+
+  val nombresOrdenados: Seq[(Set[TokenType], String)] =
+    nombresDeConjuntos.toSeq.sortBy(-_._1.size)
 }
