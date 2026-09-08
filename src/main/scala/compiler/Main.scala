@@ -1,5 +1,6 @@
 package compiler
 
+import compiler.entity.TokenType
 import compiler.lexer.{Lexer, LexicalException}
 import compiler.parser.Parser
 import sourcemanager.DetailedEfficientSourceManager
@@ -10,29 +11,53 @@ import java.nio.charset.StandardCharsets
 object Main:
   def main(args: Array[String]): Unit =
     System.setOut(new PrintStream(System.out, true, StandardCharsets.UTF_8))
-    if args.length != 1 then
-      System.out.println("Use: java -jar Compilador.jar <source-file>")
+
+    val onlyLexer = args.contains("-l")
+    val files = args.filterNot(_.startsWith("-"))
+
+    if files.length != 1 then
+      System.out.println("Use: java -jar Compilador.jar [-l] <source-file>")
       return
 
-    try {
+    try
       val manager = DetailedEfficientSourceManager()
-      manager.open(args(0))
-      val parser = Parser(Lexer(manager))
-      parser.inicial()
-      val errores = parser.detectedErrors
-      if errores.isEmpty then
-        System.out.println("Compilacion exitosa")
-        System.out.println("[SinErrores]")
-      else
-        errores.foreach { e =>
-          System.out.println(e.getMessage)
-          System.out.println(s"[Error:${e.actualToken.lexeme}|${e.actualToken.line}]")
-        }
-    } catch
-      case e: LexicalException =>
-        println(s"Lexic error in line ${e.line}: ${e.lexeme} => ${e.getMessage}")
-        println(s"[Error:${e.lexeme}|${e.line}]")
-      case e: java.io.FileNotFoundException =>
-        println(s"Can't open file: ${args(0)}")
-      case e: java.io.IOException =>
-        println(s"Can't read: ${e.getMessage}")
+      manager.open(files(0))
+      val lexer = Lexer(manager)
+      if onlyLexer then callLexer(lexer)
+      else callParser(lexer)
+    catch
+      case e: LexicalException => reportLexer(e)
+      case e: java.io.FileNotFoundException => System.out.println(s"Can't open file: ${files(0)}")
+      case e: java.io.IOException => System.out.println(s"Can't read: ${e.getMessage}")
+
+  private def callParser(lexer: Lexer): Unit =
+    val parser = Parser(lexer)
+    parser.inicial()
+    val errors = parser.detectedErrors
+    if errors.isEmpty then
+      System.out.println("Compilacion exitosa")
+      System.out.println("[SinErrores]")
+    else
+      errors.foreach { e =>
+        System.out.println(e.getMessage)
+        System.out.println(s"[Error:${e.actualToken.lexeme}|${e.actualToken.line}]")
+      }
+
+  private def callLexer(lexer: Lexer): Unit =
+    var errors = 0
+    var keepGoing = true
+    while keepGoing do
+      try
+        val t = lexer.nextToken()
+        System.out.println(s"(${t.tokenType.display},${t.lexeme},${t.line})")
+        if t.tokenType == TokenType.EOF then keepGoing = false
+      catch case e: LexicalException =>
+        errors += 1
+        reportLexer(e)
+    if errors == 0 then System.out.println("[SinErrores]")
+
+  private def reportLexer(e: LexicalException): Unit =
+    System.out.println(s"Lexic error in line ${e.line}: ${e.lexeme} => ${e.getMessage}")
+    System.out.println(s"Detail: ${e.lineText}")
+    System.out.println(" " * (7 + e.column) + "^")
+    System.out.println(s"[Error:${e.lexeme}|${e.line}]")
