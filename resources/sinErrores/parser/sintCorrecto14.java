@@ -129,7 +129,7 @@ class Persona {
             i++;
         }
 
-        for (int k = 0, m = 1; k < 10; k++) {
+        for (int k = 0; k < 10; k++) {
             this.historial[k][0] = k * m;
         }
 
