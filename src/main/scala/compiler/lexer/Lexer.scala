@@ -30,11 +30,7 @@ class Lexer(private val sourceManager: DetailedSourceManager) {
     lexeme += actualCharacter
 
   private def updateActualCharacter(): Char = {
-    if hasPending then
-      actualCharacter = pendingChar
-      hasPending = false
-    else
-      actualCharacter = sourceManager.getNextChar
+    actualCharacter = sourceManager.getNextChar
     actualCharacter
   }
 
@@ -91,8 +87,8 @@ class Lexer(private val sourceManager: DetailedSourceManager) {
       case c if isAsciiDigit(c) => updateLexeme(); updateActualCharacter(); handleNumber(digits + 1);
       case '.' => updateLexeme(); updateActualCharacter(); handleFloatDot();
       case 'e' | 'E' => updateLexeme(); updateActualCharacter(); handleExponentStart();
-      case 'f' | 'F' => handleSuffix(true, false)
-      case 'd' | 'D' => handleSuffix(false, false)
+      case 'f' | 'F' => handleSuffix(true)
+      case 'd' | 'D' => handleSuffix(false)
       case _ => if (digits > MAX_INT_DIGITS) handleError("Integer literal exceeds the 9 digit limit") else handleFinish(TokenType.INTEGER);
 
   private def handleFloatDot(): Token =
@@ -113,19 +109,11 @@ class Lexer(private val sourceManager: DetailedSourceManager) {
       case 'd' | 'D' => handleSuffix(false)
       case _ => handleFinish(TokenType.DOUBLE)
 
-  private def handleSuffix(isFloatSuffix: Boolean, wasDecimal: Boolean = true): Token =
-    val suffix = actualCharacter
+  private def handleSuffix(isFloatSuffix: Boolean): Token =
+    lexeme += actualCharacter
+    tokenValue += actualCharacter
     updateActualCharacter()
-    if (isIdPart(actualCharacter)) {
-      pendingChar = actualCharacter
-      hasPending = true
-      actualCharacter = suffix
-      handleFinish(if wasDecimal then TokenType.DOUBLE else TokenType.INTEGER)
-    } else {
-      lexeme += suffix
-      tokenValue += suffix
-      handleFinish(if isFloatSuffix then TokenType.FLOAT else TokenType.DOUBLE)
-    }
+    handleFinish(if isFloatSuffix then TokenType.FLOAT else TokenType.DOUBLE)
 
   private def handleExponentStart(): Token =
     if (actualCharacter == '+' || actualCharacter == '-') {
