@@ -158,42 +158,54 @@ class Parser(private val lexer: Lexer) {
   private def miembroSinVis(): Unit =
     actualToken.tokenType match {
       case KW_STATIC =>
-        matchToken(KW_STATIC)
-        tipoMetodo()
-        matchToken(METVAR_IDENTIFIER)
-        argsFormales()
-        bloque()
+        inContext("a static method declaration") {
+          matchToken(KW_STATIC)
+          tipoMetodo()
+          matchToken(METVAR_IDENTIFIER)
+          argsFormales()
+          bloque()
+        }
       case KW_VOID =>
-        matchToken(KW_VOID)
-        matchToken(METVAR_IDENTIFIER)
-        argsFormales()
-        bloque()
+        inContext("a method declaration") {
+          matchToken(KW_VOID)
+          matchToken(METVAR_IDENTIFIER)
+          argsFormales()
+          bloque()
+        }
       case t if tiposPrimitivos.contains(t) =>
-        tipoPrimitivo()
-        dimensionesOpcionales()
-        matchToken(METVAR_IDENTIFIER)
-        restoMiembro()
+        inContext("a field declaration") {
+          tipoPrimitivo()
+          dimensionesOpcionales()
+          matchToken(METVAR_IDENTIFIER)
+          restoMiembro()
+        }
       case CLASS_IDENTIFIER =>
         matchToken(CLASS_IDENTIFIER)
         tipoGenericoOpcional()
         restoIdClase()
       case GEN_IDENTIFIER =>
-        matchToken(GEN_IDENTIFIER)
-        dimensionesOpcionales()
-        matchToken(METVAR_IDENTIFIER)
-        restoMiembro()
+        inContext("a field declaration") {
+          matchToken(GEN_IDENTIFIER)
+          dimensionesOpcionales()
+          matchToken(METVAR_IDENTIFIER)
+          restoMiembro()
+        }
       case _ => expect(primerosDeMiembroSinVis)
     }
 
   private def restoIdClase(): Unit =
     actualToken.tokenType match {
       case OPAREN =>
-        argsFormales()
-        bloque()
+        inContext("a constructor declaration") {
+          argsFormales()
+          bloque()
+        }
       case OBRACKET | METVAR_IDENTIFIER =>
-        dimensionesOpcionales()
-        matchToken(METVAR_IDENTIFIER)
-        restoMiembro()
+        inContext("a field declaration") {
+          dimensionesOpcionales()
+          matchToken(METVAR_IDENTIFIER)
+          restoMiembro()
+        }
       case _ => expect(Set(OPAREN, OBRACKET, METVAR_IDENTIFIER))
     }
 
@@ -203,8 +215,10 @@ class Parser(private val lexer: Lexer) {
         inicOpcional()
         matchToken(SEMICOLON)
       case OPAREN =>
-        argsFormales()
-        bloque()
+        inContext("a method declaration") {
+          argsFormales()
+          bloque()
+        }
       case _ => expect(Set(ASSIGN, SEMICOLON, OPAREN))
     }
 
@@ -298,10 +312,11 @@ class Parser(private val lexer: Lexer) {
     tipo()
     matchToken(METVAR_IDENTIFIER)
 
-  private def bloque(): Unit =
+  private def bloque(): Unit = {
     matchToken(OBRACE)
     listaSentencias()
     matchToken(CBRACE)
+  }
 
   @tailrec
   private def listaSentencias(): Unit =
@@ -310,7 +325,7 @@ class Parser(private val lexer: Lexer) {
       listaSentencias()
     }
 
-  private def sentencia(): Unit = inContext("a statement") {
+  private def sentencia(): Unit = /*inContext("a statement")*/ {
     actualToken.tokenType match {
       case SEMICOLON => matchToken(SEMICOLON)
       case KW_VAR => varLocal(); matchToken(SEMICOLON)
@@ -449,14 +464,17 @@ class Parser(private val lexer: Lexer) {
       expresion()
     }
 
-  private def ifMet(): Unit = inContext("an if statement") {
+  private def ifMet(): Unit =
     matchToken(KW_IF)
     matchToken(OPAREN)
-    expresion()
+    inContext("an if expression") {
+      expresion()
+    }
     matchToken(CPAREN)
-    sentencia()
+    inContext("an if statement") {
+      sentencia()
+    }
     elseOpcional()
-  }
 
   private def elseOpcional(): Unit =
     if matchOpcional(KW_ELSE) then sentencia()
@@ -545,7 +563,7 @@ class Parser(private val lexer: Lexer) {
     expresionOpcional()
   }
 
-  private def expresion(): Unit = inContext("an expression"){
+  private def expresion(): Unit = inContext("an expression") {
     expresionCompuesta()
     restoExpresion()
   }
