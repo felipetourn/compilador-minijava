@@ -1,6 +1,6 @@
 ///[Error:$|6]
-class Clase1{
+class Clase1 {
     void m(){
         int x;
-        if (true) {
+        for (;;) {
             var y = 1;

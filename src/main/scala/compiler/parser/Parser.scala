@@ -64,6 +64,11 @@ class Parser(private val lexer: Lexer) {
     catch case e: SyntacticException if e.context.isEmpty =>
       throw e.withContext(name)
 
+  private def qualifyContext[T](name: String)(production: => T): T =
+    try production
+    catch case e: SyntacticException =>
+      throw e.withContext(name)
+
   def inicial(): Unit = {
     listaClases()
     matchToken(EOF)
@@ -325,7 +330,7 @@ class Parser(private val lexer: Lexer) {
       listaSentencias()
     }
 
-  private def sentencia(): Unit = /*inContext("a statement")*/ {
+  private def sentencia(): Unit = inContext("a statement") {
     actualToken.tokenType match {
       case SEMICOLON => matchToken(SEMICOLON)
       case KW_VAR => varLocal(); matchToken(SEMICOLON)
@@ -467,11 +472,11 @@ class Parser(private val lexer: Lexer) {
   private def ifMet(): Unit =
     matchToken(KW_IF)
     matchToken(OPAREN)
-    inContext("an if expression") {
+    qualifyContext("an if expression") {
       expresion()
     }
     matchToken(CPAREN)
-    inContext("an if statement") {
+    qualifyContext("an if statement") {
       sentencia()
     }
     elseOpcional()
@@ -482,17 +487,25 @@ class Parser(private val lexer: Lexer) {
   private def whileMet(): Unit = inContext("a while statement") {
     matchToken(KW_WHILE)
     matchToken(OPAREN)
-    expresion()
+    qualifyContext("a while expression") {
+      expresion()
+    }
     matchToken(CPAREN)
-    sentencia()
+    qualifyContext("a while statement") {
+      sentencia()
+    }
   }
 
-  private def forMet(): Unit = inContext("a for statement") {
+  private def forMet(): Unit = {
     matchToken(KW_FOR)
     matchToken(OPAREN)
-    forCuerpo()
+    qualifyContext("a for body") {
+      forCuerpo()
+    }
     matchToken(CPAREN)
-    sentencia()
+    qualifyContext("a for body") {
+      sentencia()
+    }
   }
 
   private def forCuerpo(): Unit =
