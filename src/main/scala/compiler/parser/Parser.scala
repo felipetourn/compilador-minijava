@@ -136,6 +136,8 @@ class Parser(private val lexer: Lexer) {
     if primerosDeMiembro.contains(actualToken.tokenType) then {
       tryProduction(() => miembro(), Set(SEMICOLON, CBRACE), Set(SEMICOLON))
       listaMiembros()
+    } else {
+      ()
     }
 
   @tailrec
@@ -143,6 +145,8 @@ class Parser(private val lexer: Lexer) {
     if primerosDeTipoMetodo.contains(actualToken.tokenType) then {
       metodoInterfaz()
       listaMetodosInterfaz()
+    } else {
+      ()
     }
 
   private def miembro(): Unit = inContext("a class member") {
@@ -256,6 +260,8 @@ class Parser(private val lexer: Lexer) {
       matchToken(OBRACKET)
       matchToken(CBRACKET)
       dimensionesOpcionales()
+    } else {
+      ()
     }
 
   private def tipoReferencia(): Unit =
@@ -277,6 +283,8 @@ class Parser(private val lexer: Lexer) {
       matchToken(LESS)
       argumentoGenerico()
       matchToken(GREATER)
+    } else {
+      ()
     }
 
   private def argumentoGenerico(): Unit =
@@ -295,6 +303,8 @@ class Parser(private val lexer: Lexer) {
   private def listaArgsFormalesOpcionales(): Unit =
     if (primerosDeTipo.contains(actualToken.tokenType)) {
       listaArgsFormales()
+    } else {
+      ()
     }
 
   private def listaArgsFormales(): Unit =
@@ -307,6 +317,8 @@ class Parser(private val lexer: Lexer) {
       matchToken(COMMA)
       argFormal()
       restoArgumentos()
+    } else {
+      ()
     }
 
   private def argFormal(): Unit =
@@ -324,6 +336,8 @@ class Parser(private val lexer: Lexer) {
     if (primerosDeSentencia.contains(actualToken.tokenType)) {
       tryProduction(() => sentencia(), Set(SEMICOLON, CBRACE), Set(SEMICOLON))
       listaSentencias()
+    } else {
+      ()
     }
 
   private def sentencia(): Unit = /*inContext("a statement")*/ {
@@ -366,9 +380,15 @@ class Parser(private val lexer: Lexer) {
 
   private def inicOpcional(): Unit =
     if matchOpcional(ASSIGN) then expresion()
+    else {
+      ()
+    }
 
   private def restoListaDecl(): Unit =
     if matchOpcional(COMMA) then listaDecl()
+    else {
+      ()
+    }
 
   private def restoSentIdClase(): Unit =
     actualToken.tokenType match {
@@ -463,6 +483,8 @@ class Parser(private val lexer: Lexer) {
   private def expresionOpcional(): Unit =
     if (primerosDeExpresion.contains(actualToken.tokenType)) {
       expresion()
+    } else {
+      ()
     }
 
   private def ifMet(): Unit =
@@ -479,6 +501,9 @@ class Parser(private val lexer: Lexer) {
 
   private def elseOpcional(): Unit =
     if matchOpcional(KW_ELSE) then sentencia()
+    else {
+      ()
+    }
 
   private def whileMet(): Unit = inContext("a while statement") {
     matchToken(KW_WHILE)
@@ -588,13 +613,15 @@ class Parser(private val lexer: Lexer) {
   }
 
   @tailrec
-  private def restoExpresionCompuestaOpcional(): Unit = {
+  private def restoExpresionCompuestaOpcional(): Unit =
     if (operadoresBinarios.contains(actualToken.tokenType)) {
       operadorBinario()
       expresionBasica()
       restoExpresionCompuestaOpcional()
     }
-  }
+    else {
+      ()
+    }
 
   private def operadorBinario(): Unit =
     actualToken.tokenType match {
@@ -711,10 +738,15 @@ class Parser(private val lexer: Lexer) {
     if (matchOpcional(OBRACKET)) {
       matchToken(CBRACKET)
       restoDimensionesVacias()
+    } else {
+      ()
     }
 
   private def listaInicOpcional(): Unit =
     if primerosDeExpresion.contains(actualToken.tokenType) then listaInic()
+    else {
+      ()
+    }
 
   private def listaInic(): Unit =
     expresion()
@@ -722,6 +754,9 @@ class Parser(private val lexer: Lexer) {
 
   private def restoListaInic(): Unit =
     if matchOpcional(COMMA) then listaInic()
+    else {
+      ()
+    }
 
   private def restoCreacion(): Unit =
     actualToken.tokenType match {
@@ -732,6 +767,9 @@ class Parser(private val lexer: Lexer) {
 
   private def genericoInstancia(): Unit =
     if matchOpcional(TokenType.LESS) then restoDiamante()
+    else {
+      ()
+    }
 
   private def restoDiamante(): Unit =
     if (actualToken.tokenType == TokenType.CLASS_IDENTIFIER || actualToken.tokenType == TokenType.GEN_IDENTIFIER)
@@ -763,17 +801,21 @@ class Parser(private val lexer: Lexer) {
       matchToken(COMMA)
       expresion()
       restoListaParen()
+    } else {
+      ()
     }
 
   private def flechaOpcional(): Unit =
     if matchOpcional(ARROW) then expresion()
+    else {
+      ()
+    }
 
-  private def llamadaMetodoEstatico(): Unit = {
+  private def llamadaMetodoEstatico(): Unit =
     matchToken(CLASS_IDENTIFIER)
     matchToken(DOT)
     matchToken(METVAR_IDENTIFIER)
     argsActuales()
-  }
 
   private def dimensionesConTamanio(): Unit = {
     matchToken(OBRACKET)
@@ -784,6 +826,9 @@ class Parser(private val lexer: Lexer) {
 
   private def restoDimensionesConTamanio(): Unit =
     if actualToken.tokenType == OBRACKET then dimensionesConTamanio()
+    else {
+      ()
+    }
 
   private def argsActuales(): Unit = inContext("an actual argument list") {
     matchToken(OPAREN)
@@ -791,21 +836,23 @@ class Parser(private val lexer: Lexer) {
     matchToken(CPAREN)
   }
 
-  private def listaExpsOpcional(): Unit = {
-    if (primerosDeExpresion.contains(actualToken.tokenType)) {
-      listaExps()
+  private def listaExpsOpcional(): Unit =
+    if primerosDeExpresion.contains(actualToken.tokenType) then listaExps()
+    else {
+      ()
     }
-  }
 
   private def listaExps(): Unit = {
     expresion()
     restoListaExps()
   }
 
-  private def restoListaExps(): Unit = {
+  private def restoListaExps(): Unit =
     if (actualToken.tokenType == COMMA) {
       matchToken(COMMA)
       listaExps()
     }
-  }
+    else {
+      ()
+    }
 }
