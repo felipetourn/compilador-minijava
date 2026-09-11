@@ -2,9 +2,9 @@ package compiler.parser
 
 import compiler.entity.{Token, TokenType}
 
-class SyntacticException( val actualToken: Token,
-                          expected: String,
-                          val context: Option[String] = None) extends RuntimeException:
+class SyntacticException(val actualToken: Token,
+                         expected: String,
+                         val context: Option[String] = None) extends RuntimeException:
 
   def withContext(name: String): SyntacticException =
     SyntacticException(actualToken, expected, Some(name))

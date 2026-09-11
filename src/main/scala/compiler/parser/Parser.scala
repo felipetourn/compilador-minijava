@@ -6,10 +6,11 @@ import compiler.lexer.Lexer
 import compiler.parser.Firsts.*
 
 import scala.annotation.tailrec
+import scala.collection.mutable.ListBuffer
 
 class Parser(private val lexer: Lexer) {
   private var actualToken: Token = lexer.nextToken()
-  private val errors = scala.collection.mutable.ListBuffer.empty[SyntacticException]
+  private val errors = ListBuffer.empty[SyntacticException]
 
   private def logError(e: SyntacticException): Unit = errors += e
 
