@@ -2,5 +2,5 @@
 class Clase1 {
     void m(){
         int x;
-        for (;;) {
+        if (true) {
             var y = 1;
