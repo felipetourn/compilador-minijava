@@ -407,7 +407,7 @@ class Parser(private val lexer: Lexer) {
         argsActuales()
         colaExpresion()
         matchToken(SEMICOLON)
-      case _ => expect(Set(OBRACKET, DOT))
+      case _ => expect(Set(OBRACKET, METVAR_IDENTIFIER, DOT))
     }
 
   private def colaExpresion(): Unit = {
@@ -505,12 +505,15 @@ class Parser(private val lexer: Lexer) {
     elseOpcional()
 
   private def elseOpcional(): Unit =
-    if matchOpcional(KW_ELSE) then sentencia()
+    if matchOpcional(KW_ELSE) then
+      qualifyContext("an else statement") {
+        sentencia()
+      }
     else {
       ()
     }
 
-  private def whileMet(): Unit = inContext("a while statement") {
+  private def whileMet(): Unit =
     matchToken(KW_WHILE)
     matchToken(OPAREN)
     qualifyContext("a while expression") {
@@ -520,19 +523,17 @@ class Parser(private val lexer: Lexer) {
     qualifyContext("a while statement") {
       sentencia()
     }
-  }
 
-  private def forMet(): Unit = {
+  private def forMet(): Unit =
     matchToken(KW_FOR)
     matchToken(OPAREN)
     qualifyContext("a for body") {
       forCuerpo()
     }
     matchToken(CPAREN)
-    qualifyContext("a for body") {
+    qualifyContext("a for statement") {
       sentencia()
     }
-  }
 
   private def forCuerpo(): Unit =
     actualToken.tokenType match {
@@ -593,7 +594,7 @@ class Parser(private val lexer: Lexer) {
         colaExpresion()
         matchToken(SEMICOLON)
         restoForClasico()
-      case _ => expect(Set(OBRACKET, DOT))
+      case _ => expect(Set(OBRACKET, METVAR_IDENTIFIER, DOT))
     }
 
   private def restoForClasico(): Unit = {
@@ -785,9 +786,11 @@ class Parser(private val lexer: Lexer) {
     }
 
   private def restoDiamante(): Unit =
-    if (actualToken.tokenType == TokenType.CLASS_IDENTIFIER || actualToken.tokenType == TokenType.GEN_IDENTIFIER)
-      argumentoGenerico()
-    matchToken(TokenType.GREATER)
+    actualToken.tokenType match {
+      case CLASS_IDENTIFIER | GEN_IDENTIFIER => argumentoGenerico(); matchToken(TokenType.GREATER)
+      case GREATER => matchToken(TokenType.GREATER)
+      case _ => expect(Set(CLASS_IDENTIFIER, GEN_IDENTIFIER, GREATER))
+    }
 
   private def expresionParentizada(): Unit = inContext("a parenthesized expression or lambda") {
     matchToken(OPAREN)
