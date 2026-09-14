@@ -11,8 +11,6 @@ class Lexer(private val sourceManager: DetailedSourceManager) {
   private var tokenLine = 1
   private var tokenColumn = 1
   private var actualCharacter: Char = sourceManager.getNextChar
-  private var pendingChar: Char = '\u0000'
-  private var hasPending = false
 
   private val MAX_INT_DIGITS = 9
 
