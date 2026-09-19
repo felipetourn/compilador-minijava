@@ -39,14 +39,8 @@ object Firsts {
   val primerosDePrimarioSinIdClase: Set[TokenType] =
     primerosDePrimario - CLASS_IDENTIFIER
 
-  val primerosDePrimarioSinIdMetVar: Set[TokenType] =
-    primerosDePrimario - METVAR_IDENTIFIER
-
-  val primerosDeOperandoSinIdMetVar: Set[TokenType] =
-    literales ++ primerosDePrimarioSinIdMetVar
-
-  val primerosDeExpresionSinIdMetVar: Set[TokenType] =
-    operadoresUnarios ++ literales ++ primerosDePrimarioSinIdMetVar
+  val primerosDeExpresionSinIdMetVarNiParen: Set[TokenType] =
+    operadoresUnarios ++ literales ++ (primerosDePrimario -- Set(METVAR_IDENTIFIER, OPAREN))
 
   val primerosDeExpresion: Set[TokenType] =
     operadoresUnarios ++ literales ++ primerosDePrimario
@@ -72,38 +66,33 @@ object Firsts {
   val primerosDeElemInic: Set[TokenType] =
     primerosDeExpresion + OBRACE
 
+  val primerosDeColaExpresionNoVacia: Set[TokenType] =
+    Set(DOT, OBRACKET, ASSIGN, QUESTION) ++ postfijos ++ operadoresBinarios
+
   val primerosDePrimarioSinThis: Set[TokenType] =
     primerosDePrimario - KW_THIS
 
-  val primerosDePrimarioSinIdMetVarSinThis: Set[TokenType] =
-    primerosDePrimarioSinIdMetVar - KW_THIS
-
   val primerosDeOperandoSinThis: Set[TokenType] =
-    literales ++ primerosDePrimarioSinThis
-
-  val primerosDeOperandoSinIdMetVarSinThis: Set[TokenType] =
-    literales ++ primerosDePrimarioSinIdMetVarSinThis
+    primerosDeOperando - KW_THIS
 
   val primerosDeExpresionSinThis: Set[TokenType] =
-    operadoresUnarios ++ literales ++ primerosDePrimarioSinThis
+    primerosDeExpresion - KW_THIS
 
-  val primerosDeExpresionSinIdMetVarSinThis: Set[TokenType] =
-    operadoresUnarios ++ literales ++ primerosDePrimarioSinIdMetVarSinThis
+  val primerosDeExpresionSinIdMetVarNiParenSinThis: Set[TokenType] =
+    primerosDeExpresionSinIdMetVarNiParen - KW_THIS
 
   val primerosDeElemInicSinThis: Set[TokenType] =
-    primerosDeExpresionSinThis + OBRACE
+    primerosDeElemInic - KW_THIS
 
   val nombresDeConjuntos: Map[Set[TokenType], String] = Map(
     primerosDeExpresion -> "an expression",
     primerosDeExpresionSinIdClase -> "an expression",
     primerosDeOperando -> "an expression",
     primerosDeOperandoSinIdClase -> "an expression",
-    primerosDeExpresionSinIdMetVar -> "an expression",
-    primerosDeOperandoSinIdMetVar -> "an expression",
+    primerosDeExpresionSinIdMetVarNiParen -> "an expression",
     primerosDeExpresionSinThis -> "an expression",
     primerosDeOperandoSinThis -> "an expression",
-    primerosDeExpresionSinIdMetVarSinThis -> "an expression",
-    primerosDeOperandoSinIdMetVarSinThis -> "an expression",
+    primerosDeExpresionSinIdMetVarNiParenSinThis -> "an expression",
     primerosDeSentencia -> "a statement",
     primerosDeTipo -> "a type"
   )

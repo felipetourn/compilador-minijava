@@ -432,6 +432,36 @@ class Parser(private val lexer: Lexer) {
     restoExpresion()
   }
 
+  private def colaExpresionNoVacia(): Unit =
+    actualToken.tokenType match {
+      case DOT =>
+        matchToken(DOT)
+        matchToken(METVAR_IDENTIFIER)
+        argsActualesOpcional()
+        colaExpresion()
+      case OBRACKET =>
+        accesoArreglo()
+        colaExpresion()
+      case t if postfijos.contains(t) =>
+        matchToken(t)
+        restoExpresionCompuestaOpcional()
+        restoExpresion()
+      case t if operadoresBinarios.contains(t) =>
+        operadorBinario()
+        expresionBasica()
+        restoExpresionCompuestaOpcional()
+        restoExpresion()
+      case ASSIGN =>
+        operadorAsignacion()
+        expresion()
+      case QUESTION =>
+        matchToken(QUESTION)
+        expresion()
+        matchToken(COLON)
+        expresion()
+      case _ => expect(primerosDeColaExpresionNoVacia)
+    }
+
   private def expresionSinIdClase(): Unit = inContext("an expression") {
     expresionCompuestaSinIdClase()
     restoExpresion()
@@ -444,7 +474,7 @@ class Parser(private val lexer: Lexer) {
 
   private def expresionBasicaSinIdClase(): Unit =
     actualToken.tokenType match {
-      case t if operadoresUnarios.contains(t) => operadorUnario(); operandoSinLambda()
+      case t if operadoresUnarios.contains(t) => operadorUnario(); operando()
       case t if primerosDeOperandoSinIdClase.contains(t) => operandoSinIdClase()
       case _ => expect(primerosDeExpresionSinIdClase)
     }
@@ -471,17 +501,8 @@ class Parser(private val lexer: Lexer) {
       case KW_NEW =>
         matchToken(KW_NEW)
         creacion()
-      case OPAREN => expresionParentizadaSinLambda()
+      case OPAREN => expresionParentizada()
       case _ => expect(primerosDePrimarioSinIdClase)
-    }
-
-  private def restoIdMetVar(): Unit =
-    actualToken.tokenType match {
-      case OPAREN => argsActuales()
-      case ARROW =>
-        matchToken(ARROW)
-        expresionSinThis()
-      case _ => ()
     }
 
   private def varLocal(): Unit = inContext("a local variable declaration") {
@@ -638,9 +659,54 @@ class Parser(private val lexer: Lexer) {
   }
 
   private def expresion(): Unit = inContext("an expression") {
-    expresionCompuesta()
-    restoExpresion()
+    actualToken.tokenType match {
+      case METVAR_IDENTIFIER =>
+        matchToken(METVAR_IDENTIFIER)
+        restoExpresionIdMetVar()
+      case OPAREN =>
+        matchToken(OPAREN)
+        restoExpresionParen()
+      case t if primerosDeExpresionSinIdMetVarNiParen.contains(t) => expresionSinIdMetVarNiParen()
+      case _ => expect(primerosDeExpresion)
+    }
   }
+
+  private def restoExpresionIdMetVar(): Unit =
+    actualToken.tokenType match {
+      case ARROW =>
+        matchToken(ARROW)
+        expresionSinThis()
+      case _ =>
+        argsActualesOpcional()
+        colaExpresion()
+    }
+
+  private def expresionSinIdMetVarNiParen(): Unit =
+    actualToken.tokenType match {
+      case KW_THIS =>
+        matchToken(KW_THIS)
+        colaExpresion()
+      case STRING =>
+        matchToken(STRING)
+        colaExpresion()
+      case KW_NEW =>
+        matchToken(KW_NEW)
+        creacion()
+        colaExpresion()
+      case CLASS_IDENTIFIER =>
+        llamadaMetodoEstatico()
+        colaExpresion()
+      case t if literales.contains(t) =>
+        primitivo()
+        restoExpresionCompuestaOpcional()
+        restoExpresion()
+      case t if operadoresUnarios.contains(t) =>
+        operadorUnario()
+        operando()
+        restoExpresionCompuestaOpcional()
+        restoExpresion()
+      case _ => expect(primerosDeExpresionSinIdMetVarNiParen)
+    }
 
   private def restoExpresion(): Unit =
     actualToken.tokenType match {
@@ -657,16 +723,11 @@ class Parser(private val lexer: Lexer) {
 
   private def operadorAsignacion(): Unit = matchToken(ASSIGN)
 
-  private def expresionCompuesta(): Unit = {
-    expresionBasica()
-    restoExpresionCompuestaOpcional()
-  }
-
   @tailrec
   private def restoExpresionCompuestaOpcional(): Unit =
     if (operadoresBinarios.contains(actualToken.tokenType)) {
       operadorBinario()
-      expresionBasicaSinLambda()
+      expresionBasica()
       restoExpresionCompuestaOpcional()
     }
     else {
@@ -679,17 +740,11 @@ class Parser(private val lexer: Lexer) {
       case _ => expect(operadoresBinarios)
     }
 
-  private def expresionBasica(): Unit =
-    actualToken.tokenType match {
-      case t if operadoresUnarios.contains(t) => operadorUnario(); operandoSinLambda()
-      case _ => operando()
-    }
-
-  private def expresionBasicaSinLambda(): Unit = {
+  private def expresionBasica(): Unit = {
     if (operadoresUnarios.contains(actualToken.tokenType)) {
       operadorUnario()
     }
-    operandoSinLambda()
+    operando()
   }
 
   private def operadorUnario(): Unit =
@@ -702,13 +757,6 @@ class Parser(private val lexer: Lexer) {
     actualToken.tokenType match {
       case t if literales.contains(t) => primitivo()
       case t if primerosDePrimario.contains(t) => referencia(); postfijoOpcional()
-      case _ => expect(primerosDeOperando)
-    }
-
-  private def operandoSinLambda(): Unit =
-    actualToken.tokenType match {
-      case t if literales.contains(t) => primitivo()
-      case t if primerosDePrimario.contains(t) => referenciaSinLambda(); postfijoOpcional()
       case _ => expect(primerosDeOperando)
     }
 
@@ -725,10 +773,6 @@ class Parser(private val lexer: Lexer) {
 
   private def referencia(): Unit =
     primario()
-    restoReferencia()
-
-  private def referenciaSinLambda(): Unit =
-    primarioSinLambda()
     restoReferencia()
 
   @tailrec
@@ -759,27 +803,12 @@ class Parser(private val lexer: Lexer) {
       case STRING => matchToken(STRING)
       case METVAR_IDENTIFIER =>
         matchToken(METVAR_IDENTIFIER)
-        restoIdMetVar()
-      case KW_NEW =>
-        matchToken(KW_NEW)
-        creacion()
-      case CLASS_IDENTIFIER => llamadaMetodoEstatico()
-      case OPAREN => expresionParentizada()
-      case _ => expect(primerosDePrimario)
-    }
-
-  private def primarioSinLambda(): Unit =
-    actualToken.tokenType match {
-      case KW_THIS => matchToken(KW_THIS)
-      case STRING => matchToken(STRING)
-      case METVAR_IDENTIFIER =>
-        matchToken(METVAR_IDENTIFIER)
         argsActualesOpcional()
       case KW_NEW =>
         matchToken(KW_NEW)
         creacion()
       case CLASS_IDENTIFIER => llamadaMetodoEstatico()
-      case OPAREN => expresionParentizadaSinLambda()
+      case OPAREN => expresionParentizada()
       case _ => expect(primerosDePrimario)
     }
 
@@ -881,18 +910,13 @@ class Parser(private val lexer: Lexer) {
       case _ => expect(Set(OPAREN, OBRACKET))
     }
 
-  private def expresionParentizada(): Unit = inContext("a parenthesized expression or lambda") {
-    matchToken(OPAREN)
-    restoParentizado()
-  }
-
-  private def expresionParentizadaSinLambda(): Unit = inContext("a parenthesized expression") {
+  private def expresionParentizada(): Unit = inContext("a parenthesized expression") {
     matchToken(OPAREN)
     expresion()
     matchToken(CPAREN)
   }
 
-  private def restoParentizado(): Unit =
+  private def restoExpresionParen(): Unit = inContext("a parenthesized expression or lambda") {
     actualToken.tokenType match {
       case CPAREN =>
         matchToken(CPAREN)
@@ -901,11 +925,18 @@ class Parser(private val lexer: Lexer) {
       case METVAR_IDENTIFIER =>
         matchToken(METVAR_IDENTIFIER)
         restoParenIdMetVar()
-      case t if primerosDeExpresionSinIdMetVar.contains(t) =>
-        expresionSinIdMetVar()
+      case OPAREN =>
+        matchToken(OPAREN)
+        restoExpresionParen()
         matchToken(CPAREN)
+        colaExpresion()
+      case t if primerosDeExpresionSinIdMetVarNiParen.contains(t) =>
+        expresionSinIdMetVarNiParen()
+        matchToken(CPAREN)
+        colaExpresion()
       case _ => expect(primerosDeExpresion + CPAREN)
     }
+  }
 
   private def restoParenIdMetVar(): Unit =
     actualToken.tokenType match {
@@ -917,11 +948,30 @@ class Parser(private val lexer: Lexer) {
         expresionSinThis()
       case CPAREN =>
         matchToken(CPAREN)
-        flechaOpcional()
-      case _ =>
-        restoIdMetVar()
+        restoTrasParenId()
+      case ARROW =>
+        matchToken(ARROW)
+        expresionSinThis()
+        matchToken(CPAREN)
+        colaExpresion()
+      case OPAREN =>
+        argsActuales()
         colaExpresion()
         matchToken(CPAREN)
+        colaExpresion()
+      case t if primerosDeColaExpresionNoVacia.contains(t) =>
+        colaExpresionNoVacia()
+        matchToken(CPAREN)
+        colaExpresion()
+      case _ => expect(primerosDeColaExpresionNoVacia ++ Set(COMMA, CPAREN, ARROW, OPAREN))
+    }
+
+  private def restoTrasParenId(): Unit =
+    actualToken.tokenType match {
+      case ARROW =>
+        matchToken(ARROW)
+        expresionSinThis()
+      case _ => colaExpresion()
     }
 
   private def listaParams(): Unit =
@@ -936,53 +986,6 @@ class Parser(private val lexer: Lexer) {
       restoListaParams()
     } else {
       ()
-    }
-
-  private def flechaOpcional(): Unit =
-    if matchOpcional(ARROW) then expresionSinThis()
-    else {
-      ()
-    }
-
-  private def expresionSinIdMetVar(): Unit = inContext("an expression") {
-    expresionCompuestaSinIdMetVar()
-    restoExpresion()
-  }
-
-  private def expresionCompuestaSinIdMetVar(): Unit = {
-    expresionBasicaSinIdMetVar()
-    restoExpresionCompuestaOpcional()
-  }
-
-  private def expresionBasicaSinIdMetVar(): Unit =
-    actualToken.tokenType match {
-      case t if operadoresUnarios.contains(t) => operadorUnario(); operandoSinLambda()
-      case t if primerosDeOperandoSinIdMetVar.contains(t) => operandoSinIdMetVar()
-      case _ => expect(primerosDeExpresionSinIdMetVar)
-    }
-
-  private def operandoSinIdMetVar(): Unit =
-    actualToken.tokenType match {
-      case t if literales.contains(t) => primitivo()
-      case t if primerosDePrimarioSinIdMetVar.contains(t) => referenciaSinIdMetVar(); postfijoOpcional()
-      case _ => expect(primerosDeOperandoSinIdMetVar)
-    }
-
-  private def referenciaSinIdMetVar(): Unit = {
-    primarioSinIdMetVar()
-    restoReferencia()
-  }
-
-  private def primarioSinIdMetVar(): Unit =
-    actualToken.tokenType match {
-      case KW_THIS => matchToken(KW_THIS)
-      case STRING => matchToken(STRING)
-      case KW_NEW =>
-        matchToken(KW_NEW)
-        creacion()
-      case CLASS_IDENTIFIER => llamadaMetodoEstatico()
-      case OPAREN => expresionParentizada()
-      case _ => expect(primerosDePrimarioSinIdMetVar)
     }
 
   private def llamadaMetodoEstatico(): Unit =
@@ -1030,10 +1033,89 @@ class Parser(private val lexer: Lexer) {
       ()
     }
 
-  private def expresionSinThis(): Unit = inContext("a lambda body") {
-    expresionCompuestaSinThis()
+  private def colaExpresionSinThis(): Unit = {
+    restoReferenciaSinThis()
+    postfijoOpcional()
+    restoExpresionCompuestaOpcionalSinThis()
     restoExpresionSinThis()
   }
+
+  private def colaExpresionNoVaciaSinThis(): Unit =
+    actualToken.tokenType match {
+      case DOT =>
+        matchToken(DOT)
+        matchToken(METVAR_IDENTIFIER)
+        argsActualesOpcionalSinThis()
+        colaExpresionSinThis()
+      case OBRACKET =>
+        accesoArregloSinThis()
+        colaExpresionSinThis()
+      case t if postfijos.contains(t) =>
+        matchToken(t)
+        restoExpresionCompuestaOpcionalSinThis()
+        restoExpresionSinThis()
+      case t if operadoresBinarios.contains(t) =>
+        operadorBinario()
+        expresionBasicaSinThis()
+        restoExpresionCompuestaOpcionalSinThis()
+        restoExpresionSinThis()
+      case ASSIGN =>
+        operadorAsignacion()
+        expresionSinThis()
+      case QUESTION =>
+        matchToken(QUESTION)
+        expresionSinThis()
+        matchToken(COLON)
+        expresionSinThis()
+      case _ => expect(primerosDeColaExpresionNoVacia)
+    }
+
+  private def expresionSinThis(): Unit = inContext("a lambda body") {
+    actualToken.tokenType match {
+      case METVAR_IDENTIFIER =>
+        matchToken(METVAR_IDENTIFIER)
+        restoExpresionIdMetVarSinThis()
+      case OPAREN =>
+        matchToken(OPAREN)
+        restoExpresionParenSinThis()
+      case t if primerosDeExpresionSinIdMetVarNiParenSinThis.contains(t) => expresionSinIdMetVarNiParenSinThis()
+      case _ => expect(primerosDeExpresionSinThis)
+    }
+  }
+
+  private def restoExpresionIdMetVarSinThis(): Unit =
+    actualToken.tokenType match {
+      case ARROW =>
+        matchToken(ARROW)
+        expresionSinThis()
+      case _ =>
+        argsActualesOpcionalSinThis()
+        colaExpresionSinThis()
+    }
+
+  private def expresionSinIdMetVarNiParenSinThis(): Unit =
+    actualToken.tokenType match {
+      case STRING =>
+        matchToken(STRING)
+        colaExpresionSinThis()
+      case KW_NEW =>
+        matchToken(KW_NEW)
+        creacionSinThis()
+        colaExpresionSinThis()
+      case CLASS_IDENTIFIER =>
+        llamadaMetodoEstaticoSinThis()
+        colaExpresionSinThis()
+      case t if literales.contains(t) =>
+        primitivo()
+        restoExpresionCompuestaOpcionalSinThis()
+        restoExpresionSinThis()
+      case t if operadoresUnarios.contains(t) =>
+        operadorUnario()
+        operandoSinThis()
+        restoExpresionCompuestaOpcionalSinThis()
+        restoExpresionSinThis()
+      case _ => expect(primerosDeExpresionSinIdMetVarNiParenSinThis)
+    }
 
   private def restoExpresionSinThis(): Unit =
     actualToken.tokenType match {
@@ -1048,27 +1130,23 @@ class Parser(private val lexer: Lexer) {
       case _ => ()
     }
 
-  private def expresionCompuestaSinThis(): Unit = {
-    expresionBasicaSinThis()
-    restoExpresionCompuestaOpcionalSinThis()
-  }
-
   @tailrec
   private def restoExpresionCompuestaOpcionalSinThis(): Unit =
     if (operadoresBinarios.contains(actualToken.tokenType)) {
       operadorBinario()
-      expresionBasicaSinLambdaSinThis()
+      expresionBasicaSinThis()
       restoExpresionCompuestaOpcionalSinThis()
     }
     else {
       ()
     }
 
-  private def expresionBasicaSinThis(): Unit =
-    actualToken.tokenType match {
-      case t if operadoresUnarios.contains(t) => operadorUnario(); operandoSinLambdaSinThis()
-      case _ => operandoSinThis()
+  private def expresionBasicaSinThis(): Unit = {
+    if (operadoresUnarios.contains(actualToken.tokenType)) {
+      operadorUnario()
     }
+    operandoSinThis()
+  }
 
   private def operandoSinThis(): Unit =
     actualToken.tokenType match {
@@ -1103,38 +1181,12 @@ class Parser(private val lexer: Lexer) {
   private def argsActualesOpcionalSinThis(): Unit =
     if actualToken.tokenType == OPAREN then argsActualesSinThis()
 
-  private def argsActualesSinThis(): Unit = inContext("an actual argument list") {
-    matchToken(OPAREN)
-    listaExpsOpcionalSinThis()
-    matchToken(CPAREN)
-  }
-
-  private def listaExpsOpcionalSinThis(): Unit =
-    if primerosDeExpresionSinThis.contains(actualToken.tokenType) then listaExpsSinThis()
-    else {
-      ()
-    }
-
-  private def listaExpsSinThis(): Unit = {
-    expresionSinThis()
-    restoListaExpsSinThis()
-  }
-
-  private def restoListaExpsSinThis(): Unit =
-    if (actualToken.tokenType == COMMA) {
-      matchToken(COMMA)
-      listaExpsSinThis()
-    }
-    else {
-      ()
-    }
-
   private def primarioSinThis(): Unit =
     actualToken.tokenType match {
       case STRING => matchToken(STRING)
       case METVAR_IDENTIFIER =>
         matchToken(METVAR_IDENTIFIER)
-        restoIdMetVarSinThis()
+        argsActualesOpcionalSinThis()
       case KW_NEW =>
         matchToken(KW_NEW)
         creacionSinThis()
@@ -1142,28 +1194,6 @@ class Parser(private val lexer: Lexer) {
       case OPAREN => expresionParentizadaSinThis()
       case _ => expect(primerosDePrimarioSinThis)
     }
-
-  private def restoIdMetVarSinThis(): Unit =
-    actualToken.tokenType match {
-      case OPAREN => argsActualesSinThis()
-      case ARROW =>
-        matchToken(ARROW)
-        expresionSinThis()
-      case _ => ()
-    }
-
-  private def llamadaMetodoEstaticoSinThis(): Unit =
-    matchToken(CLASS_IDENTIFIER)
-    matchToken(DOT)
-    matchToken(METVAR_IDENTIFIER)
-    argsActualesSinThis()
-
-  private def colaExpresionSinThis(): Unit = {
-    restoReferenciaSinThis()
-    postfijoOpcional()
-    restoExpresionCompuestaOpcionalSinThis()
-    restoExpresionSinThis()
-  }
 
   private def creacionSinThis(): Unit = inContext("an object or array creation") {
     actualToken.tokenType match {
@@ -1202,13 +1232,6 @@ class Parser(private val lexer: Lexer) {
       case _ => expect(Set(CLASS_IDENTIFIER, GEN_IDENTIFIER, GREATER))
     }
 
-  private def restoCreacionSinThis(): Unit =
-    actualToken.tokenType match {
-      case OPAREN => argsActualesSinThis()
-      case OBRACKET => restoArregloSinThis()
-      case _ => expect(Set(OPAREN, OBRACKET))
-    }
-
   private def restoArregloSinThis(): Unit =
     matchToken(TokenType.OBRACKET)
     restoCorcheteSinThis()
@@ -1226,19 +1249,6 @@ class Parser(private val lexer: Lexer) {
         listaInicOpcionalSinThis()
         matchToken(CBRACE)
       case _ => expect(primerosDeExpresionSinThis + CBRACKET)
-    }
-
-  private def dimensionesConTamanioSinThis(): Unit = {
-    matchToken(OBRACKET)
-    expresionSinThis()
-    matchToken(CBRACKET)
-    restoDimensionesConTamanioSinThis()
-  }
-
-  private def restoDimensionesConTamanioSinThis(): Unit =
-    if actualToken.tokenType == OBRACKET then dimensionesConTamanioSinThis()
-    else {
-      ()
     }
 
   private def listaInicOpcionalSinThis(): Unit =
@@ -1267,12 +1277,20 @@ class Parser(private val lexer: Lexer) {
       ()
     }
 
-  private def expresionParentizadaSinThis(): Unit = inContext("a parenthesized expression or lambda") {
+  private def restoCreacionSinThis(): Unit =
+    actualToken.tokenType match {
+      case OPAREN => argsActualesSinThis()
+      case OBRACKET => restoArregloSinThis()
+      case _ => expect(Set(OPAREN, OBRACKET))
+    }
+
+  private def expresionParentizadaSinThis(): Unit = inContext("a parenthesized expression") {
     matchToken(OPAREN)
-    restoParentizadoSinThis()
+    expresionSinThis()
+    matchToken(CPAREN)
   }
 
-  private def restoParentizadoSinThis(): Unit =
+  private def restoExpresionParenSinThis(): Unit = inContext("a parenthesized expression or lambda") {
     actualToken.tokenType match {
       case CPAREN =>
         matchToken(CPAREN)
@@ -1281,11 +1299,18 @@ class Parser(private val lexer: Lexer) {
       case METVAR_IDENTIFIER =>
         matchToken(METVAR_IDENTIFIER)
         restoParenIdMetVarSinThis()
-      case t if primerosDeExpresionSinIdMetVarSinThis.contains(t) =>
-        expresionSinIdMetVarSinThis()
+      case OPAREN =>
+        matchToken(OPAREN)
+        restoExpresionParenSinThis()
         matchToken(CPAREN)
+        colaExpresionSinThis()
+      case t if primerosDeExpresionSinIdMetVarNiParenSinThis.contains(t) =>
+        expresionSinIdMetVarNiParenSinThis()
+        matchToken(CPAREN)
+        colaExpresionSinThis()
       case _ => expect(primerosDeExpresionSinThis + CPAREN)
     }
+  }
 
   private def restoParenIdMetVarSinThis(): Unit =
     actualToken.tokenType match {
@@ -1297,94 +1322,74 @@ class Parser(private val lexer: Lexer) {
         expresionSinThis()
       case CPAREN =>
         matchToken(CPAREN)
-        flechaOpcionalSinThis()
-      case _ =>
-        restoIdMetVarSinThis()
+        restoTrasParenIdSinThis()
+      case ARROW =>
+        matchToken(ARROW)
+        expresionSinThis()
+        matchToken(CPAREN)
+        colaExpresionSinThis()
+      case OPAREN =>
+        argsActualesSinThis()
         colaExpresionSinThis()
         matchToken(CPAREN)
+        colaExpresionSinThis()
+      case t if primerosDeColaExpresionNoVacia.contains(t) =>
+        colaExpresionNoVaciaSinThis()
+        matchToken(CPAREN)
+        colaExpresionSinThis()
+      case _ => expect(primerosDeColaExpresionNoVacia ++ Set(COMMA, CPAREN, ARROW, OPAREN))
     }
 
-  private def flechaOpcionalSinThis(): Unit =
-    if matchOpcional(ARROW) then expresionSinThis()
+  private def restoTrasParenIdSinThis(): Unit =
+    actualToken.tokenType match {
+      case ARROW =>
+        matchToken(ARROW)
+        expresionSinThis()
+      case _ => colaExpresionSinThis()
+    }
+
+  private def llamadaMetodoEstaticoSinThis(): Unit =
+    matchToken(CLASS_IDENTIFIER)
+    matchToken(DOT)
+    matchToken(METVAR_IDENTIFIER)
+    argsActualesSinThis()
+
+  private def dimensionesConTamanioSinThis(): Unit = {
+    matchToken(OBRACKET)
+    expresionSinThis()
+    matchToken(CBRACKET)
+    restoDimensionesConTamanioSinThis()
+  }
+
+  private def restoDimensionesConTamanioSinThis(): Unit =
+    if actualToken.tokenType == OBRACKET then dimensionesConTamanioSinThis()
     else {
       ()
     }
 
-  private def expresionBasicaSinLambdaSinThis(): Unit = {
-    if (operadoresUnarios.contains(actualToken.tokenType)) {
-      operadorUnario()
-    }
-    operandoSinLambdaSinThis()
-  }
-
-  private def operandoSinLambdaSinThis(): Unit =
-    actualToken.tokenType match {
-      case t if literales.contains(t) => primitivo()
-      case t if primerosDePrimarioSinThis.contains(t) => referenciaSinLambdaSinThis(); postfijoOpcional()
-      case _ => expect(primerosDeOperandoSinThis)
-    }
-
-  private def referenciaSinLambdaSinThis(): Unit =
-    primarioSinLambdaSinThis()
-    restoReferenciaSinThis()
-
-  private def primarioSinLambdaSinThis(): Unit =
-    actualToken.tokenType match {
-      case STRING => matchToken(STRING)
-      case METVAR_IDENTIFIER =>
-        matchToken(METVAR_IDENTIFIER)
-        argsActualesOpcionalSinThis()
-      case KW_NEW =>
-        matchToken(KW_NEW)
-        creacionSinThis()
-      case CLASS_IDENTIFIER => llamadaMetodoEstaticoSinThis()
-      case OPAREN => expresionParentizadaSinLambdaSinThis()
-      case _ => expect(primerosDePrimarioSinThis)
-    }
-
-  private def expresionParentizadaSinLambdaSinThis(): Unit = inContext("a parenthesized expression") {
+  private def argsActualesSinThis(): Unit = inContext("an actual argument list") {
     matchToken(OPAREN)
-    expresionSinThis()
+    listaExpsOpcionalSinThis()
     matchToken(CPAREN)
   }
 
-  private def expresionSinIdMetVarSinThis(): Unit = inContext("an expression") {
-    expresionCompuestaSinIdMetVarSinThis()
-    restoExpresionSinThis()
-  }
-
-  private def expresionCompuestaSinIdMetVarSinThis(): Unit = {
-    expresionBasicaSinIdMetVarSinThis()
-    restoExpresionCompuestaOpcionalSinThis()
-  }
-
-  private def expresionBasicaSinIdMetVarSinThis(): Unit =
-    actualToken.tokenType match {
-      case t if operadoresUnarios.contains(t) => operadorUnario(); operandoSinLambdaSinThis()
-      case t if primerosDeOperandoSinIdMetVarSinThis.contains(t) => operandoSinIdMetVarSinThis()
-      case _ => expect(primerosDeExpresionSinIdMetVarSinThis)
+  private def listaExpsOpcionalSinThis(): Unit =
+    if primerosDeExpresionSinThis.contains(actualToken.tokenType) then listaExpsSinThis()
+    else {
+      ()
     }
 
-  private def operandoSinIdMetVarSinThis(): Unit =
-    actualToken.tokenType match {
-      case t if literales.contains(t) => primitivo()
-      case t if primerosDePrimarioSinIdMetVarSinThis.contains(t) => referenciaSinIdMetVarSinThis(); postfijoOpcional()
-      case _ => expect(primerosDeOperandoSinIdMetVarSinThis)
-    }
-
-  private def referenciaSinIdMetVarSinThis(): Unit = {
-    primarioSinIdMetVarSinThis()
-    restoReferenciaSinThis()
+  private def listaExpsSinThis(): Unit = {
+    expresionSinThis()
+    restoListaExpsSinThis()
   }
 
-  private def primarioSinIdMetVarSinThis(): Unit =
-    actualToken.tokenType match {
-      case STRING => matchToken(STRING)
-      case KW_NEW =>
-        matchToken(KW_NEW)
-        creacionSinThis()
-      case CLASS_IDENTIFIER => llamadaMetodoEstaticoSinThis()
-      case OPAREN => expresionParentizadaSinThis()
-      case _ => expect(primerosDePrimarioSinIdMetVarSinThis)
+  private def restoListaExpsSinThis(): Unit =
+    if (actualToken.tokenType == COMMA) {
+      matchToken(COMMA)
+      listaExpsSinThis()
+    }
+    else {
+      ()
     }
 }
