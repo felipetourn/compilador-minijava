@@ -72,6 +72,27 @@ object Firsts {
   val primerosDeElemInic: Set[TokenType] =
     primerosDeExpresion + OBRACE
 
+  val primerosDePrimarioSinThis: Set[TokenType] =
+    primerosDePrimario - KW_THIS
+
+  val primerosDePrimarioSinIdMetVarSinThis: Set[TokenType] =
+    primerosDePrimarioSinIdMetVar - KW_THIS
+
+  val primerosDeOperandoSinThis: Set[TokenType] =
+    literales ++ primerosDePrimarioSinThis
+
+  val primerosDeOperandoSinIdMetVarSinThis: Set[TokenType] =
+    literales ++ primerosDePrimarioSinIdMetVarSinThis
+
+  val primerosDeExpresionSinThis: Set[TokenType] =
+    operadoresUnarios ++ literales ++ primerosDePrimarioSinThis
+
+  val primerosDeExpresionSinIdMetVarSinThis: Set[TokenType] =
+    operadoresUnarios ++ literales ++ primerosDePrimarioSinIdMetVarSinThis
+
+  val primerosDeElemInicSinThis: Set[TokenType] =
+    primerosDeExpresionSinThis + OBRACE
+
   val nombresDeConjuntos: Map[Set[TokenType], String] = Map(
     primerosDeExpresion -> "an expression",
     primerosDeExpresionSinIdClase -> "an expression",
@@ -79,6 +100,10 @@ object Firsts {
     primerosDeOperandoSinIdClase -> "an expression",
     primerosDeExpresionSinIdMetVar -> "an expression",
     primerosDeOperandoSinIdMetVar -> "an expression",
+    primerosDeExpresionSinThis -> "an expression",
+    primerosDeOperandoSinThis -> "an expression",
+    primerosDeExpresionSinIdMetVarSinThis -> "an expression",
+    primerosDeOperandoSinIdMetVarSinThis -> "an expression",
     primerosDeSentencia -> "a statement",
     primerosDeTipo -> "a type"
   )

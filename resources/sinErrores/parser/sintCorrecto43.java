@@ -3,6 +3,8 @@
 // Cada expresion aparece en las tres posiciones donde la gramatica usa una
 // jerarquia distinta: completa (var x = E), SinIdMetVar (var x = (E)) y
 // SinIdClase (E como sentencia). Si alguna divergiera, este archivo falla.
+// Excepcion: una lambda no puede iniciar una sentencia, por eso las tres
+// lambdas no aparecen en comoSentencia (ver sintError87).
 
 class Equivalencia {
 
@@ -88,9 +90,6 @@ class Equivalencia {
         variable = 1;
         variable ? a1 : b1;
         variable++;
-        variable -> variable;
-        (z1) -> z1;
-        (z1, z2) -> z1;
         a1 + b1 * c1;
         a1 < b1;
         variable.campo[0].metodo()++;
