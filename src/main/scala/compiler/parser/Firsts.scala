@@ -94,7 +94,12 @@ object Firsts {
     primerosDeOperandoSinThis -> "an expression",
     primerosDeExpresionSinIdMetVarNiParenSinThis -> "an expression",
     primerosDeSentencia -> "a statement",
-    primerosDeTipo -> "a type"
+    primerosDeTipo -> "a type",
+    operadoresBinarios -> "a binary operator",
+    postfijos -> "a postfix operator",
+    operadoresUnarios -> "a unary operator",
+    tiposPrimitivos -> "a primitive type",
+    literales -> "a literal"
   )
 
   val nombresOrdenados: Seq[(Set[TokenType], String)] =
