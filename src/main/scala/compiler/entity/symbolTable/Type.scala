@@ -13,7 +13,7 @@ case class GenericType(token: Token) extends Type
 
 case class PrimitiveType(token: Token) extends Type
 
-case class ArrayType private (base: Type, dims: Int) extends Type
+case class ArrayType private(base: Type, dims: Int) extends Type
 
 case class VoidType(token: Token)
 
@@ -29,4 +29,4 @@ object ArrayType {
     case (ArrayType(base, d), n) => new ArrayType(base, d + n)
     case (_, n) => new ArrayType(t, n)
   }
-  }
+}
