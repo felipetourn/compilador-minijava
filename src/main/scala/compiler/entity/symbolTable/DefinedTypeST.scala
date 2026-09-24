@@ -16,7 +16,7 @@ abstract class DefinedTypeST(val token: Token) {
 
   protected def resolve(reference: ReferenceType, symbolTable: SymbolTable): DefinedTypeST =
     symbolTable.findType(reference.name).getOrElse(
-      throw SemanticException(reference.token, s"type ${reference.name} is not declared")
+      throw new SemanticException(reference.token, s"type ${reference.name} is not declared")
     )
 
   protected def checkNotCircular(symbolTable: SymbolTable): Unit = {
@@ -30,6 +30,10 @@ abstract class DefinedTypeST(val token: Token) {
       }
 
     if reachesItself(parentType(symbolTable), Set.empty) then
-      throw SemanticException(token, s"cyclic inheritance involving $name")
+      throw new SemanticException(token, s"cyclic inheritance involving $name")
+  }
+
+  def insertMethod(): Unit = {
+
   }
 }

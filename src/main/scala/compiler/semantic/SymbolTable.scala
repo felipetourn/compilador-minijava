@@ -26,7 +26,7 @@ class SymbolTable {
 
   def insertType(defined: DefinedTypeST): Unit =
     if types.contains(defined.name) then
-      throw SemanticException(defined.token, s"type ${defined.name} is already declared")
+      throw new SemanticException(defined.token, s"type ${defined.name} is already declared")
     else
       types(defined.name) = defined
 

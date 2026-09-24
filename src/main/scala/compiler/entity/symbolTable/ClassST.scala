@@ -1,10 +1,10 @@
 package compiler.entity.symbolTable
 
-import compiler.semantic.{SemanticException, SymbolTable}
 import compiler.entity.Token
 import compiler.entity.symbolTable.Inheritance.*
+import compiler.semantic.{SemanticException, SymbolTable}
 
-class ClassST (token : Token) extends DefinedTypeST(token) {
+class ClassST(token: Token) extends DefinedTypeST(token) {
   var inheritance: Inheritance = Extends(ReferenceType.objectType)
 
   def superclass: Option[ReferenceType] = inheritance match {
@@ -21,12 +21,12 @@ class ClassST (token : Token) extends DefinedTypeST(token) {
       case Extends(parent) =>
         resolve(parent, symbolTable) match {
           case _: ClassST => ()
-          case _ => throw SemanticException(parent.token, s"class $name can only extend a class, but ${parent.name} is an interface")
+          case _ => throw new SemanticException(parent.token, s"class $name can only extend a class, but ${parent.name} is an interface")
         }
       case Implements(interface) =>
         resolve(interface, symbolTable) match {
           case _: InterfaceST => ()
-          case _ => throw SemanticException(interface.token, s"class $name can only implement an interface, but ${interface.name} is a class")
+          case _ => throw new SemanticException(interface.token, s"class $name can only implement an interface, but ${interface.name} is a class")
         }
       case Root => ()
     }
