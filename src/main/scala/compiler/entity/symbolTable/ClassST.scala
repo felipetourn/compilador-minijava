@@ -1,0 +1,35 @@
+package compiler.entity.symbolTable
+
+import compiler.semantic.{SemanticException, SymbolTable}
+import compiler.entity.Token
+import compiler.entity.symbolTable.Inheritance.*
+
+class ClassST (token : Token) extends DefinedTypeST(token) {
+  var inheritance: Inheritance = Extends(ReferenceType.objectType)
+
+  def superclass: Option[ReferenceType] = inheritance match {
+    case Extends(parent) => Some(parent)
+    case Implements(_) => Some(ReferenceType.objectType)
+    case Root => None
+  }
+
+  override def parentType(symbolTable: SymbolTable): Option[DefinedTypeST] =
+    superclass.flatMap(s => symbolTable.findType(s.name))
+
+  override def checkDeclaration(symbolTable: SymbolTable): Unit = {
+    inheritance match {
+      case Extends(parent) =>
+        resolve(parent, symbolTable) match {
+          case _: ClassST => ()
+          case _ => throw SemanticException(parent.token, s"class $name can only extend a class, but ${parent.name} is an interface")
+        }
+      case Implements(interface) =>
+        resolve(interface, symbolTable) match {
+          case _: InterfaceST => ()
+          case _ => throw SemanticException(interface.token, s"class $name can only implement an interface, but ${interface.name} is a class")
+        }
+      case Root => ()
+    }
+    checkNotCircular(symbolTable)
+  }
+}

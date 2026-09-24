@@ -1,0 +1,35 @@
+package compiler.entity.symbolTable
+
+import compiler.entity.Token
+import compiler.semantic.{SemanticException, SymbolTable}
+
+import scala.annotation.tailrec
+
+abstract class DefinedTypeST(val token: Token) {
+  var genericParam: Option[Token] = None
+
+  def name: String = token.lexeme
+
+  def parentType(symbolTable: SymbolTable): Option[DefinedTypeST]
+
+  def checkDeclaration(symbolTable: SymbolTable): Unit
+
+  protected def resolve(reference: ReferenceType, symbolTable: SymbolTable): DefinedTypeST =
+    symbolTable.findType(reference.name).getOrElse(
+      throw SemanticException(reference.token, s"type ${reference.name} is not declared")
+    )
+
+  protected def checkNotCircular(symbolTable: SymbolTable): Unit = {
+    @tailrec
+    def reachesItself(current: Option[DefinedTypeST], visited: Set[String]): Boolean =
+      current match {
+        case None => false
+        case Some(t) if t.name == name => true
+        case Some(t) if visited.contains(t.name) => false
+        case Some(t) => reachesItself(t.parentType(symbolTable), visited + t.name)
+      }
+
+    if reachesItself(parentType(symbolTable), Set.empty) then
+      throw SemanticException(token, s"cyclic inheritance involving $name")
+  }
+}
