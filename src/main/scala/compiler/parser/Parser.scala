@@ -4,6 +4,7 @@ import compiler.entity.TokenType.*
 import compiler.entity.{Token, TokenType}
 import compiler.lexer.Lexer
 import compiler.parser.Firsts.*
+import compiler.parser.SyntacticException.{inContext, qualifyContext}
 
 import scala.annotation.tailrec
 import scala.collection.mutable.ListBuffer
@@ -31,18 +32,6 @@ class Parser(private val lexer: Lexer) {
   private def expect(expected: Set[TokenType]): Nothing =
     handleError(describe(expected))
 
-  private def describe(types: Set[TokenType]): String =
-    val (names, rest) = nombresOrdenados.foldLeft((List.empty[String], types)) {
-      case ((acc, pendent), (set, name)) =>
-        if set.subsetOf(pendent) then (acc :+ name, pendent -- set)
-        else (acc, pendent)
-    }
-    val parts = names ++ rest.toSeq.map(_.description).sorted
-    parts match
-      case Seq(one) => one
-      case init :+ last => s"${init.mkString(", ")} or $last"
-      case _ => "a valid token"
-
   private def handleError(expected: String): Nothing =
     throw SyntacticException(actualToken, expected)
 
@@ -59,16 +48,6 @@ class Parser(private val lexer: Lexer) {
   private def synchronize(recoveryTokens: Set[TokenType]): Unit =
     while !recoveryTokens.contains(actualToken.tokenType) && actualToken.tokenType != EOF do
       actualToken = lexer.nextToken()
-
-  private def inContext[T](name: String)(production: => T): T =
-    try production
-    catch case e: SyntacticException if e.context.isEmpty =>
-      throw e.withContext(name)
-
-  private def qualifyContext[T](name: String)(production: => T): T =
-    try production
-    catch case e: SyntacticException =>
-      throw e.withContext(name)
 
   def inicial(): Unit = {
     listaClases()

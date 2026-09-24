@@ -104,4 +104,16 @@ object Firsts {
 
   val nombresOrdenados: Seq[(Set[TokenType], String)] =
     nombresDeConjuntos.toSeq.sortBy(-_._1.size)
+
+  def describe(types: Set[TokenType]): String =
+    val (names, rest) = nombresOrdenados.foldLeft((List.empty[String], types)) {
+      case ((acc, pendent), (set, name)) =>
+        if set.subsetOf(pendent) then (acc :+ name, pendent -- set)
+        else (acc, pendent)
+    }
+    val parts = names ++ rest.toSeq.map(_.description).sorted
+    parts match
+      case Seq(one) => one
+      case init :+ last => s"${init.mkString(", ")} or $last"
+      case _ => "a valid token"
 }

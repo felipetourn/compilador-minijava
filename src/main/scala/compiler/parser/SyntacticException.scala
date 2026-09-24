@@ -16,3 +16,15 @@ class SyntacticException(val actualToken: Token,
   override def getMessage: String =
     val where = context.filterNot(_ == expected).fold("")(c => s" while parsing $c")
     s"Syntactic Error in line ${actualToken.line}$where: $expected was expected but $found was found."
+
+object SyntacticException:
+
+  def inContext[T](name: String)(production: => T): T =
+    try production
+    catch case e: SyntacticException if e.context.isEmpty =>
+      throw e.withContext(name)
+
+  def qualifyContext[T](name: String)(production: => T): T =
+    try production
+    catch case e: SyntacticException =>
+      throw e.withContext(name)
