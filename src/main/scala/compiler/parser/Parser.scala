@@ -1,15 +1,18 @@
 package compiler.parser
 
-import compiler.entity.TokenType.*
 import compiler.entity.{Token, TokenType}
+import compiler.entity.TokenType.*
+import compiler.entity.symbolTable.{ClassST, GenericType, Inheritance, InterfaceST, ReferenceType, Type}
+import compiler.entity.symbolTable.Inheritance.*
 import compiler.lexer.Lexer
 import compiler.parser.Firsts.*
 import compiler.parser.SyntacticException.{inContext, qualifyContext}
+import compiler.semantic.SymbolTable
 
 import scala.annotation.tailrec
 import scala.collection.mutable.ListBuffer
 
-class Parser(private val lexer: Lexer) {
+class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
   private var actualToken: Token = lexer.nextToken()
   private val errors = ListBuffer.empty[SyntacticException]
 
@@ -73,9 +76,13 @@ class Parser(private val lexer: Lexer) {
   private def clase(): Unit = inContext("a class declaration") {
     matchToken(KW_CLASS)
     tryProduction(() => {
+      val classToken = actualToken
       matchToken(CLASS_IDENTIFIER)
+      val actualClass = ClassST(classToken)
+      symbolTable.currentType = actualClass
+      symbolTable.insertType(actualClass)
       genericidadOpcional()
-      herenciaOpcional()
+      actualClass.inheritance = herenciaOpcional()
     }, Set(OBRACE, KW_CLASS, KW_INTERFACE))
     matchToken(OBRACE)
     listaMiembros()
@@ -85,9 +92,13 @@ class Parser(private val lexer: Lexer) {
   private def interfaz(): Unit = inContext("an interface declaration") {
     matchToken(KW_INTERFACE)
     tryProduction(() => {
+      val interfaceToken = actualToken
       matchToken(CLASS_IDENTIFIER)
+      val actualInterface = InterfaceST(interfaceToken)
+      symbolTable.currentType = actualInterface
+      symbolTable.insertType(actualInterface)
       genericidadOpcional()
-      extensionOpcional()
+      actualInterface.ancestor = extensionOpcional()
     }, Set(OBRACE, KW_CLASS, KW_INTERFACE))
     matchToken(OBRACE)
     listaMetodosInterfaz()
@@ -98,25 +109,30 @@ class Parser(private val lexer: Lexer) {
     actualToken.tokenType match {
       case LESS =>
         matchToken(LESS)
+        val genericToken = actualToken
         matchToken(GEN_IDENTIFIER)
+        symbolTable.currentType.genericParam = Some(genericToken)
         matchToken(GREATER)
-      case _ => ()
+      case _ => symbolTable.currentType.genericParam = None
     }
 
-  private def herenciaOpcional(): Unit =
-    actualToken.tokenType match {
-      case t@(KW_EXTENDS | KW_IMPLEMENTS) =>
-        matchToken(t)
-        tipoReferencia()
-      case _ => ()
-    }
-
-  private def extensionOpcional(): Unit =
+  private def herenciaOpcional(): Inheritance =
     actualToken.tokenType match {
       case KW_EXTENDS =>
         matchToken(KW_EXTENDS)
-        tipoReferencia()
-      case _ => ()
+        Extends(tipoReferencia())
+      case KW_IMPLEMENTS =>
+        matchToken(KW_IMPLEMENTS)
+        Implements(tipoReferencia())
+      case _ => Extends(ReferenceType.objectType)
+    }
+
+  private def extensionOpcional(): Option[ReferenceType] =
+    actualToken.tokenType match {
+      case KW_EXTENDS =>
+        matchToken(KW_EXTENDS)
+        Some(tipoReferencia())
+      case _ => None
     }
 
   @tailrec
@@ -257,10 +273,11 @@ class Parser(private val lexer: Lexer) {
       ()
     }
 
-  private def tipoReferencia(): Unit =
+  private def tipoReferencia(): ReferenceType =
     if (actualToken.tokenType == CLASS_IDENTIFIER) {
+      val classToken = actualToken
       matchToken(CLASS_IDENTIFIER)
-      tipoGenericoOpcional()
+      ReferenceType(classToken, tipoGenericoOpcional())
     } else {
       expect(Set(CLASS_IDENTIFIER))
     }
@@ -271,19 +288,24 @@ class Parser(private val lexer: Lexer) {
       case _ => expect(tiposPrimitivos)
     }
 
-  private def tipoGenericoOpcional(): Unit =
+  private def tipoGenericoOpcional(): Option[Type] =
     if (actualToken.tokenType == LESS) {
       matchToken(LESS)
-      instanciadoOParametrico()
+      val genericToken = instanciadoOParametrico()
       matchToken(GREATER)
+      Some(genericToken)
     } else {
-      ()
+      None
     }
 
-  private def instanciadoOParametrico(): Unit =
+  private def instanciadoOParametrico(): Type =
     actualToken.tokenType match {
-      case GEN_IDENTIFIER => matchToken(GEN_IDENTIFIER)
-      case CLASS_IDENTIFIER => matchToken(CLASS_IDENTIFIER); tipoGenericoOpcional()
+      case GEN_IDENTIFIER =>
+        val genericToken = actualToken
+        matchToken(GEN_IDENTIFIER)
+        GenericType(genericToken)
+      case CLASS_IDENTIFIER =>
+        tipoReferencia()
       case _ => expect(Set(CLASS_IDENTIFIER, GEN_IDENTIFIER))
     }
 

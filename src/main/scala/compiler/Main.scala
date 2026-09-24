@@ -2,7 +2,8 @@ package compiler
 
 import compiler.entity.TokenType
 import compiler.lexer.{Lexer, LexicalException}
-import compiler.parser.Parser
+import compiler.parser.{Parser, SyntacticException}
+import compiler.semantic.{SemanticException, SymbolTable}
 import sourcemanager.DetailedEfficientSourceManager
 
 import java.io.PrintStream
@@ -31,17 +32,29 @@ object Main:
       case e: java.io.IOException => System.out.println(s"Can't read: ${e.getMessage}")
 
   private def callParser(lexer: Lexer): Unit =
-    val parser = Parser(lexer)
-    parser.inicial()
-    val errors = parser.detectedErrors
-    if errors.isEmpty then
-      System.out.println("Compilacion exitosa")
-      System.out.println("[SinErrores]")
-    else
-      errors.foreach { e =>
-        System.out.println(e.getMessage)
-        System.out.println(s"[Error:${e.actualToken.lexeme}|${e.actualToken.line}]")
-      }
+    val symbolTable = SymbolTable()
+    val parser = Parser(lexer, symbolTable)
+    try
+      parser.inicial()
+      val errors = parser.detectedErrors
+      if errors.isEmpty then
+        symbolTable.checkDeclarations()
+        System.out.println("Compilacion exitosa")
+        System.out.println("[SinErrores]")
+      else reportParser(errors)
+    catch case e: SemanticException =>
+      reportParser(parser.detectedErrors)
+      reportSemantic(e)
+
+  private def reportParser(errors: List[SyntacticException]): Unit =
+    errors.foreach { e =>
+      System.out.println(e.getMessage)
+      System.out.println(s"[Error:${e.actualToken.lexeme}|${e.actualToken.line}]")
+    }
+
+  private def reportSemantic(e: SemanticException): Unit =
+    System.out.println(e.getMessage)
+    System.out.println(s"[Error:${e.token.lexeme}|${e.token.line}]")
 
   private def callLexer(lexer: Lexer): Unit =
     var errors = 0
