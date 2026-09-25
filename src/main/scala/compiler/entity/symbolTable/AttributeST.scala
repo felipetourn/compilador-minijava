@@ -1,5 +1,10 @@
 package compiler.entity.symbolTable
 
-class AttributeST {
+import compiler.entity.Token
+
+class AttributeST(
+                   val token: Token,
+                   val attributeType: Type
+                 ) {
 
 }
