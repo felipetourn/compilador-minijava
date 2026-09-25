@@ -4,7 +4,8 @@ import compiler.entity.Token
 
 class ConstructorST(
                      token: Token,
-                     parameters: List[ParameterST]
-                   ) extends UnitST(token, parameters) {
+                     parameters: List[ParameterST],
+                     visibility: Visibility
+                   ) extends UnitST(token, parameters, visibility) {
 
 }

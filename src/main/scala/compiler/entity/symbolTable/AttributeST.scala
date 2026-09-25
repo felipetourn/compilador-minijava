@@ -4,7 +4,8 @@ import compiler.entity.Token
 
 class AttributeST(
                    val token: Token,
-                   val attributeType: Type
-                 ) extends EntityST {
+                   val attributeType: Type,
+                   val visibility: Visibility
+                 ) extends MemberST {
 
 }

@@ -9,6 +9,7 @@ import scala.collection.mutable
 class ClassST(token: Token) extends DefinedTypeST(token) {
   var inheritance: Inheritance = Extends(ReferenceType.objectType)
   private val constructors = mutable.LinkedHashMap.empty[Int, ConstructorST]
+  private val attributes = mutable.LinkedHashMap.empty[String, AttributeST]
 
   def superclass: Option[ReferenceType] = inheritance match {
     case Extends(parent) => Some(parent)
@@ -45,5 +46,11 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
       constructor.checkRepeatedParameters()
       constructors(constructor.arity) = constructor
     }
+  }
+
+  def insertAttribute(attribute: AttributeST): Unit = {
+    if attributes.contains(attribute.name) then
+      throw new SemanticException(attribute.token, s"attribute ${attribute.name} is already declared in class $name")
+    else attributes(attribute.name)
   }
 }

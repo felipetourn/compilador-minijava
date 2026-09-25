@@ -347,7 +347,7 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
       matchToken(COMMA)
       restoArgumentosRec(argFormal() :: acc)
     } else {
-      acc.reverse
+      acc
     }
 
   private def argFormal(): ParameterST = {

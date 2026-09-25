@@ -4,6 +4,7 @@ import compiler.entity.Token
 
 class ParameterST(
                    val token: Token,
-                   val paramType: Type) extends EntityST {
+                   val paramType: Type
+                 ) extends EntityST {
 
 }
