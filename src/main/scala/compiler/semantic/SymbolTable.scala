@@ -1,9 +1,9 @@
 package compiler.semantic
 
-import compiler.entity.Token
-import compiler.entity.TokenType.CLASS_IDENTIFIER
+import compiler.entity.{Token, TokenType}
+import compiler.entity.TokenType.{CLASS_IDENTIFIER, KW_BOOLEAN, KW_CHAR, KW_INT, KW_VOID, METVAR_IDENTIFIER}
 import compiler.entity.symbolTable.Inheritance.*
-import compiler.entity.symbolTable.{ClassST, DefinedTypeST, Inheritance, ReferenceType}
+import compiler.entity.symbolTable.{ClassST, DefinedTypeST, Inheritance, MethodST, ParameterST, PrimitiveType, ReferenceType, ReturnType, Type, VoidType}
 
 import scala.collection.mutable
 import scala.compiletime.uninitialized
@@ -12,15 +12,54 @@ class SymbolTable {
   private val types = mutable.LinkedHashMap.empty[String, DefinedTypeST]
   var currentType: DefinedTypeST = uninitialized
 
-  private def predefinedClass(name: String, inheritance: Inheritance): Unit = {
+  loadPredefined()
+
+  private def loadPredefined(): Unit = {
+    val objectST = predefinedClass("Object", Root)
+    predefinedMethod(objectST, "debugPrint", voidType, true, param("i", intType))
+    predefinedMethod(objectST, "toString", stringType, false)
+
+    predefinedClass("String", Extends(ReferenceType.objectType))
+
+    val systemST = predefinedClass("System", Extends(ReferenceType.objectType))
+    predefinedMethod(systemST, "read", intType, true)
+    predefinedMethod(systemST, "printB", voidType, true, param("b", booleanType))
+    predefinedMethod(systemST, "printC", voidType, true, param("c", charType))
+    predefinedMethod(systemST, "printI", voidType, true, param("i", intType))
+    predefinedMethod(systemST, "printS", voidType, true, param("s", stringType))
+    predefinedMethod(systemST, "println", voidType, true)
+    predefinedMethod(systemST, "printBln", voidType, true, param("b", booleanType))
+    predefinedMethod(systemST, "printCln", voidType, true, param("c", charType))
+    predefinedMethod(systemST, "printIln", voidType, true, param("i", intType))
+    predefinedMethod(systemST, "printSln", voidType, true, param("s", stringType))
+  }
+
+  private def predefinedClass(name: String, inheritance: Inheritance): ClassST = {
     val classST = new ClassST(Token(CLASS_IDENTIFIER, name, 0))
     classST.inheritance = inheritance
     types(name) = classST
+    classST
   }
 
-  predefinedClass("Object", Root)
-  predefinedClass("String", Extends(ReferenceType.objectType))
-  predefinedClass("System", Extends(ReferenceType.objectType))
+  private def predefinedMethod(classST: ClassST, name: String, returnType: ReturnType,
+                               isStatic: Boolean, parameters: ParameterST*): Unit =
+    classST.insertMethod(new MethodST(syntheticToken(METVAR_IDENTIFIER, name), returnType, parameters.toList, isStatic))
+
+  private def param(name: String, paramType: Type): ParameterST =
+    new ParameterST(syntheticToken(METVAR_IDENTIFIER, name), paramType)
+
+  private def syntheticToken(tokenType: TokenType, lexeme: String): Token =
+    Token(tokenType, lexeme, 0)
+
+  private def intType: PrimitiveType = PrimitiveType(syntheticToken(KW_INT, "int"))
+
+  private def charType: PrimitiveType = PrimitiveType(syntheticToken(KW_CHAR, "char"))
+
+  private def booleanType: PrimitiveType = PrimitiveType(syntheticToken(KW_BOOLEAN, "boolean"))
+
+  private def stringType: ReferenceType = ReferenceType(syntheticToken(CLASS_IDENTIFIER, "String"), None)
+
+  private def voidType: VoidType = VoidType(syntheticToken(KW_VOID, "void"))
 
   def findType(name: String): Option[DefinedTypeST] = types.get(name)
 
