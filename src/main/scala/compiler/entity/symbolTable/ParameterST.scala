@@ -4,7 +4,6 @@ import compiler.entity.Token
 
 class ParameterST(
                    val token: Token,
-                   val paramType: Type) {
+                   val paramType: Type) extends EntityST {
 
-  def name: String = token.lexeme
 }

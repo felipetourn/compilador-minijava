@@ -6,11 +6,10 @@ import compiler.semantic.{SemanticException, SymbolTable}
 import scala.annotation.tailrec
 import scala.collection.mutable
 
-abstract class DefinedTypeST(val token: Token) {
+abstract class DefinedTypeST(val token: Token) extends EntityST {
   var genericParam: Option[Token] = None
   private val methods = mutable.LinkedHashMap.empty[(String, Int), MethodST]
 
-  def name: String = token.lexeme
 
   def parentType(symbolTable: SymbolTable): Option[DefinedTypeST]
 

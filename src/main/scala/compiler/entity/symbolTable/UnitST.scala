@@ -6,9 +6,7 @@ import compiler.semantic.SemanticException
 abstract class UnitST(
                        val token: Token,
                        val parameters: List[ParameterST]
-                     ) {
-  def name: String = token.lexeme
-
+                     ) extends EntityST {
   def arity: Int = parameters.length
 
   def checkRepeatedParameters(): Unit = {
