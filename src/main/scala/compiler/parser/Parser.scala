@@ -243,34 +243,43 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
     matchToken(SEMICOLON)
   }
 
-  private def tipoMetodo(): Unit =
+  private def tipoMetodo(): ReturnType =
     actualToken.tokenType match {
-      case KW_VOID => matchToken(KW_VOID)
+      case KW_VOID =>
+        val voidToken = actualToken
+        matchToken(KW_VOID)
+        VoidType(voidToken)
       case t if primerosDeTipo.contains(t) => tipo()
       case _ => expect(primerosDeTipoMetodo)
     }
 
-  private def tipo(): Unit = inContext("a type") {
-    tipoBase()
-    dimensionesOpcionales()
+  private def tipo(): Type = inContext("a type") {
+    ArrayType.withDims(tipoBase(), dimensionesOpcionales())
   }
 
-  private def tipoBase(): Unit =
+  private def tipoBase(): Type =
     actualToken.tokenType match {
       case t if tiposPrimitivos.contains(t) => tipoPrimitivo()
       case CLASS_IDENTIFIER => tipoReferencia()
-      case GEN_IDENTIFIER => matchToken(GEN_IDENTIFIER)
+      case GEN_IDENTIFIER =>
+        val genToken = actualToken
+        matchToken(GEN_IDENTIFIER)
+        GenericType(genToken)
       case _ => expect(primerosDeTipo)
     }
 
+
+  private def dimensionesOpcionales(): Int =
+    dimensionesOpcionalesRec(0)
+
   @tailrec
-  private def dimensionesOpcionales(): Unit =
+  private def dimensionesOpcionalesRec(count: Int): Int =
     if (actualToken.tokenType == OBRACKET) {
       matchToken(OBRACKET)
       matchToken(CBRACKET)
-      dimensionesOpcionales()
+      dimensionesOpcionalesRec(count+1)
     } else {
-      ()
+      count
     }
 
   private def tipoReferencia(): ReferenceType =
@@ -282,18 +291,21 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
       expect(Set(CLASS_IDENTIFIER))
     }
 
-  private def tipoPrimitivo(): Unit =
+  private def tipoPrimitivo(): PrimitiveType =
     actualToken.tokenType match {
-      case t if tiposPrimitivos.contains(t) => matchToken(t)
+      case t if tiposPrimitivos.contains(t) =>
+        val primitiveTypeToken = actualToken
+        matchToken(t)
+        PrimitiveType(primitiveTypeToken)
       case _ => expect(tiposPrimitivos)
     }
 
   private def tipoGenericoOpcional(): Option[Type] =
     if (actualToken.tokenType == LESS) {
       matchToken(LESS)
-      val genericToken = instanciadoOParametrico()
+      val typeToken = instanciadoOParametrico()
       matchToken(GREATER)
-      Some(genericToken)
+      Some(typeToken)
     } else {
       None
     }
@@ -309,36 +321,41 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
       case _ => expect(Set(CLASS_IDENTIFIER, GEN_IDENTIFIER))
     }
 
-  private def argsFormales(): Unit = inContext("a formal argument list") {
+  private def argsFormales(): List[ParameterST] = inContext("a formal argument list") {
     matchToken(OPAREN)
-    listaArgsFormalesOpcionales()
+    val params = listaArgsFormalesOpcionales()
     matchToken(CPAREN)
+    params
   }
 
-  private def listaArgsFormalesOpcionales(): Unit =
+  private def listaArgsFormalesOpcionales(): List[ParameterST] =
     if (primerosDeTipo.contains(actualToken.tokenType)) {
       listaArgsFormales()
     } else {
-      ()
+      List.empty[ParameterST]
     }
 
-  private def listaArgsFormales(): Unit =
-    argFormal()
-    restoArgumentos()
+  private def listaArgsFormales(): List[ParameterST] =
+    argFormal() :: restoArgumentos()
+
+  private def restoArgumentos(): List[ParameterST] =
+    restoArgumentosRec(Nil).reverse
 
   @tailrec
-  private def restoArgumentos(): Unit =
+  private def restoArgumentosRec(acc: List[ParameterST]): List[ParameterST] =
     if (actualToken.tokenType == COMMA) {
       matchToken(COMMA)
-      argFormal()
-      restoArgumentos()
+      restoArgumentosRec(argFormal() :: acc)
     } else {
-      ()
+      acc.reverse
     }
 
-  private def argFormal(): Unit =
-    tipo()
+  private def argFormal(): ParameterST = {
+    val paramType = tipo()
+    val paramToken = actualToken
     matchToken(METVAR_IDENTIFIER)
+    new ParameterST(paramToken, paramType)
+  }
 
   private def bloque(): Unit = {
     matchToken(OBRACE)
