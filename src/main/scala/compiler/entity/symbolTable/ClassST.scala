@@ -4,8 +4,12 @@ import compiler.entity.Token
 import compiler.entity.symbolTable.Inheritance.*
 import compiler.semantic.{SemanticException, SymbolTable}
 
+import scala.collection.mutable
+
 class ClassST(token: Token) extends DefinedTypeST(token) {
   var inheritance: Inheritance = Extends(ReferenceType.objectType)
+  private val constructors = mutable.LinkedHashMap.empty[Int, ConstructorST]
+
 
   def superclass: Option[ReferenceType] = inheritance match {
     case Extends(parent) => Some(parent)
@@ -31,5 +35,16 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
       case Root => ()
     }
     checkNotCircular(symbolTable)
+  }
+
+  def insertConstructor(constructor: ConstructorST): Unit = {
+    if constructor.name != name then
+      throw new SemanticException(constructor.token, s"constructor name ${constructor.name} doesn't match class name $name")
+    else if constructors.contains(constructor.arity) then
+      throw new SemanticException(constructor.token, s"constructor ${constructor.name} with ${constructor.arity} parameters is already declared")
+    else {
+      constructor.checkRepeatedParameters()
+      constructors(constructor.arity) = constructor
+    }
   }
 }
