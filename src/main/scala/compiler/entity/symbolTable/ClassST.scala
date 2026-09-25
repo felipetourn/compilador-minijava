@@ -10,7 +10,6 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
   var inheritance: Inheritance = Extends(ReferenceType.objectType)
   private val constructors = mutable.LinkedHashMap.empty[Int, ConstructorST]
 
-
   def superclass: Option[ReferenceType] = inheritance match {
     case Extends(parent) => Some(parent)
     case Implements(_) => Some(ReferenceType.objectType)

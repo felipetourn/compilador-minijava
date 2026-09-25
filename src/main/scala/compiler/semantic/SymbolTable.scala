@@ -35,7 +35,7 @@ class SymbolTable {
   }
 
   private def predefinedClass(name: String, inheritance: Inheritance): ClassST = {
-    val classST = new ClassST(Token(CLASS_IDENTIFIER, name, 0))
+    val classST = new ClassST(syntheticToken(CLASS_IDENTIFIER, name))
     classST.inheritance = inheritance
     types(name) = classST
     classST

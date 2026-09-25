@@ -1,7 +1,6 @@
 package compiler.entity.symbolTable
 
 import compiler.entity.*
-import compiler.entity.symbolTable.{ReferenceType, Type}
 
 sealed trait Type
 
