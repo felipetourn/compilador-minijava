@@ -1,9 +1,9 @@
 package compiler.semantic
 
-import compiler.entity.{Token, TokenType}
-import compiler.entity.TokenType.{CLASS_IDENTIFIER, KW_BOOLEAN, KW_CHAR, KW_INT, KW_VOID, METVAR_IDENTIFIER}
+import compiler.entity.TokenType.*
 import compiler.entity.symbolTable.Inheritance.*
-import compiler.entity.symbolTable.{ClassST, DefinedTypeST, Inheritance, MethodST, ParameterST, PrimitiveType, ReferenceType, ReturnType, Type, VoidType}
+import compiler.entity.symbolTable.*
+import compiler.entity.{Token, TokenType}
 
 import scala.collection.mutable
 import scala.compiletime.uninitialized

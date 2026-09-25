@@ -1,9 +1,9 @@
 package compiler.parser
 
-import compiler.entity.{Token, TokenType}
 import compiler.entity.TokenType.*
-import compiler.entity.symbolTable.{ClassST, GenericType, Inheritance, InterfaceST, ReferenceType, Type}
 import compiler.entity.symbolTable.Inheritance.*
+import compiler.entity.symbolTable.*
+import compiler.entity.{Token, TokenType}
 import compiler.lexer.Lexer
 import compiler.parser.Firsts.*
 import compiler.parser.SyntacticException.{inContext, qualifyContext}
