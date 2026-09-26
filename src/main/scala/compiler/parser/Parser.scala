@@ -194,33 +194,31 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
         }
       case t if tiposPrimitivos.contains(t) =>
         inContext("a field declaration") {
-          val memberType = ArrayType.withDims(tipoPrimitivo(), dimensionesOpcionales())
-          val memberToken = matchToken(METVAR_IDENTIFIER)
-          restoMiembro(memberToken, memberType, visibility)
+          restoDeclMiembro(tipoPrimitivo(), visibility)
         }
-      case CLASS_IDENTIFIER =>
-        matchToken(CLASS_IDENTIFIER)
-        restoIdClase(tipoReferencia(), visibility)
+      case CLASS_IDENTIFIER => restoIdClase(matchToken(CLASS_IDENTIFIER), visibility)
       case GEN_IDENTIFIER =>
         inContext("a field declaration") {
-          val memberType = ArrayType.withDims(GenericType(matchToken(GEN_IDENTIFIER)), dimensionesOpcionales())
-          val memberToken = matchToken(METVAR_IDENTIFIER)
-          restoMiembro(memberToken, memberType, visibility)
+          restoDeclMiembro(GenericType(matchToken(GEN_IDENTIFIER)), visibility)
         }
       case _ => expect(primerosDeMiembroSinVis)
     }
 
-  private def restoIdClase(referenceType: ReferenceType, visibility: Visibility): Unit =
+  private def restoIdClase(classToken: Token, visibility: Visibility): Unit =
     actualToken.tokenType match {
-      case OPAREN => restoConstructor(referenceType.token, visibility)
-      case OBRACKET | METVAR_IDENTIFIER =>
+      case OPAREN => restoConstructor(classToken, visibility)
+      case LESS | OBRACKET | METVAR_IDENTIFIER =>
         inContext("a field declaration") {
-          val memberType = ArrayType.withDims(referenceType, dimensionesOpcionales())
-          val memberToken = matchToken(METVAR_IDENTIFIER)
-          restoMiembro(memberToken, memberType, visibility)
+          restoDeclMiembro(ReferenceType(classToken, tipoGenericoOpcional()), visibility)
         }
-      case _ => expect(Set(OPAREN, OBRACKET, METVAR_IDENTIFIER))
+      case _ => expect(Set(OPAREN, LESS, OBRACKET, METVAR_IDENTIFIER))
     }
+
+  private def restoDeclMiembro(baseType: Type, visibility: Visibility): Unit = {
+    val memberType = ArrayType.withDims(baseType, dimensionesOpcionales())
+    val memberToken = matchToken(METVAR_IDENTIFIER)
+    restoMiembro(memberToken, memberType, visibility)
+  }
 
   private def restoConstructor(constructorToken: Token, visibility: Visibility): Unit = inContext("a constructor declaration") {
     val params = argsFormales()
