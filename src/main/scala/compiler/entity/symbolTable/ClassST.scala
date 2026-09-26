@@ -51,6 +51,6 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
   def insertAttribute(attribute: AttributeST): Unit = {
     if attributes.contains(attribute.name) then
       throw new SemanticException(attribute.token, s"attribute ${attribute.name} is already declared in class $name")
-    else attributes(attribute.name)
+    else attributes(attribute.name) = attribute
   }
 }
