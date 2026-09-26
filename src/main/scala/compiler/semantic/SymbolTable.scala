@@ -1,8 +1,8 @@
 package compiler.semantic
 
 import compiler.entity.TokenType.*
-import compiler.entity.symbolTable.Inheritance.*
 import compiler.entity.symbolTable.*
+import compiler.entity.symbolTable.Inheritance.*
 import compiler.entity.{Token, TokenType}
 
 import scala.collection.mutable
