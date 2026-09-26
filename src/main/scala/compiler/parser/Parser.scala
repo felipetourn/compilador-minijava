@@ -334,15 +334,11 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
     argFormal() :: restoArgumentos()
 
   private def restoArgumentos(): List[ParameterST] =
-    restoArgumentosRec(Nil).reverse
-
-  @tailrec
-  private def restoArgumentosRec(acc: List[ParameterST]): List[ParameterST] =
     if (actualToken.tokenType == COMMA) {
       matchToken(COMMA)
-      restoArgumentosRec(argFormal() :: acc)
+      listaArgsFormales()
     } else {
-      acc
+      List.empty[ParameterST]
     }
 
   private def argFormal(): ParameterST = {
