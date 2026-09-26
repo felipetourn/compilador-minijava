@@ -1,8 +1,8 @@
 package compiler.parser
 
 import compiler.entity.TokenType.*
-import compiler.entity.symbolTable.Inheritance.*
 import compiler.entity.symbolTable.*
+import compiler.entity.symbolTable.Inheritance.*
 import compiler.entity.{Token, TokenType}
 import compiler.lexer.Lexer
 import compiler.parser.Firsts.*
@@ -13,16 +13,29 @@ import scala.annotation.tailrec
 import scala.collection.mutable.ListBuffer
 
 class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
-  private var actualToken: Token = lexer.nextToken()
   private val errors = ListBuffer.empty[SyntacticException]
-
-  private def logError(e: SyntacticException): Unit = errors += e
+  private var actualToken: Token = lexer.nextToken()
 
   def detectedErrors: List[SyntacticException] = errors.toList
 
-  private def matchToken(expected: TokenType): Unit =
+  def inicial(): Unit = {
+    listaClases()
+    matchToken(EOF)
+  }
+
+  private def logError(e: SyntacticException): Unit = errors += e
+
+  private def actualClass: ClassST =
+    symbolTable.currentType match {
+      case classST: ClassST => classST
+      case other => throw new IllegalStateException(s"${other.name} is not a class")
+    }
+
+  private def matchToken(expected: TokenType): Token =
     if actualToken.tokenType == expected then
+      val matched = actualToken
       actualToken = lexer.nextToken()
+      matched
     else
       handleError(expected.description)
 
@@ -52,11 +65,6 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
     while !recoveryTokens.contains(actualToken.tokenType) && actualToken.tokenType != EOF do
       actualToken = lexer.nextToken()
 
-  def inicial(): Unit = {
-    listaClases()
-    matchToken(EOF)
-  }
-
   @tailrec
   private def listaClases(): Unit =
     actualToken.tokenType match {
@@ -76,8 +84,7 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
   private def clase(): Unit = inContext("a class declaration") {
     matchToken(KW_CLASS)
     tryProduction(() => {
-      val classToken = actualToken
-      matchToken(CLASS_IDENTIFIER)
+      val classToken = matchToken(CLASS_IDENTIFIER)
       val actualClass = ClassST(classToken)
       symbolTable.currentType = actualClass
       symbolTable.insertType(actualClass)
@@ -92,8 +99,7 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
   private def interfaz(): Unit = inContext("an interface declaration") {
     matchToken(KW_INTERFACE)
     tryProduction(() => {
-      val interfaceToken = actualToken
-      matchToken(CLASS_IDENTIFIER)
+      val interfaceToken = matchToken(CLASS_IDENTIFIER)
       val actualInterface = InterfaceST(interfaceToken)
       symbolTable.currentType = actualInterface
       symbolTable.insertType(actualInterface)
@@ -109,8 +115,7 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
     actualToken.tokenType match {
       case LESS =>
         matchToken(LESS)
-        val genericToken = actualToken
-        matchToken(GEN_IDENTIFIER)
+        val genericToken = matchToken(GEN_IDENTIFIER)
         symbolTable.currentType.genericParam = Some(genericToken)
         matchToken(GREATER)
       case _ => symbolTable.currentType.genericParam = None
@@ -154,101 +159,105 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
     }
 
   private def miembro(): Unit = inContext("a class member") {
-    visibilidad()
-    miembroSinVis()
+    miembroSinVis(visibilidad())
   }
 
-  private def visibilidad(): Unit =
+  private def visibilidad(): Visibility =
     actualToken.tokenType match {
-      case t@(KW_PUBLIC | KW_PRIVATE) => matchToken(t)
-      case _ => ()
+      case KW_PUBLIC =>
+        matchToken(KW_PUBLIC)
+        Visibility.Public
+      case KW_PRIVATE =>
+        matchToken(KW_PRIVATE)
+        Visibility.Private
+      case _ => Visibility.Public
     }
 
-  private def miembroSinVis(): Unit =
+  private def miembroSinVis(visibility: Visibility): Unit =
     actualToken.tokenType match {
       case KW_STATIC =>
         inContext("a static method declaration") {
           matchToken(KW_STATIC)
-          tipoMetodo()
-          matchToken(METVAR_IDENTIFIER)
-          argsFormales()
+          val returnType = tipoMetodo()
+          val methodToken = matchToken(METVAR_IDENTIFIER)
+          val params = argsFormales()
+          actualClass.insertMethod(new MethodST(methodToken, returnType, params, visibility, true))
           bloque()
         }
       case KW_VOID =>
         inContext("a method declaration") {
-          matchToken(KW_VOID)
-          matchToken(METVAR_IDENTIFIER)
-          argsFormales()
+          val returnType = VoidType(matchToken(KW_VOID))
+          val methodToken = matchToken(METVAR_IDENTIFIER)
+          val params = argsFormales()
+          actualClass.insertMethod(new MethodST(methodToken, returnType, params, visibility))
           bloque()
         }
       case t if tiposPrimitivos.contains(t) =>
         inContext("a field declaration") {
-          tipoPrimitivo()
-          dimensionesOpcionales()
-          matchToken(METVAR_IDENTIFIER)
-          restoMiembro()
+          val memberType = ArrayType.withDims(tipoPrimitivo(), dimensionesOpcionales())
+          val memberToken = matchToken(METVAR_IDENTIFIER)
+          restoMiembro(memberToken, memberType, visibility)
         }
       case CLASS_IDENTIFIER =>
         matchToken(CLASS_IDENTIFIER)
-        tipoGenericoOpcional()
-        restoIdClase()
+        restoIdClase(tipoReferencia(), visibility)
       case GEN_IDENTIFIER =>
         inContext("a field declaration") {
-          matchToken(GEN_IDENTIFIER)
-          dimensionesOpcionales()
-          matchToken(METVAR_IDENTIFIER)
-          restoMiembro()
+          val memberType = ArrayType.withDims(GenericType(matchToken(GEN_IDENTIFIER)), dimensionesOpcionales())
+          val memberToken = matchToken(METVAR_IDENTIFIER)
+          restoMiembro(memberToken, memberType, visibility)
         }
       case _ => expect(primerosDeMiembroSinVis)
     }
 
-  private def restoIdClase(): Unit =
+  private def restoIdClase(referenceType: ReferenceType, visibility: Visibility): Unit =
     actualToken.tokenType match {
-      case OPAREN => restoConstructor()
+      case OPAREN => restoConstructor(referenceType.token, visibility)
       case OBRACKET | METVAR_IDENTIFIER =>
         inContext("a field declaration") {
-          dimensionesOpcionales()
-          matchToken(METVAR_IDENTIFIER)
-          restoMiembro()
+          val memberType = ArrayType.withDims(referenceType, dimensionesOpcionales())
+          val memberToken = matchToken(METVAR_IDENTIFIER)
+          restoMiembro(memberToken, memberType, visibility)
         }
       case _ => expect(Set(OPAREN, OBRACKET, METVAR_IDENTIFIER))
     }
 
-  private def restoConstructor(): Unit = inContext("a constructor declaration") {
-    argsFormales()
+  private def restoConstructor(constructorToken: Token, visibility: Visibility): Unit = inContext("a constructor declaration") {
+    val params = argsFormales()
+    actualClass.insertConstructor(new ConstructorST(constructorToken, params, visibility))
     bloque()
   }
 
-  private def restoAtributo(): Unit = inContext("a field declaration") {
+  private def restoAtributo(attributeToken: Token, attributeType: Type, visibility: Visibility): Unit = inContext("a field declaration") {
+    actualClass.insertAttribute(new AttributeST(attributeToken, attributeType, visibility))
     inicOpcional()
     matchToken(SEMICOLON)
   }
 
-  private def restoMetodo(): Unit = inContext("a method declaration") {
-    argsFormales()
+  private def restoMetodo(methodToken: Token, methodType: Type, visibility: Visibility): Unit = inContext("a method declaration") {
+    val params = argsFormales()
+    actualClass.insertMethod(new MethodST(methodToken, methodType, params, visibility))
     bloque()
   }
 
-  private def restoMiembro(): Unit =
+  private def restoMiembro(memberToken: Token, memberType: Type, visibility: Visibility): Unit =
     actualToken.tokenType match {
-      case ASSIGN | SEMICOLON => restoAtributo()
-      case OPAREN => restoMetodo()
+      case ASSIGN | SEMICOLON => restoAtributo(memberToken, memberType, visibility)
+      case OPAREN => restoMetodo(memberToken, memberType, visibility)
       case _ => expect(Set(ASSIGN, SEMICOLON, OPAREN))
     }
 
   private def metodoInterfaz(): Unit = inContext("an interface method") {
-    tipoMetodo()
-    matchToken(METVAR_IDENTIFIER)
-    argsFormales()
+    val returnType = tipoMetodo()
+    val methodToken = matchToken(METVAR_IDENTIFIER)
+    val params = argsFormales()
+    symbolTable.currentType.insertMethod(new MethodST(methodToken, returnType, params))
     matchToken(SEMICOLON)
   }
 
   private def tipoMetodo(): ReturnType =
     actualToken.tokenType match {
-      case KW_VOID =>
-        val voidToken = actualToken
-        matchToken(KW_VOID)
-        VoidType(voidToken)
+      case KW_VOID => VoidType(matchToken(KW_VOID))
       case t if primerosDeTipo.contains(t) => tipo()
       case _ => expect(primerosDeTipoMetodo)
     }
@@ -261,10 +270,7 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
     actualToken.tokenType match {
       case t if tiposPrimitivos.contains(t) => tipoPrimitivo()
       case CLASS_IDENTIFIER => tipoReferencia()
-      case GEN_IDENTIFIER =>
-        val genToken = actualToken
-        matchToken(GEN_IDENTIFIER)
-        GenericType(genToken)
+      case GEN_IDENTIFIER => GenericType(matchToken(GEN_IDENTIFIER))
       case _ => expect(primerosDeTipo)
     }
 
@@ -277,47 +283,38 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
     if (actualToken.tokenType == OBRACKET) {
       matchToken(OBRACKET)
       matchToken(CBRACKET)
-      dimensionesOpcionalesRec(count+1)
+      dimensionesOpcionalesRec(count + 1)
     } else {
       count
     }
 
   private def tipoReferencia(): ReferenceType =
     if (actualToken.tokenType == CLASS_IDENTIFIER) {
-      val classToken = actualToken
-      matchToken(CLASS_IDENTIFIER)
-      ReferenceType(classToken, tipoGenericoOpcional())
+      ReferenceType(matchToken(CLASS_IDENTIFIER), tipoGenericoOpcional())
     } else {
       expect(Set(CLASS_IDENTIFIER))
     }
 
   private def tipoPrimitivo(): PrimitiveType =
     actualToken.tokenType match {
-      case t if tiposPrimitivos.contains(t) =>
-        val primitiveTypeToken = actualToken
-        matchToken(t)
-        PrimitiveType(primitiveTypeToken)
+      case t if tiposPrimitivos.contains(t) => PrimitiveType(matchToken(t))
       case _ => expect(tiposPrimitivos)
     }
 
   private def tipoGenericoOpcional(): Option[Type] =
     if (actualToken.tokenType == LESS) {
       matchToken(LESS)
-      val typeToken = instanciadoOParametrico()
+      val argument = instanciadoOParametrico()
       matchToken(GREATER)
-      Some(typeToken)
+      Some(argument)
     } else {
       None
     }
 
   private def instanciadoOParametrico(): Type =
     actualToken.tokenType match {
-      case GEN_IDENTIFIER =>
-        val genericToken = actualToken
-        matchToken(GEN_IDENTIFIER)
-        GenericType(genericToken)
-      case CLASS_IDENTIFIER =>
-        tipoReferencia()
+      case GEN_IDENTIFIER => GenericType(matchToken(GEN_IDENTIFIER))
+      case CLASS_IDENTIFIER => tipoReferencia()
       case _ => expect(Set(CLASS_IDENTIFIER, GEN_IDENTIFIER))
     }
 
@@ -352,8 +349,7 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
 
   private def argFormal(): ParameterST = {
     val paramType = tipo()
-    val paramToken = actualToken
-    matchToken(METVAR_IDENTIFIER)
+    val paramToken = matchToken(METVAR_IDENTIFIER)
     new ParameterST(paramToken, paramType)
   }
 
