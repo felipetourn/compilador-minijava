@@ -82,7 +82,7 @@ public class TesterDeCasosSinErrores {
         String path = TEST_FILES_DIRECTORY_PATH + name;
         List<TokenEsperado> tokensEsperados = leerTokensEsperados(path);
 
-        Main.main(new String[]{path});
+        Main.main(new String[]{"-l", path});
 
         String salida = outContent.toString();
 
