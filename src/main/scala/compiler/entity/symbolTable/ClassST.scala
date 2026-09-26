@@ -7,18 +7,18 @@ import compiler.semantic.{SemanticException, SymbolTable}
 import scala.collection.mutable
 
 class ClassST(token: Token) extends DefinedTypeST(token) {
-  var inheritance: Inheritance = Extends(ReferenceType.objectType)
   private val constructors = mutable.LinkedHashMap.empty[Int, ConstructorST]
   private val attributes = mutable.LinkedHashMap.empty[String, AttributeST]
+  var inheritance: Inheritance = Extends(ReferenceType.objectType)
+
+  override def parentType(symbolTable: SymbolTable): Option[DefinedTypeST] =
+    superclass.flatMap(s => symbolTable.findType(s.name))
 
   def superclass: Option[ReferenceType] = inheritance match {
     case Extends(parent) => Some(parent)
     case Implements(_) => Some(ReferenceType.objectType)
     case Root => None
   }
-
-  override def parentType(symbolTable: SymbolTable): Option[DefinedTypeST] =
-    superclass.flatMap(s => symbolTable.findType(s.name))
 
   override def checkDeclaration(symbolTable: SymbolTable): Unit = {
     inheritance match {
