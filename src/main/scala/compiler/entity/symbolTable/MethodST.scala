@@ -7,8 +7,8 @@ class MethodST(
                 token: Token,
                 val returnType: ReturnType,
                 parameters: List[ParameterST],
-                val isStatic: Boolean = false,
-                visibility: Visibility = Public
+                visibility: Visibility = Public,
+                val isStatic: Boolean = false
               ) extends UnitST(token, parameters, visibility) {
 
   def key: (String, Int) = (name, arity)
