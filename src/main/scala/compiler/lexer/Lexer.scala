@@ -6,12 +6,13 @@ import sourcemanager.{DetailedSourceManager, SourceManager}
 import scala.annotation.tailrec
 
 class Lexer(private val sourceManager: DetailedSourceManager) {
-  private val MAX_INT_DIGITS = 9
   private var lexeme: String = ""
   private var tokenValue = ""
   private var tokenLine = 1
   private var tokenColumn = 1
   private var actualCharacter: Char = sourceManager.getNextChar
+
+  private val MAX_INT_DIGITS = 9
 
   def nextToken(): Token = {
     lexeme = ""

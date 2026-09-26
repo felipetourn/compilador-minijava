@@ -9,13 +9,13 @@ class SyntacticException(val actualToken: Token,
   def withContext(name: String): SyntacticException =
     SyntacticException(actualToken, expected, Some(name))
 
-  override def getMessage: String =
-    val where = context.filterNot(_ == expected).fold("")(c => s" while parsing $c")
-    s"Syntactic Error in line ${actualToken.line}$where: $expected was expected but $found was found."
-
   private def found: String =
     if actualToken.tokenType == TokenType.EOF then "end of file"
     else s"\"${actualToken.lexeme}\""
+
+  override def getMessage: String =
+    val where = context.filterNot(_ == expected).fold("")(c => s" while parsing $c")
+    s"Syntactic Error in line ${actualToken.line}$where: $expected was expected but $found was found."
 
 object SyntacticException:
 

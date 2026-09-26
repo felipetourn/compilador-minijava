@@ -18,49 +18,72 @@ object Firsts {
 
   val postfijos: Set[TokenType] =
     Set(INCREMENT, DECREMENT)
+
+  private val visibilidades: Set[TokenType] = Set(KW_PUBLIC, KW_PRIVATE)
+
   val primerosDeTipo: Set[TokenType] =
     tiposPrimitivos ++ Set(CLASS_IDENTIFIER, GEN_IDENTIFIER)
+
   val primerosDeTipoMetodo: Set[TokenType] =
     primerosDeTipo + KW_VOID
+
   val primerosDeMiembroSinVis: Set[TokenType] =
     Set(KW_STATIC, KW_VOID) ++ primerosDeTipo
+
   val primerosDeMiembro: Set[TokenType] =
     visibilidades ++ primerosDeMiembroSinVis
+
   val primerosDePrimario: Set[TokenType] =
     Set(KW_THIS, STRING, METVAR_IDENTIFIER, KW_NEW, CLASS_IDENTIFIER, OPAREN)
+
   val primerosDePrimarioSinIdClase: Set[TokenType] =
     primerosDePrimario - CLASS_IDENTIFIER
+
   val primerosDeExpresionSinIdMetVarNiParen: Set[TokenType] =
     operadoresUnarios ++ literales ++ (primerosDePrimario -- Set(METVAR_IDENTIFIER, OPAREN))
+
   val primerosDeExpresion: Set[TokenType] =
     operadoresUnarios ++ literales ++ primerosDePrimario
+
   val primerosDeExpresionSinIdClase: Set[TokenType] =
     operadoresUnarios ++ literales ++ primerosDePrimarioSinIdClase
+
   val primerosDeSentencia: Set[TokenType] =
     Set(SEMICOLON, KW_VAR, KW_RETURN, KW_IF, KW_WHILE, OBRACE, KW_FOR) ++
       tiposPrimitivos ++
       Set(GEN_IDENTIFIER, CLASS_IDENTIFIER) ++
       primerosDeExpresionSinIdClase
+
   val primerosDeForCuerpo: Set[TokenType] =
     Set(SEMICOLON, KW_VAR, GEN_IDENTIFIER, CLASS_IDENTIFIER) ++ tiposPrimitivos ++ primerosDeExpresionSinIdClase
+
   val primerosDeOperando: Set[TokenType] =
     literales ++ primerosDePrimario
+
   val primerosDeOperandoSinIdClase: Set[TokenType] =
     literales ++ primerosDePrimarioSinIdClase
+
   val primerosDeElemInic: Set[TokenType] =
     primerosDeExpresion + OBRACE
+
   val primerosDeColaExpresionNoVacia: Set[TokenType] =
     Set(DOT, OBRACKET, ASSIGN, QUESTION) ++ postfijos ++ operadoresBinarios
+
   val primerosDePrimarioSinThis: Set[TokenType] =
     primerosDePrimario - KW_THIS
+
   val primerosDeOperandoSinThis: Set[TokenType] =
     primerosDeOperando - KW_THIS
+
   val primerosDeExpresionSinThis: Set[TokenType] =
     primerosDeExpresion - KW_THIS
+
   val primerosDeExpresionSinIdMetVarNiParenSinThis: Set[TokenType] =
     primerosDeExpresionSinIdMetVarNiParen - KW_THIS
+
   val primerosDeElemInicSinThis: Set[TokenType] =
     primerosDeElemInic - KW_THIS
+
   val nombresDeConjuntos: Map[Set[TokenType], String] = Map(
     primerosDeExpresion -> "an expression",
     primerosDeExpresionSinIdClase -> "an expression",
@@ -78,9 +101,9 @@ object Firsts {
     tiposPrimitivos -> "a primitive type",
     literales -> "a literal"
   )
+
   val nombresOrdenados: Seq[(Set[TokenType], String)] =
     nombresDeConjuntos.toSeq.sortBy(-_._1.size)
-  private val visibilidades: Set[TokenType] = Set(KW_PUBLIC, KW_PRIVATE)
 
   def describe(types: Set[TokenType]): String =
     val (names, rest) = nombresOrdenados.foldLeft((List.empty[String], types)) {

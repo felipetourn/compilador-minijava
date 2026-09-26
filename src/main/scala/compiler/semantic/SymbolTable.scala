@@ -1,8 +1,8 @@
 package compiler.semantic
 
 import compiler.entity.TokenType.*
-import compiler.entity.symbolTable.*
 import compiler.entity.symbolTable.Inheritance.*
+import compiler.entity.symbolTable.*
 import compiler.entity.{Token, TokenType}
 
 import scala.collection.mutable
@@ -13,17 +13,6 @@ class SymbolTable {
   var currentType: DefinedTypeST = uninitialized
 
   loadPredefined()
-
-  def findType(name: String): Option[DefinedTypeST] = types.get(name)
-
-  def insertType(defined: DefinedTypeST): Unit =
-    if types.contains(defined.name) then
-      throw new SemanticException(defined.token, s"type ${defined.name} is already declared")
-    else
-      types(defined.name) = defined
-
-  def checkDeclarations(): Unit =
-    types.values.foreach(_.checkDeclaration(this))
 
   private def loadPredefined(): Unit = {
     val objectST = predefinedClass("Object", Root)
@@ -59,6 +48,9 @@ class SymbolTable {
   private def param(name: String, paramType: Type): ParameterST =
     new ParameterST(syntheticToken(METVAR_IDENTIFIER, name), paramType)
 
+  private def syntheticToken(tokenType: TokenType, lexeme: String): Token =
+    Token(tokenType, lexeme, 0)
+
   private def intType: PrimitiveType = PrimitiveType(syntheticToken(KW_INT, "int"))
 
   private def charType: PrimitiveType = PrimitiveType(syntheticToken(KW_CHAR, "char"))
@@ -69,6 +61,14 @@ class SymbolTable {
 
   private def voidType: VoidType = VoidType(syntheticToken(KW_VOID, "void"))
 
-  private def syntheticToken(tokenType: TokenType, lexeme: String): Token =
-    Token(tokenType, lexeme, 0)
+  def findType(name: String): Option[DefinedTypeST] = types.get(name)
+
+  def insertType(defined: DefinedTypeST): Unit =
+    if types.contains(defined.name) then
+      throw new SemanticException(defined.token, s"type ${defined.name} is already declared")
+    else
+      types(defined.name) = defined
+
+  def checkDeclarations(): Unit =
+    types.values.foreach(_.checkDeclaration(this))
 }
