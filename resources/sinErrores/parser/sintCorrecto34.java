@@ -25,7 +25,7 @@ class Caja<T> implements Coleccionable<T> {
 
     public Caja() { }
     public Caja(T inicial) { }
-    private Caja(Lista<Caja<T>> otras) { }
+    private Caja(Lista<Caja<T>> otras, int cantidad) { }
 
     T primero() { }
     Lista<T> todos() { }
@@ -67,4 +67,7 @@ class Raiz implements Simple {
 
 class SinGenericidad extends Caja<Persona> {
     int valor() { }
+}
+
+interface Iterable<T> {
 }

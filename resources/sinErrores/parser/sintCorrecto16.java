@@ -2,7 +2,10 @@
 class Base {
 }
 
-interface Comparable<T> extends Base {
+interface Ordenable {
+}
+
+interface Comparable<T> extends Ordenable {
     int compareTo(T other);
     void reset();
 }

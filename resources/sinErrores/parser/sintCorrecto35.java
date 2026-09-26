@@ -30,7 +30,7 @@ class Miembros {
 
     Miembros() { }
     public Miembros(int a) { }
-    private Miembros(char c) { }
+    private Miembros(char c, boolean b) { }
     public Miembros(Lista<Persona> l, T t, int[] a) { }
 
     void metodoImplicito() { }
