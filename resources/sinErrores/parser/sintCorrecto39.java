@@ -92,3 +92,6 @@ class Control {
         if (flag) return; else return;
     }
 }
+
+class Persona {
+}

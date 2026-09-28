@@ -1,7 +1,7 @@
 ///[SinErrores]
 // Miembros: visibilidad implicita y explicita en atributos, metodos y constructores
 
-interface Contrato {
+interface Contrato<T> {
     void sinArgs();
     int conArgs(int a, boolean b);
     Persona conReferencia(Lista<Persona> l);
@@ -9,7 +9,7 @@ interface Contrato {
     T conGenerico(T t);
 }
 
-class Miembros {
+class Miembros<T> {
 
     int implicito;
     public int publico;
@@ -59,3 +59,12 @@ class Miembros {
 class VaciaTotal { }
 
 interface VaciaInterfaz { }
+
+class Persona {
+}
+
+class Lista<T> {
+}
+
+class Caja<T> {
+}

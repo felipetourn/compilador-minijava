@@ -15,3 +15,6 @@ class Empleado {
         return new Empleado();
     }
 }
+
+class Persona {
+}

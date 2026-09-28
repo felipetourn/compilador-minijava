@@ -7,3 +7,6 @@ class Prueba1{
     int[] arr = new int[3];
     static void m(){ }
 }
+
+class Persona {
+}

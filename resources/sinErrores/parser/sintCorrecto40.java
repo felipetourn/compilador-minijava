@@ -59,3 +59,15 @@ class Interacciones<T> {
         Funcion j = x -> x, k = (p, q) -> p;
     }
 }
+
+class Lista<T> {
+}
+
+class Caja<T> {
+}
+
+class Persona {
+}
+
+class Funcion {
+}

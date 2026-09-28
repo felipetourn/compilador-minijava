@@ -8,3 +8,12 @@ class Contenedor<T> {
         return personas;
     }
 }
+
+class Lista<T> {
+}
+
+class Persona {
+}
+
+class Mapa<T> {
+}

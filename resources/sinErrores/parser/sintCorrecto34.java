@@ -71,3 +71,9 @@ class SinGenericidad extends Caja<Persona> {
 
 interface Iterable<T> {
 }
+
+class Lista<T> {
+}
+
+class Persona {
+}

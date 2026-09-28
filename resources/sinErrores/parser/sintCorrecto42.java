@@ -51,3 +51,9 @@ class Frontera<T> {
     Lista<Persona> generico = new Lista<>();
     Persona[] arreglo = new Persona[]{ null, };
 }
+
+class Persona {
+}
+
+class Lista<T> {
+}

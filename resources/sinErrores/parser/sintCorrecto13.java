@@ -237,3 +237,9 @@ class Persona extends Caja {
 
 class VaciaSinNada {
 }
+
+class Lista<T> {
+}
+
+class Mapa<T> {
+}

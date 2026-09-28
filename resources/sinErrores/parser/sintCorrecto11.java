@@ -13,3 +13,12 @@ class Caja<T>{
     }
     Caja<Persona> devolver(Lista<T> x){ }
 }
+
+class Persona {
+}
+
+class Lista<T> {
+}
+
+class Mapa<T> {
+}

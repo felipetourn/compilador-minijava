@@ -61,3 +61,6 @@ class Arreglos {
         lista.obtener(0)[1].usar();
     }
 }
+
+class Persona {
+}
