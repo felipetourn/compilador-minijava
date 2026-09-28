@@ -29,7 +29,7 @@ class MethodST(
   }
 
   def sameSignature(other: MethodST): Boolean = {
-    other.returnType.sameType(returnType) && other.arity==arity &&
+    other.returnType.sameType(returnType) && other.arity == arity &&
       other.parameters.zip(parameters).forall((p1, p2) => p1.paramType.sameType(p2.paramType))
   }
 }

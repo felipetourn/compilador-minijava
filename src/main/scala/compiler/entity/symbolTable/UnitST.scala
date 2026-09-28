@@ -1,7 +1,7 @@
 package compiler.entity.symbolTable
 
 import compiler.entity.Token
-import compiler.semantic.{SemanticException, SymbolTable}
+import compiler.semantic.SemanticException
 
 abstract class UnitST(
                        val token: Token,
