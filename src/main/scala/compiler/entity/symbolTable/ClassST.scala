@@ -2,6 +2,7 @@ package compiler.entity.symbolTable
 
 import compiler.entity.Token
 import compiler.entity.symbolTable.Inheritance.*
+import compiler.entity.symbolTable.Visibility.Public
 import compiler.semantic.{SemanticException, SymbolTable}
 
 import scala.collection.mutable
@@ -27,14 +28,31 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
           case _: ClassST => ()
           case _ => throw new SemanticException(parent.token, s"class $name can only extend a class, but ${parent.name} is an interface")
         }
+        checkType(symbolTable, parent)
       case Implements(interface) =>
         resolve(interface, symbolTable) match {
           case _: InterfaceST => ()
           case _ => throw new SemanticException(interface.token, s"class $name can only implement an interface, but ${interface.name} is a class")
         }
+        checkType(symbolTable, interface)
       case Root => ()
     }
     checkNotCircular(symbolTable)
+    super.checkDeclaration(symbolTable)
+    checkAttributes(symbolTable)
+    checkConstructors(symbolTable)
+    if constructors.isEmpty then addDefaultConstructor()
+  }
+
+  private def checkAttributes(symbolTable: SymbolTable): Unit =
+    attributes.values.foreach { a => checkType(symbolTable, a.attributeType) }
+
+  private def checkConstructors(symbolTable: SymbolTable): Unit =
+    constructors.values.foreach { c => c.declaredTypes.foreach(ct => checkType(symbolTable, ct)) }
+
+  private def addDefaultConstructor(): Unit = {
+    val defaultConstructor = new ConstructorST(token, Nil, Public)
+    constructors(defaultConstructor.arity) = defaultConstructor
   }
 
   def insertConstructor(constructor: ConstructorST): Unit = {

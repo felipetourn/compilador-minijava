@@ -10,14 +10,37 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
   var genericParam: Option[Token] = None
   private val methods = mutable.LinkedHashMap.empty[(String, Int), MethodST]
 
-
   def parentType(symbolTable: SymbolTable): Option[DefinedTypeST]
 
-  def checkDeclaration(symbolTable: SymbolTable): Unit
+  def checkDeclaration(symbolTable: SymbolTable): Unit = {
+    methods.values.foreach { m =>
+      m.declaredTypes.foreach(t => checkType(symbolTable, t))
+    }
+  }
+
+  @tailrec
+  final protected def checkType(symbolTable: SymbolTable, actualType: ReturnType): Unit = {
+    actualType match {
+      case _: VoidType => ()
+      case _: PrimitiveType => ()
+      case rt: ReferenceType =>
+        val definedType = resolve(rt, symbolTable)
+        rt.genericArg match {
+          case Some(_) if definedType.genericParam.isEmpty =>
+            throw new SemanticException(rt.token, s"type ${rt.name} is not generic")
+          case Some(arg) => checkType(symbolTable, arg)
+          case None => ()
+        }
+      case gt: GenericType =>
+        if !genericParam.exists(p => p.lexeme == gt.token.lexeme) then
+          throw new SemanticException(gt.token, s"generic type ${gt.token.lexeme} not defined in $name")
+      case at: ArrayType => checkType(symbolTable, at.base)
+    }
+  }
 
   protected def resolve(reference: ReferenceType, symbolTable: SymbolTable): DefinedTypeST =
     symbolTable.findType(reference.name).getOrElse(
-      throw new SemanticException(reference.token, s"type ${reference.name} is not declared")
+      throw new SemanticException(reference.token, s"type ${reference.name} is not declared in $name")
     )
 
   protected def checkNotCircular(symbolTable: SymbolTable): Unit = {

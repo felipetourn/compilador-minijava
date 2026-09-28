@@ -1,7 +1,7 @@
 package compiler.entity.symbolTable
 
 import compiler.entity.Token
-import compiler.semantic.SemanticException
+import compiler.semantic.{SemanticException, SymbolTable}
 
 abstract class UnitST(
                        val token: Token,
@@ -9,6 +9,8 @@ abstract class UnitST(
                        val visibility: Visibility
                      ) extends MemberST {
   def arity: Int = parameters.length
+
+  def declaredTypes: List[ReturnType] = parameters.map(_.paramType)
 
   def checkRepeatedParameters(): Unit = {
     parameters.foldLeft(Set.empty[String]) { (visited, p) =>

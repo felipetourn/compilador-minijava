@@ -12,4 +12,5 @@ class MethodST(
               ) extends UnitST(token, parameters, visibility) {
 
   def key: (String, Int) = (name, arity)
+  override def declaredTypes: List[ReturnType] = returnType :: super.declaredTypes
 }
