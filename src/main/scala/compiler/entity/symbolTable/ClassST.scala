@@ -12,14 +12,11 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
   private val constructors = mutable.LinkedHashMap.empty[Int, ConstructorST]
   private val attributes = mutable.LinkedHashMap.empty[String, AttributeST]
 
-  def superclass: Option[ReferenceType] = inheritance match {
+  override def parentReference: Option[ReferenceType] = inheritance match {
     case Extends(parent) => Some(parent)
     case Implements(_) => Some(ReferenceType.objectType)
     case Root => None
   }
-
-  override def parentType(symbolTable: SymbolTable): Option[DefinedTypeST] =
-    superclass.flatMap(s => symbolTable.findType(s.name))
 
   override def checkDeclaration(symbolTable: SymbolTable): Unit = {
     inheritance match {

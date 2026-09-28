@@ -6,8 +6,7 @@ import compiler.semantic.{SemanticException, SymbolTable}
 class InterfaceST(token: Token) extends DefinedTypeST(token) {
   var ancestor: Option[ReferenceType] = None
 
-  override def parentType(symbolTable: SymbolTable): Option[DefinedTypeST] =
-    ancestor.flatMap(a => symbolTable.findType(a.name))
+  override def parentReference: Option[ReferenceType] = ancestor
 
   override def checkDeclaration(symbolTable: SymbolTable): Unit = {
     ancestor.foreach { a =>

@@ -10,7 +10,10 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
   var genericParam: Option[Token] = None
   private val methods = mutable.LinkedHashMap.empty[(String, Int), MethodST]
 
-  def parentType(symbolTable: SymbolTable): Option[DefinedTypeST]
+  def parentReference: Option[ReferenceType]
+
+  def parentType(symbolTable: SymbolTable): Option[DefinedTypeST] =
+    parentReference.flatMap(r => symbolTable.findType(r.name))
 
   def checkDeclaration(symbolTable: SymbolTable): Unit = {
     methods.values.foreach { m =>
