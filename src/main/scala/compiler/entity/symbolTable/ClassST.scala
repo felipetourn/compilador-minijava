@@ -68,4 +68,24 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
       throw new SemanticException(attribute.token, s"attribute ${attribute.name} is already declared in class $name")
     else attributes(attribute.name) = attribute
   }
+
+  override protected def inheritFrom(parent: DefinedTypeST, substitution: Option[(String, Type)]): Unit = {
+    super.inheritFrom(parent, substitution)
+    val consolidatedAttributes = mutable.LinkedHashMap.empty[String, AttributeST]
+    parent match {
+      case superclass: ClassST =>
+        superclass.attributes.foreach { (key, attr) =>
+          if attr.isInheritable then {
+            if attributes.contains(key) then throw new SemanticException(attributes(key).token, s"attribute $key in class $name is already declared in superclass ${superclass.name}")
+            else consolidatedAttributes(key) = attr.instantiateAttribute(substitution)
+          }
+        }
+      case _ => ()
+    }
+    attributes.foreach { (key, attr) =>
+      if !consolidatedAttributes.contains(key) then consolidatedAttributes(key) = attr
+    }
+    attributes.clear()
+    attributes ++= consolidatedAttributes
+  }
 }

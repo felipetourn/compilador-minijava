@@ -71,4 +71,7 @@ class SymbolTable {
 
   def checkDeclarations(): Unit =
     types.values.foreach(_.checkDeclaration(this))
+
+  def consolidate(): Unit =
+    types.values.foreach(t => t.consolidate(this))
 }

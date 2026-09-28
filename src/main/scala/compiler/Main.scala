@@ -39,6 +39,7 @@ object Main:
       val errors = parser.detectedErrors
       if errors.isEmpty then
         symbolTable.checkDeclarations()
+        symbolTable.consolidate()
         System.out.println("Compilacion exitosa")
         System.out.println("[SinErrores]")
       else reportParser(errors)

@@ -9,6 +9,7 @@ import scala.collection.mutable
 abstract class DefinedTypeST(val token: Token) extends EntityST {
   var genericParam: Option[Token] = None
   private val methods = mutable.LinkedHashMap.empty[(String, Int), MethodST]
+  private var consolidated: Boolean = false
 
   def parentReference: Option[ReferenceType]
 
@@ -66,6 +67,43 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
     else {
       method.checkRepeatedParameters()
       methods(method.key) = method
+    }
+  }
+
+  protected def inheritFrom(parent: DefinedTypeST, substitution: Option[(String, Type)]): Unit = {
+    val consolidatedMethods = mutable.LinkedHashMap.empty[(String, Int), MethodST]
+    parent.methods.values.foreach { pm =>
+      if pm.isInheritable then {
+        val inherited = pm.instantiateMethod(substitution)
+        methods.get(inherited.key) match {
+          case None => consolidatedMethods(inherited.key) = inherited
+          case Some(own) if inherited.isStatic => throw new SemanticException(own.token, s"method ${own.name} in $name cannot redefine static method ${own.name} inherited from ${parent.name}")
+          case Some(own) if own.isStatic => throw new SemanticException(own.token, s"static method ${own.name} in $name cannot redefine instance method ${own.name} inherited from ${parent.name}")
+          case Some(own) if !own.sameSignature(inherited) => throw new SemanticException(own.token, s"method ${own.name} in $name does not match the signature of the inherited method")
+          case Some(own) => consolidatedMethods(own.key) = own
+        }
+      }
+    }
+    methods.foreach { (key, method) =>
+      if !consolidatedMethods.contains(key) then consolidatedMethods(key) = method
+    }
+    methods.clear()
+    methods ++= consolidatedMethods
+  }
+
+  protected def parentSubstitution(symbolTable: SymbolTable): Option[(String, Type)] =
+    (parentType(symbolTable).flatMap(_.genericParam), parentReference.flatMap(_.genericArg)) match {
+      case (Some(param), Some(arg)) => Some((param.lexeme, arg))
+      case _ => None
+    }
+
+  def consolidate(symbolTable: SymbolTable): Unit = {
+    if !consolidated then {
+      parentType(symbolTable).foreach { parent =>
+        parent.consolidate(symbolTable)
+        inheritFrom(parent, parentSubstitution(symbolTable))
+      }
+      consolidated = true
     }
   }
 }
