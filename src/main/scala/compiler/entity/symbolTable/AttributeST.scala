@@ -8,4 +8,12 @@ class AttributeST(
                    val visibility: Visibility
                  ) extends MemberST {
 
+  def instantiateAttribute(substitution: Option[(String, Type)]): AttributeST = {
+    substitution match {
+      case None => this
+      case Some((param, arg)) =>
+        val newAttributeType = attributeType.substituteType(param, arg)
+        new AttributeST(token, newAttributeType, visibility)
+    }
+  }
 }
