@@ -31,20 +31,20 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
         val definedType = resolve(rt, symbolTable)
         rt.genericArg match {
           case Some(_) if definedType.genericParam.isEmpty =>
-            throw new SemanticException(rt.token, s"type ${rt.name} is not generic")
+            throw new SemanticException(rt.token, s"type ${rt.name} is not generic and cannot take a type argument")
           case Some(arg) => checkType(symbolTable, arg)
           case None => ()
         }
       case gt: GenericType =>
         if !genericParam.exists(p => p.lexeme == gt.token.lexeme) then
-          throw new SemanticException(gt.token, s"generic type ${gt.token.lexeme} not defined in $name")
+          throw new SemanticException(gt.token, s"type parameter ${gt.token.lexeme} is not declared in $name")
       case at: ArrayType => checkType(symbolTable, at.base)
     }
   }
 
   protected def resolve(reference: ReferenceType, symbolTable: SymbolTable): DefinedTypeST =
     symbolTable.findType(reference.name).getOrElse(
-      throw new SemanticException(reference.token, s"type ${reference.name} is not declared in $name")
+      throw new SemanticException(reference.token, s"type ${reference.name} used in $name is not declared")
     )
 
   protected def checkNotCircular(symbolTable: SymbolTable): Unit = {
@@ -79,7 +79,7 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
           case None => consolidatedMethods(inherited.key) = inherited
           case Some(own) if inherited.isStatic => throw new SemanticException(own.token, s"method ${own.name} in $name cannot redefine static method ${own.name} inherited from ${parent.name}")
           case Some(own) if own.isStatic => throw new SemanticException(own.token, s"static method ${own.name} in $name cannot redefine instance method ${own.name} inherited from ${parent.name}")
-          case Some(own) if !own.sameSignature(inherited) => throw new SemanticException(own.token, s"method ${own.name} in $name does not match the signature of the inherited method")
+          case Some(own) if !own.sameSignature(inherited) => throw new SemanticException(own.token, s"method ${own.name} in $name does not match the signature of method ${own.name} inherited from ${parent.name}")
           case Some(own) => consolidatedMethods(own.key) = own
         }
       }
@@ -105,9 +105,9 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
       methods.get(required.key) match {
         case None => throw new SemanticException(token, s"class $name does not implement method ${required.name} of interface ${interface.name}")
         case Some(own) if own.isStatic =>
-          throw new SemanticException(errorTokenFor(own), s"static method ${own.name} in $name cannot implement method ${required.name} of interface ${interface.name}")
+          throw new SemanticException(errorTokenFor(own), s"static ${methodDescription(own)} cannot implement method ${required.name} of interface ${interface.name}")
         case Some(own) if !own.sameSignature(required) =>
-          throw new SemanticException(errorTokenFor(own), s"method ${own.name} in $name does not match the signature of method ${required.name} in interface ${interface.name}")
+          throw new SemanticException(errorTokenFor(own), s"${methodDescription(own)} does not match the signature of method ${required.name} in interface ${interface.name}")
         case Some(_) => ()
       }
     }
@@ -115,6 +115,11 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
 
   private def errorTokenFor(own: MethodST): Token = {
     if own.declaredIn == name then own.token else token
+  }
+
+  private def methodDescription(own: MethodST): String = {
+    if own.declaredIn == name then s"method ${own.name} in $name"
+    else s"method ${own.name} inherited by $name from ${own.declaredIn}"
   }
 
   def consolidate(symbolTable: SymbolTable): Unit = {
