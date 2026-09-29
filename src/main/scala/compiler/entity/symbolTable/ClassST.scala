@@ -92,7 +92,7 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
   override protected def checkInterfaceImplementation(symbolTable: SymbolTable): Unit = {
     inheritance match {
       case Implements(ref) =>
-        symbolTable.findType(ref.name).foreach{ interface =>
+        symbolTable.findType(ref.name).foreach { interface =>
           interface.consolidate(symbolTable)
           checkImplements(interface, substitutionFor(interface, ref))
         }
