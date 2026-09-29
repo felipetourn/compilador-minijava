@@ -91,8 +91,8 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
     methods ++= consolidatedMethods
   }
 
-  protected def parentSubstitution(symbolTable: SymbolTable): Option[(String, Type)] =
-    (parentType(symbolTable).flatMap(_.genericParam), parentReference.flatMap(_.genericArg)) match {
+  protected def substitutionFor(definedType: DefinedTypeST, reference: ReferenceType): Option[(String, Type)] =
+    (definedType.genericParam, reference.genericArg) match {
       case (Some(param), Some(arg)) => Some((param.lexeme, arg))
       case _ => None
     }
@@ -101,7 +101,7 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
     if !consolidated then {
       parentType(symbolTable).foreach { parent =>
         parent.consolidate(symbolTable)
-        inheritFrom(parent, parentSubstitution(symbolTable))
+        inheritFrom(parent, parentReference.flatMap(r => substitutionFor(parent, r)))
       }
       consolidated = true
     }
