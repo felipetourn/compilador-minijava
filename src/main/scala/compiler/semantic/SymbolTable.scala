@@ -23,12 +23,11 @@ class SymbolTable {
 
     val systemST = predefinedClass("System", Extends(ReferenceType.objectType))
     predefinedMethod(systemST, "read", intType, true)
-    predefinedMethod(systemST, "printB", voidType, true, param("b", booleanType))
     predefinedMethod(systemST, "printC", voidType, true, param("c", charType))
     predefinedMethod(systemST, "printI", voidType, true, param("i", intType))
     predefinedMethod(systemST, "printS", voidType, true, param("s", stringType))
     predefinedMethod(systemST, "println", voidType, true)
-    predefinedMethod(systemST, "printBln", voidType, true, param("b", booleanType))
+    predefinedMethod(systemST, "printBln", voidType, true,  param("b", booleanType))
     predefinedMethod(systemST, "printCln", voidType, true, param("c", charType))
     predefinedMethod(systemST, "printIln", voidType, true, param("i", intType))
     predefinedMethod(systemST, "printSln", voidType, true, param("s", stringType))
@@ -43,7 +42,8 @@ class SymbolTable {
 
   private def predefinedMethod(classST: ClassST, name: String, returnType: ReturnType,
                                isStatic: Boolean, parameters: ParameterST*): Unit =
-    classST.insertMethod(new MethodST(syntheticToken(METVAR_IDENTIFIER, name), returnType, parameters.toList, isStatic = isStatic))
+    classST.insertMethod(new MethodST(syntheticToken(METVAR_IDENTIFIER, name), returnType, parameters.toList,
+      classST.name, isStatic = isStatic))
 
   private def param(name: String, paramType: Type): ParameterST =
     new ParameterST(syntheticToken(METVAR_IDENTIFIER, name), paramType)

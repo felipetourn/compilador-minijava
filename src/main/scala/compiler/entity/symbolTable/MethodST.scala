@@ -7,6 +7,7 @@ class MethodST(
                 token: Token,
                 val returnType: ReturnType,
                 parameters: List[ParameterST],
+                val declaredIn: String,
                 visibility: Visibility = Public,
                 val isStatic: Boolean = false
               ) extends UnitST(token, parameters, visibility) {
@@ -24,7 +25,7 @@ class MethodST(
           case v: VoidType => v
         }
         val newParams = parameters.map(p => new ParameterST(p.token, p.paramType.substituteType(param, arg)))
-        new MethodST(token, newReturnType, newParams, visibility, isStatic)
+        new MethodST(token, newReturnType, newParams, declaredIn, visibility, isStatic)
     }
   }
 
