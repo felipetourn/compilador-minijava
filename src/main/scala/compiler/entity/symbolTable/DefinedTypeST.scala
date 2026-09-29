@@ -97,12 +97,33 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
       case _ => None
     }
 
+  protected def checkInterfaceImplementation(symbolTable: SymbolTable): Unit = {}
+
+  protected def checkImplements(interface: DefinedTypeST, substitution: Option[(String, Type)]): Unit = {
+    interface.methods.values.foreach { im =>
+      val required = im.instantiateMethod(substitution)
+      methods.get(required.key) match {
+        case None => throw new SemanticException(token, s"class $name does not implement method ${required.name} of interface ${interface.name}")
+        case Some(own) if own.isStatic =>
+          throw new SemanticException(errorTokenFor(own), s"static method ${own.name} in $name cannot implement method ${required.name} of interface ${interface.name}")
+        case Some(own) if !own.sameSignature(required) =>
+          throw new SemanticException(errorTokenFor(own), s"method ${own.name} in $name does not match the signature of method ${required.name} in interface ${interface.name}")
+        case Some(_) => ()
+      }
+    }
+  }
+
+  private def errorTokenFor(own: MethodST): Token = {
+    if own.declaredIn == name then own.token else token
+  }
+
   def consolidate(symbolTable: SymbolTable): Unit = {
     if !consolidated then {
       parentType(symbolTable).foreach { parent =>
         parent.consolidate(symbolTable)
         inheritFrom(parent, parentReference.flatMap(r => substitutionFor(parent, r)))
       }
+      checkInterfaceImplementation(symbolTable)
       consolidated = true
     }
   }
