@@ -181,7 +181,7 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
           val returnType = tipoMetodo()
           val methodToken = matchToken(METVAR_IDENTIFIER)
           val params = argsFormales()
-          symbolTable.currentType.insertMethod(new MethodST(methodToken, returnType, params, symbolTable.currentType.name, visibility, true))
+          symbolTable.currentType.insertMethod(new MethodST(methodToken, returnType, params, symbolTable.currentType, visibility, true))
           bloque()
         }
       case KW_VOID =>
@@ -189,7 +189,7 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
           val returnType = VoidType(matchToken(KW_VOID))
           val methodToken = matchToken(METVAR_IDENTIFIER)
           val params = argsFormales()
-          symbolTable.currentType.insertMethod(new MethodST(methodToken, returnType, params, symbolTable.currentType.name, visibility))
+          symbolTable.currentType.insertMethod(new MethodST(methodToken, returnType, params, symbolTable.currentType, visibility))
           bloque()
         }
       case t if tiposPrimitivos.contains(t) =>
@@ -234,7 +234,7 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
 
   private def restoMetodo(methodToken: Token, methodType: Type, visibility: Visibility): Unit = inContext("a method declaration") {
     val params = argsFormales()
-    symbolTable.currentType.insertMethod(new MethodST(methodToken, methodType, params, symbolTable.currentType.name, visibility))
+    symbolTable.currentType.insertMethod(new MethodST(methodToken, methodType, params, symbolTable.currentType, visibility))
     bloque()
   }
 
@@ -249,7 +249,7 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
     val returnType = tipoMetodo()
     val methodToken = matchToken(METVAR_IDENTIFIER)
     val params = argsFormales()
-    symbolTable.currentType.insertMethod(new MethodST(methodToken, returnType, params, symbolTable.currentType.name))
+    symbolTable.currentType.insertMethod(new MethodST(methodToken, returnType, params, symbolTable.currentType))
     matchToken(SEMICOLON)
   }
 

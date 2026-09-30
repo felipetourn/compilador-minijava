@@ -114,12 +114,12 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
   }
 
   private def errorTokenFor(own: MethodST): Token = {
-    if own.declaredIn == name then own.token else token
+    if own.declaredIn == this then own.token else token
   }
 
   private def methodDescription(own: MethodST): String = {
-    if own.declaredIn == name then s"method ${own.name} in $name"
-    else s"method ${own.name} inherited by $name from ${own.declaredIn}"
+    if own.declaredIn eq this then s"method ${own.name} in $name"
+    else s"method ${own.name} inherited by $name from ${own.declaredIn.name}"
   }
 
   def consolidate(symbolTable: SymbolTable): Unit = {

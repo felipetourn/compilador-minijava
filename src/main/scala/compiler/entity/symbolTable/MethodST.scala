@@ -7,7 +7,7 @@ class MethodST(
                 token: Token,
                 val returnType: ReturnType,
                 parameters: List[ParameterST],
-                val declaredIn: String,
+                val declaredIn: DefinedTypeST,
                 visibility: Visibility = Public,
                 val isStatic: Boolean = false
               ) extends UnitST(token, parameters, visibility) {

@@ -43,7 +43,7 @@ class SymbolTable {
   private def predefinedMethod(classST: ClassST, name: String, returnType: ReturnType,
                                isStatic: Boolean, parameters: ParameterST*): Unit =
     classST.insertMethod(new MethodST(syntheticToken(METVAR_IDENTIFIER, name), returnType, parameters.toList,
-      classST.name, isStatic = isStatic))
+      classST, isStatic = isStatic))
 
   private def param(name: String, paramType: Type): ParameterST =
     new ParameterST(syntheticToken(METVAR_IDENTIFIER, name), paramType)
