@@ -6,7 +6,6 @@ class Calculadora {
         var c = - 1;
         var d = + 2;
         var e = 1 + 2 * 3 - 4 / 5 % 6 < 7 > 8 <= 9 >= 10 == 11 != 12 && true || false;
-        var f = a = b = c = d = e;
         var g = a ? b ? c ? d : e : f : a;
         var h = (a ? b : c) + (d ? e : f);
         var i = new int[1][2][3];

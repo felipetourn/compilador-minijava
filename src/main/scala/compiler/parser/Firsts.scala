@@ -21,8 +21,11 @@ object Firsts {
 
   private val visibilidades: Set[TokenType] = Set(KW_PUBLIC, KW_PRIVATE)
 
+  val primerosDeTipoPrimitivoOGenerico: Set[TokenType] =
+    tiposPrimitivos + GEN_IDENTIFIER
+
   val primerosDeTipo: Set[TokenType] =
-    tiposPrimitivos ++ Set(CLASS_IDENTIFIER, GEN_IDENTIFIER)
+    primerosDeTipoPrimitivoOGenerico + CLASS_IDENTIFIER
 
   val primerosDeTipoMetodo: Set[TokenType] =
     primerosDeTipo + KW_VOID
@@ -39,8 +42,11 @@ object Firsts {
   val primerosDePrimarioSinIdClase: Set[TokenType] =
     primerosDePrimario - CLASS_IDENTIFIER
 
+  val primerosDeExpresionCompuestaSinIdNiParen: Set[TokenType] =
+    operadoresUnarios ++ literales ++ Set(KW_THIS, STRING, KW_NEW)
+
   val primerosDeExpresionSinIdMetVarNiParen: Set[TokenType] =
-    operadoresUnarios ++ literales ++ (primerosDePrimario -- Set(METVAR_IDENTIFIER, OPAREN))
+    primerosDeExpresionCompuestaSinIdNiParen + CLASS_IDENTIFIER
 
   val primerosDeExpresion: Set[TokenType] =
     operadoresUnarios ++ literales ++ primerosDePrimario
@@ -60,14 +66,11 @@ object Firsts {
   val primerosDeOperando: Set[TokenType] =
     literales ++ primerosDePrimario
 
-  val primerosDeOperandoSinIdClase: Set[TokenType] =
-    literales ++ primerosDePrimarioSinIdClase
-
   val primerosDeElemInic: Set[TokenType] =
     primerosDeExpresion + OBRACE
 
-  val primerosDeColaExpresionNoVacia: Set[TokenType] =
-    Set(DOT, OBRACKET, ASSIGN, QUESTION) ++ postfijos ++ operadoresBinarios
+  val primerosDeRestoExpresionIdMetVarNoVacio: Set[TokenType] =
+    Set(ARROW, OPAREN, DOT, OBRACKET, ASSIGN, QUESTION) ++ postfijos ++ operadoresBinarios
 
   val primerosDePrimarioSinThis: Set[TokenType] =
     primerosDePrimario - KW_THIS
@@ -77,6 +80,9 @@ object Firsts {
 
   val primerosDeExpresionSinThis: Set[TokenType] =
     primerosDeExpresion - KW_THIS
+
+  val primerosDeExpresionCompuestaSinIdNiParenSinThis: Set[TokenType] =
+    primerosDeExpresionCompuestaSinIdNiParen - KW_THIS
 
   val primerosDeExpresionSinIdMetVarNiParenSinThis: Set[TokenType] =
     primerosDeExpresionSinIdMetVarNiParen - KW_THIS
@@ -88,11 +94,12 @@ object Firsts {
     primerosDeExpresion -> "an expression",
     primerosDeExpresionSinIdClase -> "an expression",
     primerosDeOperando -> "an expression",
-    primerosDeOperandoSinIdClase -> "an expression",
     primerosDeExpresionSinIdMetVarNiParen -> "an expression",
+    primerosDeExpresionCompuestaSinIdNiParen -> "an expression",
     primerosDeExpresionSinThis -> "an expression",
     primerosDeOperandoSinThis -> "an expression",
     primerosDeExpresionSinIdMetVarNiParenSinThis -> "an expression",
+    primerosDeExpresionCompuestaSinIdNiParenSinThis -> "an expression",
     primerosDeSentencia -> "a statement",
     primerosDeTipo -> "a type",
     operadoresBinarios -> "a binary operator",

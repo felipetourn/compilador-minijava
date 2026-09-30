@@ -20,7 +20,6 @@ class Declaraciones {
         var n = flag ? 1 : 2;
         var o = x -> x;
         var p = (a1, b1) -> a1;
-        var q = a1 = b1;
     }
 
     static void clasicaSimple() {

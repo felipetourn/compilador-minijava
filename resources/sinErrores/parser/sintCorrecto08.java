@@ -6,7 +6,6 @@ class Prueba1{
     void m(){
         var r = a ? b : c;
         var s = a ? b ? c : d : e;
-        var t = a = b = c;
         var u = x++;
         var v = a >= 18 ? true : false;
         this.a++;

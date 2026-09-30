@@ -68,14 +68,11 @@ class Operadores {
     static void asignacion() {
         a = 1;
         a = b;
-        a = b = c;
-        a = b = c = d;
         this.campo = 1;
         arreglo[0] = 1;
         matriz[0][1] = 1;
         this.campo.interno = 1;
         a = flag ? 1 : 2;
-        a = b = flag ? 1 : 2;
         a = x -> x;
         a = 1 + 2 * 3;
     }

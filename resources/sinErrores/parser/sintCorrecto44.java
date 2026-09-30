@@ -25,6 +25,5 @@ class ThisFueraDelCuerpo {
         var g = (x -> x);
         var h = x -> y -> z -> x;
         var i = () -> () -> 1;
-        this.a = this.b = x -> x;
     }
 }

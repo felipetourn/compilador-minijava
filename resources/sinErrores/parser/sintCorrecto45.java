@@ -22,7 +22,6 @@ class CuerposSinThis<T> {
         var a = x -> -y;
         var b = x -> !y && z || w;
         var c = x -> y + -z * !w;
-        var d = x -> y = z = 1;
         var e = x -> y ? 1 : z ? 2 : 3;
         var f = x -> y + "texto" + new Persona() + Fabrica.crear() + z.campo + w();
         var g = x -> y + (z) + (1) + (z -> z);

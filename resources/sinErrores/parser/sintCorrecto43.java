@@ -5,6 +5,8 @@
 // SinIdClase (E como sentencia). Si alguna divergiera, este archivo falla.
 // Excepcion: una lambda no puede iniciar una sentencia, por eso las tres
 // lambdas no aparecen en comoSentencia (ver sintError87).
+// Tampoco aparece la asignacion en completa: el valor de var no admite
+// una asignacion sin parentesis (ver sintError148).
 
 class Equivalencia {
 
@@ -27,7 +29,6 @@ class Equivalencia {
         var p = variable.campo;
         var q = variable[0];
         var r = variable();
-        var s = variable = 1;
         var t = variable ? a1 : b1;
         var u = variable++;
         var v = variable -> variable;

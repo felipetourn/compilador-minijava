@@ -109,7 +109,6 @@ class Caja<T> implements Comparable {
         var cadena = "texto";
         var caracter = 'z';
         var booleanos = true;
-        var encadenada = a = b = c;
         var ternario = a ? b : c;
         var ternarioAnidado = a ? b ? c : d : e;
         var mixto = (edad >= 18) ? true : false;
