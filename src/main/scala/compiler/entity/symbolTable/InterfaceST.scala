@@ -4,12 +4,13 @@ import compiler.entity.Token
 import compiler.semantic.{SemanticException, SymbolTable}
 
 class InterfaceST(token: Token) extends DefinedTypeST(token) {
-  var ancestor: Option[ReferenceType] = None
+  var ancestors: List[ReferenceType] = List.empty[ReferenceType]
 
-  override def parentReference: Option[ReferenceType] = ancestor
+  override def parentReferences: List[ReferenceType] = ancestors
 
   override def checkDeclaration(symbolTable: SymbolTable): Unit = {
-    ancestor.foreach { a =>
+    checkNotRepeated(ancestors)
+    ancestors.foreach { a =>
       resolve(a, symbolTable) match {
         case _: InterfaceST => ()
         case _ => throw new SemanticException(a.token, s"interface $name can only extend an interface, but ${a.name} is a class")

@@ -12,10 +12,10 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
   private val constructors = mutable.LinkedHashMap.empty[Int, ConstructorST]
   private val attributes = mutable.LinkedHashMap.empty[String, AttributeST]
 
-  override def parentReference: Option[ReferenceType] = inheritance match {
-    case Extends(parent) => Some(parent)
-    case Implements(_) => Some(ReferenceType.objectType)
-    case Root => None
+  override def parentReferences: List[ReferenceType] = inheritance match {
+    case Extends(parent) => List(parent)
+    case Implements(_) => List(ReferenceType.objectType)
+    case Root => List.empty
   }
 
   override def checkDeclaration(symbolTable: SymbolTable): Unit = {
@@ -26,12 +26,15 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
           case _ => throw new SemanticException(parent.token, s"class $name can only extend a class, but ${parent.name} is an interface")
         }
         checkType(symbolTable, parent)
-      case Implements(interface) =>
-        resolve(interface, symbolTable) match {
-          case _: InterfaceST => ()
-          case _ => throw new SemanticException(interface.token, s"class $name can only implement an interface, but ${interface.name} is a class")
+      case Implements(interfaces) =>
+        checkNotRepeated(interfaces)
+        interfaces.foreach { interface =>
+          resolve(interface, symbolTable) match {
+            case _: InterfaceST => ()
+            case _ => throw new SemanticException(interface.token, s"class $name can only implement an interface, but ${interface.name} is a class")
+          }
+          checkType(symbolTable, interface)
         }
-        checkType(symbolTable, interface)
       case Root => ()
     }
     checkNotCircular(symbolTable)
@@ -69,11 +72,11 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
     else attributes(attribute.name) = attribute
   }
 
-  override protected def inheritFrom(parent: DefinedTypeST, substitution: Option[(String, Type)]): Unit = {
-    super.inheritFrom(parent, substitution)
+  override protected def inheritFrom(parents: List[(DefinedTypeST, Option[(String, Type)])]): Unit = {
+    super.inheritFrom(parents)
     val consolidatedAttributes = mutable.LinkedHashMap.empty[String, AttributeST]
-    parent match {
-      case superclass: ClassST =>
+    parents.foreach {
+      case (superclass: ClassST, substitution) =>
         superclass.attributes.foreach { (key, attr) =>
           if attr.isInheritable then {
             if attributes.contains(key) then throw new SemanticException(attributes(key).token, s"attribute $key in class $name is already declared in superclass ${superclass.name}")
@@ -91,11 +94,11 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
 
   override protected def checkInterfaceImplementation(symbolTable: SymbolTable): Unit = {
     inheritance match {
-      case Implements(ref) =>
-        symbolTable.findType(ref.name).foreach { interface =>
-          interface.consolidate(symbolTable)
-          checkImplements(interface, substitutionFor(interface, ref))
-        }
+      case Implements(refs) =>
+        val interfaces = refs.flatMap(ref => symbolTable.findType(ref.name).map(i => (i, substitutionFor(i, ref))))
+        interfaces.foreach((interface, _) => interface.consolidate(symbolTable))
+        checkCompatibleInterfaces(interfaces)
+        interfaces.foreach((interface, substitution) => checkImplements(interface, substitution))
       case _ => ()
     }
   }

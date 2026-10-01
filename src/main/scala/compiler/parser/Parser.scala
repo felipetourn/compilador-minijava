@@ -104,7 +104,7 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
       symbolTable.currentType = actualInterface
       symbolTable.insertType(actualInterface)
       genericidadOpcional()
-      actualInterface.ancestor = extensionOpcional()
+      actualInterface.ancestors = extensionOpcional()
     }, Set(OBRACE, KW_CLASS, KW_INTERFACE))
     matchToken(OBRACE)
     listaMetodosInterfaz()
@@ -128,17 +128,18 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
         Extends(tipoReferencia())
       case KW_IMPLEMENTS =>
         matchToken(KW_IMPLEMENTS)
-        Implements(tipoReferencia())
+        Implements(listaInterfaces())
       case _ => Extends(ReferenceType.objectType)
     }
 
-  private def extensionOpcional(): Option[ReferenceType] =
-    actualToken.tokenType match {
-      case KW_EXTENDS =>
-        matchToken(KW_EXTENDS)
-        Some(tipoReferencia())
-      case _ => None
-    }
+  private def extensionOpcional(): List[ReferenceType] =
+    if matchOpcional(KW_EXTENDS) then listaInterfaces() else List.empty[ReferenceType]
+
+  private def listaInterfaces(): List[ReferenceType] =
+    tipoReferencia() :: restoInterfaces()
+
+  private def restoInterfaces(): List[ReferenceType] =
+    if matchOpcional(COMMA) then listaInterfaces() else List.empty[ReferenceType]
 
   @tailrec
   private def listaMiembros(): Unit =

@@ -11,10 +11,10 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
   private val methods = mutable.LinkedHashMap.empty[(String, Int), MethodST]
   private var consolidated: Boolean = false
 
-  def parentReference: Option[ReferenceType]
+  def parentReferences: List[ReferenceType]
 
-  def parentType(symbolTable: SymbolTable): Option[DefinedTypeST] =
-    parentReference.flatMap(r => symbolTable.findType(r.name))
+  def parentTypes(symbolTable: SymbolTable): List[DefinedTypeST] =
+    parentReferences.flatMap(r => symbolTable.findType(r.name))
 
   def checkDeclaration(symbolTable: SymbolTable): Unit = {
     methods.values.foreach { m =>
@@ -49,16 +49,25 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
 
   protected def checkNotCircular(symbolTable: SymbolTable): Unit = {
     @tailrec
-    def reachesItself(current: Option[DefinedTypeST], visited: Set[String]): Boolean =
-      current match {
-        case None => false
-        case Some(t) if t.name == name => true
-        case Some(t) if visited.contains(t.name) => false
-        case Some(t) => reachesItself(t.parentType(symbolTable), visited + t.name)
+    def reachesItself(pending: List[DefinedTypeST], visited: Set[String]): Boolean =
+      pending match {
+        case Nil => false
+        case t :: _ if t.name == name => true
+        case t :: rest if visited.contains(t.name) => reachesItself(rest, visited)
+        case t :: rest => reachesItself(t.parentTypes(symbolTable) ++ rest, visited + t.name)
       }
 
-    if reachesItself(parentType(symbolTable), Set.empty) then
+    if reachesItself(parentTypes(symbolTable), Set.empty) then
       throw new SemanticException(token, s"cyclic inheritance involving $name")
+  }
+
+  protected def checkNotRepeated(references: List[ReferenceType]): Unit = {
+    references.foldLeft(Set.empty[String]) { (seen, r) =>
+      if seen.contains(r.name) then
+        throw new SemanticException(r.token, s"interface ${r.name} is repeated in the declaration of $name")
+      else
+        seen + r.name
+    }
   }
 
   def insertMethod(method: MethodST): Unit = {
@@ -70,17 +79,28 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
     }
   }
 
-  protected def inheritFrom(parent: DefinedTypeST, substitution: Option[(String, Type)]): Unit = {
+  protected def inheritFrom(parents: List[(DefinedTypeST, Option[(String, Type)])]): Unit = {
     val consolidatedMethods = mutable.LinkedHashMap.empty[(String, Int), MethodST]
-    parent.methods.values.foreach { pm =>
-      if pm.isInheritable then {
-        val inherited = pm.instantiateMethod(substitution)
-        methods.get(inherited.key) match {
-          case None => consolidatedMethods(inherited.key) = inherited
-          case Some(own) if inherited.isStatic => throw new SemanticException(own.token, s"method ${own.name} in $name cannot redefine static method ${own.name} inherited from ${parent.name}")
-          case Some(own) if own.isStatic => throw new SemanticException(own.token, s"static method ${own.name} in $name cannot redefine instance method ${own.name} inherited from ${parent.name}")
-          case Some(own) if !own.sameSignature(inherited) => throw new SemanticException(own.token, s"method ${own.name} in $name does not match the signature of method ${own.name} inherited from ${parent.name}")
-          case Some(own) => consolidatedMethods(own.key) = own
+    val origins = mutable.Map.empty[(String, Int), DefinedTypeST]
+    parents.foreach { (parent, substitution) =>
+      parent.methods.values.foreach { pm =>
+        if pm.isInheritable then {
+          val inherited = pm.instantiateMethod(substitution)
+          methods.get(inherited.key) match {
+            case None =>
+              consolidatedMethods.get(inherited.key) match {
+                case None =>
+                  consolidatedMethods(inherited.key) = inherited
+                  origins(inherited.key) = parent
+                case Some(previous) if !previous.sameSignature(inherited) =>
+                  throw new SemanticException(token, s"interface $name inherits method ${inherited.name} with ${inherited.arity} parameters from ${origins(inherited.key).name} and ${parent.name} with different signatures")
+                case Some(_) => ()
+              }
+            case Some(own) if inherited.isStatic => throw new SemanticException(own.token, s"method ${own.name} in $name cannot redefine static method ${own.name} inherited from ${parent.name}")
+            case Some(own) if own.isStatic => throw new SemanticException(own.token, s"static method ${own.name} in $name cannot redefine instance method ${own.name} inherited from ${parent.name}")
+            case Some(own) if !own.sameSignature(inherited) => throw new SemanticException(own.token, s"method ${own.name} in $name does not match the signature of method ${own.name} inherited from ${parent.name}")
+            case Some(own) => consolidatedMethods(own.key) = own
+          }
         }
       }
     }
@@ -98,6 +118,21 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
     }
 
   protected def checkInterfaceImplementation(symbolTable: SymbolTable): Unit = {}
+
+  protected def checkCompatibleInterfaces(interfaces: List[(DefinedTypeST, Option[(String, Type)])]): Unit = {
+    val required = mutable.LinkedHashMap.empty[(String, Int), (MethodST, DefinedTypeST)]
+    interfaces.foreach { (interface, substitution) =>
+      interface.methods.values.foreach { im =>
+        val method = im.instantiateMethod(substitution)
+        required.get(method.key) match {
+          case Some((previous, origin)) if !previous.sameSignature(method) =>
+            throw new SemanticException(token, s"class $name implements ${origin.name} and ${interface.name}, which declare method ${method.name} with ${method.arity} parameters with different signatures")
+          case Some(_) => ()
+          case None => required(method.key) = (method, interface)
+        }
+      }
+    }
+  }
 
   protected def checkImplements(interface: DefinedTypeST, substitution: Option[(String, Type)]): Unit = {
     interface.methods.values.foreach { im =>
@@ -124,10 +159,9 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
 
   def consolidate(symbolTable: SymbolTable): Unit = {
     if !consolidated then {
-      parentType(symbolTable).foreach { parent =>
-        parent.consolidate(symbolTable)
-        inheritFrom(parent, parentReference.flatMap(r => substitutionFor(parent, r)))
-      }
+      val parents = parentReferences.flatMap(r => symbolTable.findType(r.name).map(p => (p, substitutionFor(p, r))))
+      parents.foreach((parent, _) => parent.consolidate(symbolTable))
+      inheritFrom(parents)
       checkInterfaceImplementation(symbolTable)
       consolidated = true
     }

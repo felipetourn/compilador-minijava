@@ -23,7 +23,7 @@ class SymbolTable {
 
     val systemST = predefinedClass("System", Extends(ReferenceType.objectType))
     predefinedMethod(systemST, "read", intType, true)
-    predefinedMethod(systemST, "printB", voidType, true, param("c", booleanType))
+    predefinedMethod(systemST, "printB", voidType, true, param("b", booleanType))
     predefinedMethod(systemST, "printC", voidType, true, param("c", charType))
     predefinedMethod(systemST, "printI", voidType, true, param("i", intType))
     predefinedMethod(systemST, "printS", voidType, true, param("s", stringType))

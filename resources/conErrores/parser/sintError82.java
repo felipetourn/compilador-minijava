@@ -19,5 +19,4 @@ class Clase15 { final int a; }
 class Clase16 { void m() throws Persona { } }
 class Clase17 { { } }
 class Clase18 { static { } }
-class Clase19 implements Ia, Ib { }
 class Clase20 extends Ia, Ib { }
