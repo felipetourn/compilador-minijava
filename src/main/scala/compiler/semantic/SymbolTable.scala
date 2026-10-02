@@ -10,6 +10,9 @@ import scala.compiletime.uninitialized
 
 class SymbolTable {
   private val types = mutable.LinkedHashMap.empty[String, DefinedTypeST]
+  private val predefinedNames = mutable.Set.empty[String]
+  private val discardedTypes = mutable.Set.empty[String]
+  private val errors = mutable.ListBuffer.empty[SemanticException]
   var currentType: DefinedTypeST = uninitialized
 
   loadPredefined()
@@ -38,6 +41,7 @@ class SymbolTable {
     val classST = new ClassST(syntheticToken(CLASS_IDENTIFIER, name))
     classST.inheritance = inheritance
     types(name) = classST
+    predefinedNames += name
     classST
   }
 
@@ -65,10 +69,26 @@ class SymbolTable {
   def findType(name: String): Option[DefinedTypeST] = types.get(name)
 
   def insertType(defined: DefinedTypeST): Unit =
-    if types.contains(defined.name) then
+    if predefinedNames.contains(defined.name) then
       throw new SemanticException(defined.token, s"type ${defined.name} is already declared")
-    else
+    else if types.contains(defined.name) || discardedTypes.contains(defined.name) then {
+      types.remove(defined.name)
+      discardedTypes += defined.name
+      throw new SemanticException(defined.token, s"type ${defined.name} is already declared")
+    } else
       types(defined.name) = defined
+
+  def detectedErrors: List[SemanticException] = errors.toList
+
+  def logError(e: SemanticException): Unit = errors += e
+
+  def attempt(check: => Unit): Boolean =
+    try {
+      check
+      true
+    } catch case e: SemanticException =>
+      logError(e)
+      false
 
   def checkDeclarations(): Unit =
     types.values.foreach(_.checkDeclaration(this))

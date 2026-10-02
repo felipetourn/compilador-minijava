@@ -40,12 +40,14 @@ object Main:
       if errors.isEmpty then
         symbolTable.checkDeclarations()
         symbolTable.consolidate()
+      reportParser(errors)
+      reportSemantic(symbolTable.detectedErrors)
+      if errors.isEmpty && symbolTable.detectedErrors.isEmpty then
         System.out.println("Compilacion exitosa")
         System.out.println("[SinErrores]")
-      else reportParser(errors)
     catch case e: SemanticException =>
       reportParser(parser.detectedErrors)
-      reportSemantic(e)
+      reportSemantic(symbolTable.detectedErrors :+ e)
 
   private def reportParser(errors: List[SyntacticException]): Unit =
     errors.foreach { e =>
@@ -53,9 +55,11 @@ object Main:
       System.out.println(s"[Error:${e.actualToken.lexeme}|${e.actualToken.line}]")
     }
 
-  private def reportSemantic(e: SemanticException): Unit =
-    System.out.println(e.getMessage)
-    System.out.println(s"[Error:${e.token.lexeme}|${e.token.line}]")
+  private def reportSemantic(errors: List[SemanticException]): Unit =
+    errors.foreach { e =>
+      System.out.println(e.getMessage)
+      System.out.println(s"[Error:${e.token.lexeme}|${e.token.line}]")
+    }
 
   private def callLexer(lexer: Lexer): Unit =
     var errors = 0

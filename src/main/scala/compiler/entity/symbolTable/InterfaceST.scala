@@ -8,7 +8,7 @@ class InterfaceST(token: Token) extends DefinedTypeST(token) {
 
   override def parentReferences: List[ReferenceType] = ancestors
 
-  override def checkDeclaration(symbolTable: SymbolTable): Unit = {
+  override protected def checkHeader(symbolTable: SymbolTable): Unit = {
     checkNotRepeated(ancestors)
     ancestors.foreach { a =>
       resolve(a, symbolTable) match {
@@ -18,6 +18,5 @@ class InterfaceST(token: Token) extends DefinedTypeST(token) {
       checkType(symbolTable, a)
     }
     checkNotCircular(symbolTable)
-    super.checkDeclaration(symbolTable)
   }
 }

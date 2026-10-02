@@ -11,6 +11,9 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
   var inheritance: Inheritance = Extends(ReferenceType.objectType)
   private val constructors = mutable.LinkedHashMap.empty[Int, ConstructorST]
   private val attributes = mutable.LinkedHashMap.empty[String, AttributeST]
+  private val discardedConstructors = mutable.Set.empty[Int]
+  private val discardedAttributes = mutable.Set.empty[String]
+  private var declaresConstructor: Boolean = false
 
   override def parentReferences: List[ReferenceType] = inheritance match {
     case Extends(parent) => List(parent)
@@ -18,7 +21,7 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
     case Root => List.empty
   }
 
-  override def checkDeclaration(symbolTable: SymbolTable): Unit = {
+  override protected def checkHeader(symbolTable: SymbolTable): Unit = {
     inheritance match {
       case Extends(parent) =>
         resolve(parent, symbolTable) match {
@@ -38,17 +41,20 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
       case Root => ()
     }
     checkNotCircular(symbolTable)
-    super.checkDeclaration(symbolTable)
+  }
+
+  override protected def checkMembers(symbolTable: SymbolTable): Unit = {
+    super.checkMembers(symbolTable)
     checkAttributes(symbolTable)
     checkConstructors(symbolTable)
-    if constructors.isEmpty then addDefaultConstructor()
+    if !declaresConstructor then addDefaultConstructor()
   }
 
   private def checkAttributes(symbolTable: SymbolTable): Unit =
-    attributes.values.foreach { a => checkType(symbolTable, a.attributeType) }
+    attributes.filterInPlace { (_, a) => symbolTable.attempt(checkType(symbolTable, a.attributeType)) }
 
   private def checkConstructors(symbolTable: SymbolTable): Unit =
-    constructors.values.foreach { c => c.declaredTypes.foreach(ct => checkType(symbolTable, ct)) }
+    constructors.filterInPlace { (_, c) => symbolTable.attempt(c.declaredTypes.foreach(ct => checkType(symbolTable, ct))) }
 
   private def addDefaultConstructor(): Unit = {
     val defaultConstructor = new ConstructorST(token, Nil, Public)
@@ -56,31 +62,37 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
   }
 
   def insertConstructor(constructor: ConstructorST): Unit = {
+    declaresConstructor = true
     if constructor.name != name then
       throw new SemanticException(constructor.token, s"constructor name ${constructor.name} doesn't match class name $name")
-    else if constructors.contains(constructor.arity) then
+    else if constructors.contains(constructor.arity) || discardedConstructors.contains(constructor.arity) then {
+      constructors.remove(constructor.arity)
+      discardedConstructors += constructor.arity
       throw new SemanticException(constructor.token, s"constructor ${constructor.name} with ${constructor.arity} parameters is already declared")
-    else {
+    } else {
       constructor.checkRepeatedParameters()
       constructors(constructor.arity) = constructor
     }
   }
 
   def insertAttribute(attribute: AttributeST): Unit = {
-    if attributes.contains(attribute.name) then
+    if attributes.contains(attribute.name) || discardedAttributes.contains(attribute.name) then {
+      attributes.remove(attribute.name)
+      discardedAttributes += attribute.name
       throw new SemanticException(attribute.token, s"attribute ${attribute.name} is already declared in class $name")
-    else attributes(attribute.name) = attribute
+    } else attributes(attribute.name) = attribute
   }
 
-  override protected def inheritFrom(parents: List[(DefinedTypeST, Option[(String, Type)])]): Unit = {
-    super.inheritFrom(parents)
+  override protected def inheritFrom(parents: List[(DefinedTypeST, Option[(String, Type)])], symbolTable: SymbolTable): Unit = {
+    super.inheritFrom(parents, symbolTable)
     val consolidatedAttributes = mutable.LinkedHashMap.empty[String, AttributeST]
     parents.foreach {
       case (superclass: ClassST, substitution) =>
         superclass.attributes.foreach { (key, attr) =>
           if attr.isInheritable then {
-            if attributes.contains(key) then throw new SemanticException(attributes(key).token, s"attribute $key in class $name is already declared in superclass ${superclass.name}")
-            else consolidatedAttributes(key) = attr.instantiateAttribute(substitution)
+            if attributes.contains(key) then
+              symbolTable.logError(new SemanticException(attributes(key).token, s"attribute $key in class $name is already declared in superclass ${superclass.name}"))
+            consolidatedAttributes(key) = attr.instantiateAttribute(substitution)
           }
         }
       case _ => ()
@@ -97,8 +109,9 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
       case Implements(refs) =>
         val interfaces = refs.flatMap(ref => symbolTable.findType(ref.name).map(i => (i, substitutionFor(i, ref))))
         interfaces.foreach((interface, _) => interface.consolidate(symbolTable))
-        checkCompatibleInterfaces(interfaces)
-        interfaces.foreach((interface, substitution) => checkImplements(interface, substitution))
+        val validInterfaces = interfaces.filter((interface, _) => interface.isValid)
+        val skipped = checkCompatibleInterfaces(validInterfaces, symbolTable)
+        validInterfaces.foreach((interface, substitution) => checkImplements(interface, substitution, skipped, symbolTable))
       case _ => ()
     }
   }

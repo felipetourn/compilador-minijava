@@ -87,7 +87,7 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
       val classToken = matchToken(CLASS_IDENTIFIER)
       val actualClass = ClassST(classToken)
       symbolTable.currentType = actualClass
-      symbolTable.insertType(actualClass)
+      symbolTable.attempt(symbolTable.insertType(actualClass))
       genericidadOpcional()
       actualClass.inheritance = herenciaOpcional()
     }, Set(OBRACE, KW_CLASS, KW_INTERFACE))
@@ -102,7 +102,7 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
       val interfaceToken = matchToken(CLASS_IDENTIFIER)
       val actualInterface = InterfaceST(interfaceToken)
       symbolTable.currentType = actualInterface
-      symbolTable.insertType(actualInterface)
+      symbolTable.attempt(symbolTable.insertType(actualInterface))
       genericidadOpcional()
       actualInterface.ancestors = extensionOpcional()
     }, Set(OBRACE, KW_CLASS, KW_INTERFACE))
@@ -244,7 +244,7 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
 
   private def restoConstructor(constructorToken: Token, visibility: Visibility): Unit = inContext("a constructor declaration") {
     val params = argsFormales()
-    actualClass.insertConstructor(new ConstructorST(constructorToken, params, visibility))
+    symbolTable.attempt(actualClass.insertConstructor(new ConstructorST(constructorToken, params, visibility)))
     bloque()
   }
 
@@ -259,14 +259,14 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
     }
 
   private def restoAtributo(attributeToken: Token, attributeType: Type, visibility: Visibility): Unit = inContext("a field declaration") {
-    actualClass.insertAttribute(new AttributeST(attributeToken, attributeType, visibility))
+    symbolTable.attempt(actualClass.insertAttribute(new AttributeST(attributeToken, attributeType, visibility)))
     inicOpcional()
     matchToken(SEMICOLON)
   }
 
   private def restoMetodo(methodToken: Token, methodType: ReturnType, visibility: Visibility, generics: List[GenericType], isStatic: Boolean): Unit = {
     val params = argsFormales()
-    symbolTable.currentType.insertMethod(new MethodST(methodToken, methodType, params, symbolTable.currentType, visibility, generics, isStatic))
+    symbolTable.attempt(symbolTable.currentType.insertMethod(new MethodST(methodToken, methodType, params, symbolTable.currentType, visibility, generics, isStatic)))
     bloque()
   }
 
@@ -275,7 +275,7 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
     val returnType = tipoMetodo()
     val methodToken = matchToken(METVAR_IDENTIFIER)
     val params = argsFormales()
-    symbolTable.currentType.insertMethod(new MethodST(methodToken, returnType, params, symbolTable.currentType, generics = generics))
+    symbolTable.attempt(symbolTable.currentType.insertMethod(new MethodST(methodToken, returnType, params, symbolTable.currentType, generics = generics)))
     matchToken(SEMICOLON)
   }
 
