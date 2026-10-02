@@ -12,7 +12,7 @@ class AttributeST(
     substitution match {
       case None => this
       case Some((param, arg)) =>
-        val newAttributeType = attributeType.substituteType(param, arg)
+        val newAttributeType = attributeType.substituteType(Map(param -> arg))
         new AttributeST(token, newAttributeType, visibility)
     }
   }

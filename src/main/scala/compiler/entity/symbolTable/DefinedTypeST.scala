@@ -18,12 +18,12 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
 
   def checkDeclaration(symbolTable: SymbolTable): Unit = {
     methods.values.foreach { m =>
-      m.declaredTypes.foreach(t => checkType(symbolTable, t))
+      m.declaredTypes.foreach(t => checkType(symbolTable, t, m.genericNames))
     }
   }
 
   @tailrec
-  final protected def checkType(symbolTable: SymbolTable, actualType: ReturnType): Unit = {
+  final protected def checkType(symbolTable: SymbolTable, actualType: ReturnType, methodGenerics: Set[String] = Set.empty): Unit = {
     actualType match {
       case _: VoidType => ()
       case _: PrimitiveType => ()
@@ -32,13 +32,13 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
         rt.genericArg match {
           case Some(_) if definedType.genericParam.isEmpty =>
             throw new SemanticException(rt.token, s"type ${rt.name} is not generic and cannot take a type argument")
-          case Some(arg) => checkType(symbolTable, arg)
+          case Some(arg) => checkType(symbolTable, arg, methodGenerics)
           case None => ()
         }
       case gt: GenericType =>
-        if !genericParam.exists(p => p.lexeme == gt.token.lexeme) then
+        if !genericParam.exists(p => p.lexeme == gt.token.lexeme) && !methodGenerics.contains(gt.token.lexeme) then
           throw new SemanticException(gt.token, s"type parameter ${gt.token.lexeme} is not declared in $name")
-      case at: ArrayType => checkType(symbolTable, at.base)
+      case at: ArrayType => checkType(symbolTable, at.base, methodGenerics)
     }
   }
 
@@ -74,6 +74,7 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
     if methods.contains(method.key) then
       throw new SemanticException(method.token, s"method ${method.name} with ${method.arity} parameters is already declared")
     else {
+      method.checkRepeatedGenerics()
       method.checkRepeatedParameters()
       methods(method.key) = method
     }
@@ -92,13 +93,13 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
                 case None =>
                   consolidatedMethods(inherited.key) = inherited
                   origins(inherited.key) = parent
-                case Some(previous) if !previous.sameSignature(inherited) =>
+                case Some(previous) if !previous.overrideEquivalent(inherited) =>
                   throw new SemanticException(token, s"interface $name inherits method ${inherited.name} with ${inherited.arity} parameters from ${origins(inherited.key).name} and ${parent.name} with different signatures")
                 case Some(_) => ()
               }
             case Some(own) if inherited.isStatic => throw new SemanticException(own.token, s"method ${own.name} in $name cannot redefine static method ${own.name} inherited from ${parent.name}")
             case Some(own) if own.isStatic => throw new SemanticException(own.token, s"static method ${own.name} in $name cannot redefine instance method ${own.name} inherited from ${parent.name}")
-            case Some(own) if !own.sameSignature(inherited) => throw new SemanticException(own.token, s"method ${own.name} in $name does not match the signature of method ${own.name} inherited from ${parent.name}")
+            case Some(own) if !own.canRedefine(inherited) => throw new SemanticException(own.token, s"method ${own.name} in $name does not match the signature of method ${own.name} inherited from ${parent.name}")
             case Some(own) => consolidatedMethods(own.key) = own
           }
         }
@@ -125,7 +126,7 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
       interface.methods.values.foreach { im =>
         val method = im.instantiateMethod(substitution)
         required.get(method.key) match {
-          case Some((previous, origin)) if !previous.sameSignature(method) =>
+          case Some((previous, origin)) if !previous.overrideEquivalent(method) =>
             throw new SemanticException(token, s"class $name implements ${origin.name} and ${interface.name}, which declare method ${method.name} with ${method.arity} parameters with different signatures")
           case Some(_) => ()
           case None => required(method.key) = (method, interface)
@@ -141,7 +142,7 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
         case None => throw new SemanticException(token, s"class $name does not implement method ${required.name} of interface ${interface.name}")
         case Some(own) if own.isStatic =>
           throw new SemanticException(errorTokenFor(own), s"static ${methodDescription(own)} cannot implement method ${required.name} of interface ${interface.name}")
-        case Some(own) if !own.sameSignature(required) =>
+        case Some(own) if !own.canRedefine(required) =>
           throw new SemanticException(errorTokenFor(own), s"${methodDescription(own)} does not match the signature of method ${required.name} in interface ${interface.name}")
         case Some(_) => ()
       }

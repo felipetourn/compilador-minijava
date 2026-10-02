@@ -2,6 +2,7 @@ package compiler.entity.symbolTable
 
 import compiler.entity.Token
 import compiler.entity.symbolTable.Visibility.Public
+import compiler.semantic.SemanticException
 
 class MethodST(
                 token: Token,
@@ -17,21 +18,62 @@ class MethodST(
 
   override def declaredTypes: List[ReturnType] = returnType :: super.declaredTypes
 
-  def instantiateMethod(substitution: Option[(String, Type)]): MethodST = {
-    substitution match {
-      case None => this
-      case Some((param, arg)) =>
-        val newReturnType = returnType match {
-          case t: Type => t.substituteType(param, arg)
-          case v: VoidType => v
-        }
-        val newParams = parameters.map(p => new ParameterST(p.token, p.paramType.substituteType(param, arg)))
-        new MethodST(token, newReturnType, newParams, declaredIn, visibility, generics, isStatic)
+  def genericNames: Set[String] = generics.map(_.token.lexeme).toSet
+
+  def checkRepeatedGenerics(): Unit = {
+    generics.foldLeft(Set.empty[String]) { (visited, g) =>
+      if visited.contains(g.token.lexeme) then
+        throw new SemanticException(g.token, s"type parameter ${g.token.lexeme} is repeated in $name")
+      else
+        visited + g.token.lexeme
     }
   }
 
-  def sameSignature(other: MethodST): Boolean = {
-    other.returnType.sameType(returnType) && other.arity == arity &&
-      other.parameters.zip(parameters).forall((p1, p2) => p1.paramType.sameType(p2.paramType))
+  def instantiateMethod(substitution: Option[(String, Type)]): MethodST = {
+    substitution match {
+      case Some((param, arg)) if !genericNames.contains(param) => avoiding(arg.freeGenerics).substitute(Map(param -> arg))
+      case _ => this
+    }
   }
+
+  private def avoiding(names: Set[String]): MethodST = {
+    if generics.forall(g => !names.contains(g.token.lexeme)) then this
+    else {
+      val fresh = generics.map(g => if names.contains(g.token.lexeme) then GenericType(g.token.copy(lexeme = s"${g.token.lexeme}'")) else g)
+      val renamed = substitute(generics.map(_.token.lexeme).zip(fresh).toMap)
+      new MethodST(token, renamed.returnType, renamed.parameters, declaredIn, visibility, fresh, isStatic)
+    }
+  }
+
+  private def substitute(substitution: Map[String, Type]): MethodST = {
+    val newReturnType = returnType match {
+      case t: Type => t.substituteType(substitution)
+      case v: VoidType => v
+    }
+    val newParams = parameters.map(p => new ParameterST(p.token, p.paramType.substituteType(substitution)))
+    new MethodST(token, newReturnType, newParams, declaredIn, visibility, generics, isStatic)
+  }
+
+  private def erased: MethodST = {
+    val newReturnType = returnType match {
+      case t: Type => t.erasure
+      case v: VoidType => v
+    }
+    val newParams = parameters.map(p => new ParameterST(p.token, p.paramType.erasure))
+    new MethodST(token, newReturnType, newParams, declaredIn, visibility, Nil, isStatic)
+  }
+
+  def sameSignature(other: MethodST): Boolean = {
+    other.generics.length == generics.length && {
+      val renamed = other.substitute(other.generics.map(_.token.lexeme).zip(generics).toMap)
+      renamed.returnType.sameType(returnType) && renamed.arity == arity &&
+        renamed.parameters.zip(parameters).forall((p1, p2) => p1.paramType.sameType(p2.paramType))
+    }
+  }
+
+  def canRedefine(inherited: MethodST): Boolean =
+    sameSignature(inherited) || (generics.isEmpty && inherited.generics.nonEmpty && sameSignature(inherited.erased))
+
+  def overrideEquivalent(other: MethodST): Boolean =
+    canRedefine(other) || other.canRedefine(this)
 }

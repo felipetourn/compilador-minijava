@@ -17,12 +17,30 @@ case class PrimitiveType(token: Token) extends Type
 case class ArrayType private(base: Type, dims: Int) extends Type
 
 extension (t: Type)
-  def substituteType(paramName: String, newType: Type): Type = {
+  def substituteType(substitution: Map[String, Type]): Type = {
     t match {
       case pt: PrimitiveType => pt
-      case rt: ReferenceType => ReferenceType(rt.token, rt.genericArg.map(a => a.substituteType(paramName, newType)))
-      case gt: GenericType => if gt.token.lexeme == paramName then newType else gt
-      case at: ArrayType => ArrayType.withDims(at.base.substituteType(paramName, newType), at.dims)
+      case rt: ReferenceType => ReferenceType(rt.token, rt.genericArg.map(a => a.substituteType(substitution)))
+      case gt: GenericType => substitution.getOrElse(gt.token.lexeme, gt)
+      case at: ArrayType => ArrayType.withDims(at.base.substituteType(substitution), at.dims)
+    }
+  }
+
+  def freeGenerics: Set[String] = {
+    t match {
+      case _: PrimitiveType => Set.empty
+      case rt: ReferenceType => rt.genericArg.map(_.freeGenerics).getOrElse(Set.empty)
+      case gt: GenericType => Set(gt.token.lexeme)
+      case at: ArrayType => at.base.freeGenerics
+    }
+  }
+
+  def erasure: Type = {
+    t match {
+      case pt: PrimitiveType => pt
+      case rt: ReferenceType => ReferenceType(rt.token, None)
+      case _: GenericType => ReferenceType.objectType
+      case at: ArrayType => ArrayType.withDims(at.base.erasure, at.dims)
     }
   }
 
