@@ -63,7 +63,7 @@ class MethodST(
     new MethodST(token, newReturnType, newParams, declaredIn, visibility, Nil, isStatic)
   }
 
-  def sameSignature(other: MethodST): Boolean = {
+  private def sameSignature(other: MethodST): Boolean = {
     other.generics.length == generics.length && {
       val renamed = other.substitute(other.generics.map(_.token.lexeme).zip(generics).toMap)
       renamed.returnType.sameType(returnType) && renamed.arity == arity &&

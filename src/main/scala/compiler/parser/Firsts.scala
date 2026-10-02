@@ -42,7 +42,7 @@ object Firsts {
   val primerosDePrimario: Set[TokenType] =
     Set(KW_THIS, STRING, METVAR_IDENTIFIER, KW_NEW, CLASS_IDENTIFIER, OPAREN)
 
-  val primerosDePrimarioSinIdClase: Set[TokenType] =
+  private val primerosDePrimarioSinIdClase: Set[TokenType] =
     primerosDePrimario - CLASS_IDENTIFIER
 
   val primerosDeExpresionCompuestaSinIdNiParen: Set[TokenType] =
@@ -93,7 +93,7 @@ object Firsts {
   val primerosDeElemInicSinThis: Set[TokenType] =
     primerosDeElemInic - KW_THIS
 
-  val nombresDeConjuntos: Map[Set[TokenType], String] = Map(
+  private val nombresDeConjuntos: Map[Set[TokenType], String] = Map(
     primerosDeExpresion -> "an expression",
     primerosDeExpresionSinIdClase -> "an expression",
     primerosDeOperando -> "an expression",
@@ -112,7 +112,7 @@ object Firsts {
     literales -> "a literal"
   )
 
-  val nombresOrdenados: Seq[(Set[TokenType], String)] =
+  private val nombresOrdenados: Seq[(Set[TokenType], String)] =
     nombresDeConjuntos.toSeq.sortBy(-_._1.size)
 
   def describe(types: Set[TokenType]): String =
