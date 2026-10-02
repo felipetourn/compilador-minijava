@@ -40,16 +40,16 @@ class Interacciones<T> {
     }
 
     // Genericidad anidada en toda posicion
-    static Lista<Caja<Lista<T>>> genericidadCompleta(Caja<Lista<Persona>> a, Lista<T>[] b) {
-        Caja<Lista<Caja<T>>> local = new Caja<Lista<Caja<T>>>();
+    static Lista<Caja<Lista<Persona>>> genericidadCompleta(Caja<Lista<Persona>> a, Lista<Persona>[] b) {
+        Caja<Lista<Caja<Persona>>> local = new Caja<Lista<Caja<Persona>>>();
         var diamante = new Caja<>();
-        for (Lista<Caja<T>> x : cajas) ;
-        return new Lista<Caja<Lista<T>>>();
+        for (Lista<Caja<Persona>> x : cajas) ;
+        return new Lista<Caja<Lista<Persona>>>();
     }
 
     // Visibilidad + static + generico + arreglo
-    private static Lista<T>[] combinado(T[] a, Lista<Caja<T>> b, int[][] c) { }
-    public static void otro(Funcion f, Caja<Lista<T>>[] g) { }
+    private static Lista<Persona>[] combinado(Persona[] a, Lista<Caja<Persona>> b, int[][] c) { }
+    public static void otro(Funcion f, Caja<Lista<Persona>>[] g) { }
 
     // Declaraciones clasicas multiples con inicializadores complejos
     static void declaracionesComplejas() {

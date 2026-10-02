@@ -222,12 +222,12 @@ class Caja<T> implements Comparable {
 
     // Metodos estaticos con argumentos
     static void conArgumentos(int a, boolean b, char c, float d, double e) { }
-    static void conReferencias(Persona p, Lista<T> l, Caja<Lista<T>> c) { }
-    static void conArreglos(int[] a, Persona[][] b, T[] c) { }
+    static void conReferencias(Persona p, Lista<Persona> l, Caja<Lista<Persona>> c) { }
+    static void conArreglos(int[] a, Persona[][] b, Persona[] c) { }
     static void sinArgumentos() { }
     static int[] retornaArreglo() { }
     static Lista<Persona> retornaGenerico() { }
-    private static T retornaParametro() { }
+    private T retornaParametro() { }
 }
 
 class Persona extends Caja {

@@ -33,7 +33,7 @@ class Caja<T> implements Coleccionable<T> {
     void agregar(T elemento) { }
     void fusionar(Lista<Caja<T>> otras) { }
 
-    static Lista<Caja<Persona>> estatico(Caja<Lista<T>> a, T b, Lista<Persona> c) { }
+    static Lista<Caja<Persona>> estatico(Caja<Lista<Persona>> a, Persona b, Lista<Persona> c) { }
 
     static void instanciacion() {
         var a = new Caja<>();

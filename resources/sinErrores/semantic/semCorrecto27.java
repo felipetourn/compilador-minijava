@@ -9,5 +9,4 @@ class Caja<T> {
     Caja(T inicial, T[] resto) { }
     T obtener() { }
     void cargar(T valor, T[] valores) { }
-    static T[] crear(int n) { }
 }

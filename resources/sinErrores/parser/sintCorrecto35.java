@@ -47,7 +47,7 @@ class Miembros<T> {
     public static void estaticoPublico() { }
     private static void estaticoPrivado() { }
     public static int estaticoConRetorno() { }
-    private static Lista<T> estaticoGenerico(T a, Lista<T> b) { }
+    private static Lista<Persona> estaticoGenerico(Persona a, Lista<Persona> b) { }
 
     void conArgumentos(int a, boolean b, char c, float d, double e) { }
     void conReferencias(Persona p, Lista<T> l, Caja<Lista<T>> c) { }
