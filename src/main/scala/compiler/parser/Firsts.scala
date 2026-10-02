@@ -30,8 +30,11 @@ object Firsts {
   val primerosDeTipoMetodo: Set[TokenType] =
     primerosDeTipo + KW_VOID
 
+  val primerosDeMetodoInterfaz: Set[TokenType] =
+    primerosDeTipoMetodo + LESS
+
   val primerosDeMiembroSinVis: Set[TokenType] =
-    Set(KW_STATIC, KW_VOID) ++ primerosDeTipo
+    Set(KW_STATIC, KW_VOID, LESS) ++ primerosDeTipo
 
   val primerosDeMiembro: Set[TokenType] =
     visibilidades ++ primerosDeMiembroSinVis

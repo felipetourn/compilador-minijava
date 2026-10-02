@@ -152,7 +152,7 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
 
   @tailrec
   private def listaMetodosInterfaz(): Unit =
-    if primerosDeTipoMetodo.contains(actualToken.tokenType) then {
+    if primerosDeMetodoInterfaz.contains(actualToken.tokenType) then {
       metodoInterfaz()
       listaMetodosInterfaz()
     } else {
@@ -179,15 +179,23 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
       case KW_STATIC =>
         inContext("a static method declaration") {
           matchToken(KW_STATIC)
+          val generics = genericosMetodoOpcional()
           val returnType = tipoMetodo()
           val methodToken = matchToken(METVAR_IDENTIFIER)
-          restoMetodo(methodToken, returnType, visibility, true)
+          restoMetodo(methodToken, returnType, visibility, generics, true)
+        }
+      case LESS =>
+        inContext("a method declaration") {
+          val generics = genericosMetodo()
+          val returnType = tipoMetodo()
+          val methodToken = matchToken(METVAR_IDENTIFIER)
+          restoMetodo(methodToken, returnType, visibility, generics, false)
         }
       case KW_VOID =>
         inContext("a method declaration") {
           val returnType = VoidType(matchToken(KW_VOID))
           val methodToken = matchToken(METVAR_IDENTIFIER)
-          restoMetodo(methodToken, returnType, visibility, false)
+          restoMetodo(methodToken, returnType, visibility, Nil, false)
         }
       case t if primerosDeTipoPrimitivoOGenerico.contains(t) =>
         inContext("a field declaration") {
@@ -196,6 +204,27 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
       case CLASS_IDENTIFIER => restoIdClase(matchToken(CLASS_IDENTIFIER), visibility)
       case _ => expect(primerosDeMiembroSinVis)
     }
+
+  private def genericosMetodoOpcional(): List[GenericType] = {
+    actualToken.tokenType match {
+      case LESS => genericosMetodo()
+      case _ => Nil
+    }
+  }
+
+  private def genericosMetodo(): List[GenericType] = {
+    matchToken(LESS)
+    val listGen = listaIdGen()
+    matchToken(GREATER)
+    listGen
+  }
+
+  private def listaIdGen(): List[GenericType] = {
+    GenericType(matchToken(GEN_IDENTIFIER)) :: restoListaIdGen()
+  }
+
+  private def restoListaIdGen(): List[GenericType] =
+    if matchOpcional(COMMA) then listaIdGen() else Nil
 
   private def restoIdClase(classToken: Token, visibility: Visibility): Unit =
     actualToken.tokenType match {
@@ -224,7 +253,7 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
       case ASSIGN | SEMICOLON => restoAtributo(memberToken, memberType, visibility)
       case OPAREN =>
         inContext("a method declaration") {
-          restoMetodo(memberToken, memberType, visibility, false)
+          restoMetodo(memberToken, memberType, visibility, Nil, false)
         }
       case _ => expect(Set(ASSIGN, SEMICOLON, OPAREN))
     }
@@ -235,17 +264,18 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
     matchToken(SEMICOLON)
   }
 
-  private def restoMetodo(methodToken: Token, methodType: ReturnType, visibility: Visibility, isStatic: Boolean): Unit = {
+  private def restoMetodo(methodToken: Token, methodType: ReturnType, visibility: Visibility, generics: List[GenericType], isStatic: Boolean): Unit = {
     val params = argsFormales()
-    symbolTable.currentType.insertMethod(new MethodST(methodToken, methodType, params, symbolTable.currentType, visibility, isStatic))
+    symbolTable.currentType.insertMethod(new MethodST(methodToken, methodType, params, symbolTable.currentType, visibility, generics, isStatic))
     bloque()
   }
 
   private def metodoInterfaz(): Unit = inContext("an interface method") {
+    val generics = genericosMetodoOpcional()
     val returnType = tipoMetodo()
     val methodToken = matchToken(METVAR_IDENTIFIER)
     val params = argsFormales()
-    symbolTable.currentType.insertMethod(new MethodST(methodToken, returnType, params, symbolTable.currentType))
+    symbolTable.currentType.insertMethod(new MethodST(methodToken, returnType, params, symbolTable.currentType, generics = generics))
     matchToken(SEMICOLON)
   }
 
