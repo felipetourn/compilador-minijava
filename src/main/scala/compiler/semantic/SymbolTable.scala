@@ -31,7 +31,7 @@ class SymbolTable {
     predefinedMethod(systemST, "printI", voidType, true, param("i", intType))
     predefinedMethod(systemST, "printS", voidType, true, param("s", stringType))
     predefinedMethod(systemST, "println", voidType, true)
-    predefinedMethod(systemST, "printBln", voidType, true,  param("b", booleanType))
+    predefinedMethod(systemST, "printBln", voidType, true, param("b", booleanType))
     predefinedMethod(systemST, "printCln", voidType, true, param("c", charType))
     predefinedMethod(systemST, "printIln", voidType, true, param("i", intType))
     predefinedMethod(systemST, "printSln", voidType, true, param("s", stringType))
