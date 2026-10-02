@@ -8,6 +8,8 @@ import scala.collection.mutable
 
 abstract class DefinedTypeST(val token: Token) extends EntityST {
   var genericParam: Option[Token] = None
+  var modifier: TypeModifier = TypeModifier.NoModifier
+  var permitted: List[ReferenceType] = List.empty[ReferenceType]
   private val methods = mutable.LinkedHashMap.empty[(String, Int), MethodST]
   private val discardedMethods = mutable.Set.empty[(String, Int)]
   private var consolidated: Boolean = false

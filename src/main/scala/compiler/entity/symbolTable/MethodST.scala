@@ -11,7 +11,8 @@ class MethodST(
                 val declaredIn: DefinedTypeST,
                 visibility: Visibility = Public,
                 val generics: List[GenericType] = List.empty[GenericType],
-                val isStatic: Boolean = false
+                val isStatic: Boolean = false,
+                val isFinal: Boolean = false
               ) extends UnitST(token, parameters, visibility) {
 
   def key: (String, Int) = (name, arity)
@@ -41,7 +42,7 @@ class MethodST(
     else {
       val fresh = generics.map(g => if names.contains(g.token.lexeme) then GenericType(g.token.copy(lexeme = s"${g.token.lexeme}'")) else g)
       val renamed = substitute(generics.map(_.token.lexeme).zip(fresh).toMap)
-      new MethodST(token, renamed.returnType, renamed.parameters, declaredIn, visibility, fresh, isStatic)
+      new MethodST(token, renamed.returnType, renamed.parameters, declaredIn, visibility, fresh, isStatic, isFinal)
     }
   }
 
@@ -51,7 +52,7 @@ class MethodST(
       case v: VoidType => v
     }
     val newParams = parameters.map(p => new ParameterST(p.token, p.paramType.substituteType(substitution)))
-    new MethodST(token, newReturnType, newParams, declaredIn, visibility, generics, isStatic)
+    new MethodST(token, newReturnType, newParams, declaredIn, visibility, generics, isStatic, isFinal)
   }
 
   private def erased: MethodST = {
@@ -60,7 +61,7 @@ class MethodST(
       case v: VoidType => v
     }
     val newParams = parameters.map(p => new ParameterST(p.token, p.paramType.erasure))
-    new MethodST(token, newReturnType, newParams, declaredIn, visibility, Nil, isStatic)
+    new MethodST(token, newReturnType, newParams, declaredIn, visibility, Nil, isStatic, isFinal)
   }
 
   private def sameSignature(other: MethodST): Boolean = {

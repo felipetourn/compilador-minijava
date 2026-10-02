@@ -14,6 +14,11 @@ import scala.collection.mutable.ListBuffer
 
 class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
   private val errors = ListBuffer.empty[SyntacticException]
+  private val sealedLexeme = "sealed"
+  private val nonLexeme = "non"
+  private val permitsLexeme = "permits"
+  private val sealedDescription = s"\"$sealedLexeme\""
+  private val nonSealedDescription = "\"non-sealed\""
   private var actualToken: Token = lexer.nextToken()
 
   def detectedErrors: List[SyntacticException] = errors.toList
@@ -68,48 +73,132 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
   @tailrec
   private def listaClases(): Unit =
     actualToken.tokenType match {
-      case KW_CLASS =>
-        tryProduction(() => clase(), Set(KW_CLASS, KW_INTERFACE))
-        listaClases()
-      case KW_INTERFACE =>
-        tryProduction(() => interfaz(), Set(KW_CLASS, KW_INTERFACE))
-        listaClases()
       case EOF => ()
+      case _ if startsDeclTipo =>
+        tryProduction(() => declTipo(), Set(KW_CLASS, KW_INTERFACE))
+        listaClases()
       case _ =>
-        logError(SyntacticException(actualToken, describe(Set(KW_CLASS, KW_INTERFACE, EOF))))
+        logError(SyntacticException(actualToken, s"$declTipoDescription or ${EOF.description}"))
         synchronize(Set(KW_CLASS, KW_INTERFACE))
         listaClases()
     }
 
-  private def clase(): Unit = inContext("a class declaration") {
+  private def startsDeclTipo: Boolean =
+    actualToken.tokenType match {
+      case METVAR_IDENTIFIER => isContextual(sealedLexeme) || isContextual(nonLexeme)
+      case t => primerosDeDeclTipo.contains(t)
+    }
+
+  private def declTipoDescription: String =
+    (List(KW_FINAL, KW_CLASS, KW_INTERFACE).map(_.description) ++ List(sealedDescription, nonSealedDescription)).mkString(", ")
+
+  private def isContextual(lexeme: String): Boolean =
+    actualToken.tokenType == METVAR_IDENTIFIER && actualToken.lexeme == lexeme
+
+  private def matchContextual(lexeme: String, description: String): Token =
+    if isContextual(lexeme) then matchToken(METVAR_IDENTIFIER) else handleError(description)
+
+  private def matchAdjacent(previous: Token, expected: Boolean): Token =
+    if expected && actualToken.line == previous.line && actualToken.column == previous.column + previous.lexeme.length then
+      matchToken(actualToken.tokenType)
+    else handleError(nonSealedDescription)
+
+  private def declTipo(): Unit =
+    actualToken.tokenType match {
+      case KW_FINAL =>
+        matchToken(KW_FINAL)
+        clase(TypeModifier.Final)
+      case KW_CLASS => clase(TypeModifier.NoModifier)
+      case KW_INTERFACE => interfaz(TypeModifier.NoModifier)
+      case _ if isContextual(sealedLexeme) =>
+        matchToken(METVAR_IDENTIFIER)
+        claseOInterfazSellada()
+      case _ =>
+        nonSealed()
+        claseOInterfaz(TypeModifier.NonSealed)
+    }
+
+  private def nonSealed(): Unit = {
+    val nonToken = matchContextual(nonLexeme, nonSealedDescription)
+    val minusToken = matchAdjacent(nonToken, actualToken.tokenType == MINUS)
+    matchAdjacent(minusToken, isContextual(sealedLexeme))
+  }
+
+  private def claseOInterfaz(modifier: TypeModifier): Unit =
+    actualToken.tokenType match {
+      case KW_CLASS => clase(modifier)
+      case KW_INTERFACE => interfaz(modifier)
+      case _ => expect(Set(KW_CLASS, KW_INTERFACE))
+    }
+
+  private def claseOInterfazSellada(): Unit =
+    actualToken.tokenType match {
+      case KW_CLASS => claseSellada()
+      case KW_INTERFACE => interfazSellada()
+      case _ => expect(Set(KW_CLASS, KW_INTERFACE))
+    }
+
+  private def clase(modifier: TypeModifier): Unit = inContext("a class declaration") {
+    declaracionClase(modifier)
+  }
+
+  private def claseSellada(): Unit = inContext("a sealed class declaration") {
+    declaracionClase(TypeModifier.Sealed)
+  }
+
+  private def declaracionClase(modifier: TypeModifier): Unit = {
     matchToken(KW_CLASS)
     tryProduction(() => {
       val classToken = matchToken(CLASS_IDENTIFIER)
       val actualClass = ClassST(classToken)
+      actualClass.modifier = modifier
       symbolTable.currentType = actualClass
       symbolTable.attempt(symbolTable.insertType(actualClass))
       genericidadOpcional()
       actualClass.inheritance = herenciaOpcional()
+      if modifier == TypeModifier.Sealed then actualClass.permitted = permitsOpcional()
     }, Set(OBRACE, KW_CLASS, KW_INTERFACE))
     matchToken(OBRACE)
     listaMiembros()
     matchToken(CBRACE)
   }
 
-  private def interfaz(): Unit = inContext("an interface declaration") {
+  private def interfaz(modifier: TypeModifier): Unit = inContext("an interface declaration") {
+    declaracionInterfaz(modifier)
+  }
+
+  private def interfazSellada(): Unit = inContext("a sealed interface declaration") {
+    declaracionInterfaz(TypeModifier.Sealed)
+  }
+
+  private def declaracionInterfaz(modifier: TypeModifier): Unit = {
     matchToken(KW_INTERFACE)
     tryProduction(() => {
       val interfaceToken = matchToken(CLASS_IDENTIFIER)
       val actualInterface = InterfaceST(interfaceToken)
+      actualInterface.modifier = modifier
       symbolTable.currentType = actualInterface
       symbolTable.attempt(symbolTable.insertType(actualInterface))
       genericidadOpcional()
       actualInterface.ancestors = extensionOpcional()
+      if modifier == TypeModifier.Sealed then actualInterface.permitted = permitsOpcional()
     }, Set(OBRACE, KW_CLASS, KW_INTERFACE))
     matchToken(OBRACE)
     listaMetodosInterfaz()
     matchToken(CBRACE)
   }
+
+  private def permitsOpcional(): List[ReferenceType] =
+    if isContextual(permitsLexeme) then {
+      matchToken(METVAR_IDENTIFIER)
+      listaPermitidos()
+    } else Nil
+
+  private def listaPermitidos(): List[ReferenceType] =
+    ReferenceType(matchToken(CLASS_IDENTIFIER), None) :: restoPermitidos()
+
+  private def restoPermitidos(): List[ReferenceType] =
+    if matchOpcional(COMMA) then listaPermitidos() else Nil
 
   private def genericidadOpcional(): Unit =
     actualToken.tokenType match {
@@ -179,23 +268,33 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
       case KW_STATIC =>
         inContext("a static method declaration") {
           matchToken(KW_STATIC)
+          val isFinal = finalOpcional()
           val generics = genericosMetodoOpcional()
           val returnType = tipoMetodo()
           val methodToken = matchToken(METVAR_IDENTIFIER)
-          restoMetodo(methodToken, returnType, visibility, generics, true)
+          restoMetodo(methodToken, returnType, visibility, generics, true, isFinal)
+        }
+      case KW_FINAL =>
+        inContext("a final method declaration") {
+          matchToken(KW_FINAL)
+          val isStatic = estaticoOpcional()
+          val generics = genericosMetodoOpcional()
+          val returnType = tipoMetodo()
+          val methodToken = matchToken(METVAR_IDENTIFIER)
+          restoMetodo(methodToken, returnType, visibility, generics, isStatic, true)
         }
       case LESS =>
         inContext("a method declaration") {
           val generics = genericosMetodo()
           val returnType = tipoMetodo()
           val methodToken = matchToken(METVAR_IDENTIFIER)
-          restoMetodo(methodToken, returnType, visibility, generics, false)
+          restoMetodo(methodToken, returnType, visibility, generics, false, false)
         }
       case KW_VOID =>
         inContext("a method declaration") {
           val returnType = VoidType(matchToken(KW_VOID))
           val methodToken = matchToken(METVAR_IDENTIFIER)
-          restoMetodo(methodToken, returnType, visibility, Nil, false)
+          restoMetodo(methodToken, returnType, visibility, Nil, false, false)
         }
       case t if primerosDeTipoPrimitivoOGenerico.contains(t) =>
         inContext("a field declaration") {
@@ -203,6 +302,18 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
         }
       case CLASS_IDENTIFIER => restoIdClase(matchToken(CLASS_IDENTIFIER), visibility)
       case _ => expect(primerosDeMiembroSinVis)
+    }
+
+  private def finalOpcional(): Boolean =
+    actualToken.tokenType match {
+      case KW_FINAL => matchToken(KW_FINAL); true
+      case _ => false
+    }
+
+  private def estaticoOpcional(): Boolean =
+    actualToken.tokenType match {
+      case KW_STATIC => matchToken(KW_STATIC); true
+      case _ => false
     }
 
   private def genericosMetodoOpcional(): List[GenericType] = {
@@ -253,7 +364,7 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
       case ASSIGN | SEMICOLON => restoAtributo(memberToken, memberType, visibility)
       case OPAREN =>
         inContext("a method declaration") {
-          restoMetodo(memberToken, memberType, visibility, Nil, false)
+          restoMetodo(memberToken, memberType, visibility, Nil, false, false)
         }
       case _ => expect(Set(ASSIGN, SEMICOLON, OPAREN))
     }
@@ -264,9 +375,9 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
     matchToken(SEMICOLON)
   }
 
-  private def restoMetodo(methodToken: Token, methodType: ReturnType, visibility: Visibility, generics: List[GenericType], isStatic: Boolean): Unit = {
+  private def restoMetodo(methodToken: Token, methodType: ReturnType, visibility: Visibility, generics: List[GenericType], isStatic: Boolean, isFinal: Boolean): Unit = {
     val params = argsFormales()
-    symbolTable.attempt(symbolTable.currentType.insertMethod(new MethodST(methodToken, methodType, params, symbolTable.currentType, visibility, generics, isStatic)))
+    symbolTable.attempt(symbolTable.currentType.insertMethod(new MethodST(methodToken, methodType, params, symbolTable.currentType, visibility, generics, isStatic, isFinal)))
     bloque()
   }
 
