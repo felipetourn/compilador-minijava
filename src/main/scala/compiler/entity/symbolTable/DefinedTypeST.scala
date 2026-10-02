@@ -64,11 +64,12 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
 
   protected def checkMembers(symbolTable: SymbolTable): Unit =
     methods.filterInPlace { (_, m) =>
-      symbolTable.attempt(m.declaredTypes.foreach(t => checkType(symbolTable, t, m.genericNames)))
+      symbolTable.attempt(m.declaredTypes.foreach(t => checkType(symbolTable, t, m.genericNames, m.isStatic)))
     }
 
   @tailrec
-  final protected def checkType(symbolTable: SymbolTable, actualType: ReturnType, methodGenerics: Set[String] = Set.empty): Unit = {
+  final protected def checkType(symbolTable: SymbolTable, actualType: ReturnType, methodGenerics: Set[String] = Set.empty,
+                               isStatic: Boolean = false): Unit = {
     actualType match {
       case _: VoidType => ()
       case _: PrimitiveType => ()
@@ -77,13 +78,16 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
         rt.genericArg match {
           case Some(_) if definedType.genericParam.isEmpty =>
             throw new SemanticException(rt.token, s"type ${rt.name} is not generic and cannot take a type argument")
-          case Some(arg) => checkType(symbolTable, arg, methodGenerics)
+          case Some(arg) => checkType(symbolTable, arg, methodGenerics, isStatic)
           case None => ()
         }
       case gt: GenericType =>
-        if !genericParam.exists(p => p.lexeme == gt.token.lexeme) && !methodGenerics.contains(gt.token.lexeme) then
+        if methodGenerics.contains(gt.token.lexeme) then ()
+        else if !genericParam.exists(p => p.lexeme == gt.token.lexeme) then
           throw new SemanticException(gt.token, s"type parameter ${gt.token.lexeme} is not declared in $name")
-      case at: ArrayType => checkType(symbolTable, at.base, methodGenerics)
+        else if isStatic then
+          throw new SemanticException(gt.token, s"type parameter ${gt.token.lexeme} of $name cannot be used in a static method")
+      case at: ArrayType => checkType(symbolTable, at.base, methodGenerics, isStatic)
     }
   }
 
