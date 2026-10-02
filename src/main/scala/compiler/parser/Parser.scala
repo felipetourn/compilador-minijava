@@ -148,11 +148,11 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
 
   private def declaracionClase(modifier: TypeModifier): Unit = {
     matchToken(KW_CLASS)
+    val actualClass = ClassST(actualToken)
+    actualClass.modifier = modifier
+    symbolTable.currentType = actualClass
     tryProduction(() => {
-      val classToken = matchToken(CLASS_IDENTIFIER)
-      val actualClass = ClassST(classToken)
-      actualClass.modifier = modifier
-      symbolTable.currentType = actualClass
+      matchToken(CLASS_IDENTIFIER)
       symbolTable.attempt(symbolTable.insertType(actualClass))
       genericidadOpcional()
       actualClass.inheritance = herenciaOpcional()
@@ -173,11 +173,11 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
 
   private def declaracionInterfaz(modifier: TypeModifier): Unit = {
     matchToken(KW_INTERFACE)
+    val actualInterface = InterfaceST(actualToken)
+    actualInterface.modifier = modifier
+    symbolTable.currentType = actualInterface
     tryProduction(() => {
-      val interfaceToken = matchToken(CLASS_IDENTIFIER)
-      val actualInterface = InterfaceST(interfaceToken)
-      actualInterface.modifier = modifier
-      symbolTable.currentType = actualInterface
+      matchToken(CLASS_IDENTIFIER)
       symbolTable.attempt(symbolTable.insertType(actualInterface))
       genericidadOpcional()
       actualInterface.ancestors = extensionOpcional()
