@@ -21,6 +21,7 @@ enum TokenType(val display: String, val description: String):
   case KW_INTERFACE extends TokenType("kw_interface", "\"interface\"")
   case KW_IMPLEMENTS extends TokenType("kw_implements", "\"implements\"")
   case KW_STATIC extends TokenType("kw_static", "\"static\"")
+  case KW_FINAL extends TokenType("kw_final", "\"final\"")
   case KW_VOID extends TokenType("kw_void", "\"void\"")
   case KW_PUBLIC extends TokenType("kw_public", "\"public\"")
   case KW_PRIVATE extends TokenType("kw_private", "\"private\"")

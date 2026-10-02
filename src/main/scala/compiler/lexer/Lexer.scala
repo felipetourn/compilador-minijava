@@ -342,7 +342,7 @@ class Lexer(private val sourceManager: DetailedSourceManager) {
     throw LexicalException(lexeme, tokenLine, tokenColumn, sourceManager.getCurrentLineText, message)
 
   private def handleFinish(tokenType: TokenType): Token =
-    Token(tokenType, lexeme, tokenLine, tokenValue)
+    Token(tokenType, lexeme, tokenLine, tokenValue, tokenColumn)
 
   private def singleCharToken(t: TokenType): Token =
     updateLexeme()
