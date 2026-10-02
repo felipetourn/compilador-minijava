@@ -18,6 +18,8 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
 
   def parentReferences: List[ReferenceType]
 
+  def directSupertypes: List[ReferenceType]
+
   private def parentTypes(symbolTable: SymbolTable): List[DefinedTypeST] =
     parentReferences.flatMap(r => symbolTable.findType(r.name))
 
@@ -25,7 +27,37 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
 
   def checkDeclaration(symbolTable: SymbolTable): Unit = {
     if !symbolTable.attempt(checkHeader(symbolTable)) then valid = false
+    else symbolTable.attempt(checkModifiers(symbolTable))
     checkMembers(symbolTable)
+  }
+
+  private def checkModifiers(symbolTable: SymbolTable): Unit = {
+    val supertypes = directSupertypes.map(r => (r, resolve(r, symbolTable)))
+    supertypes.foreach { (reference, supertype) =>
+      if supertype.modifier == TypeModifier.Final then
+        throw new SemanticException(reference.token, s"$name cannot inherit from final class ${supertype.name}")
+      else if supertype.modifier == TypeModifier.Sealed && supertype.permitted.nonEmpty && !supertype.permitted.exists(_.name == name) then
+        throw new SemanticException(reference.token, s"$name is not permitted to inherit from sealed type ${supertype.name}")
+    }
+    val inheritsFromSealed = supertypes.exists((_, supertype) => supertype.modifier == TypeModifier.Sealed)
+    if inheritsFromSealed && modifier == TypeModifier.NoModifier then
+      throw new SemanticException(token, s"$name inherits from a sealed type, so it must be final, sealed or non-sealed")
+    else if !inheritsFromSealed && modifier == TypeModifier.NonSealed then
+      throw new SemanticException(token, s"$name cannot be non-sealed because it does not inherit from a sealed type")
+    if modifier == TypeModifier.Sealed then checkPermitted(symbolTable)
+  }
+
+  private def checkPermitted(symbolTable: SymbolTable): Unit = {
+    permitted.foldLeft(Set.empty[String]) { (seen, p) =>
+      if seen.contains(p.name) then
+        throw new SemanticException(p.token, s"type ${p.name} is repeated in the permits clause of $name")
+      else if !resolve(p, symbolTable).directSupertypes.exists(_.name == name) then
+        throw new SemanticException(p.token, s"permitted type ${p.name} does not directly inherit from sealed type $name")
+      else
+        seen + p.name
+    }
+    if permitted.isEmpty && !symbolTable.allTypes.exists(t => t.directSupertypes.exists(_.name == name)) then
+      throw new SemanticException(token, s"sealed type $name must have at least one direct subtype")
   }
 
   protected def checkHeader(symbolTable: SymbolTable): Unit
@@ -144,7 +176,9 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
   }
 
   private def checkRedefinition(own: MethodST, inherited: MethodST, parent: DefinedTypeST): Unit = {
-    if inherited.isStatic then
+    if inherited.isFinal then
+      throw new SemanticException(own.token, s"method ${own.name} in $name cannot redefine final method ${own.name} inherited from ${parent.name}")
+    else if inherited.isStatic then
       throw new SemanticException(own.token, s"method ${own.name} in $name cannot redefine static method ${own.name} inherited from ${parent.name}")
     else if own.isStatic then
       throw new SemanticException(own.token, s"static method ${own.name} in $name cannot redefine instance method ${own.name} inherited from ${parent.name}")

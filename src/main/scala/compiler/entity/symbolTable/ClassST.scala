@@ -15,6 +15,12 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
   private val discardedAttributes = mutable.Set.empty[String]
   private var declaresConstructor: Boolean = false
 
+  override def directSupertypes: List[ReferenceType] = inheritance match {
+    case Extends(parent) => List(parent)
+    case Implements(interfaces) => interfaces
+    case Root => List.empty
+  }
+
   override def parentReferences: List[ReferenceType] = inheritance match {
     case Extends(parent) => List(parent)
     case Implements(_) => List(ReferenceType.objectType)

@@ -8,6 +8,8 @@ class InterfaceST(token: Token) extends DefinedTypeST(token) {
 
   override def parentReferences: List[ReferenceType] = ancestors
 
+  override def directSupertypes: List[ReferenceType] = ancestors
+
   override protected def checkHeader(symbolTable: SymbolTable): Unit = {
     checkNotRepeated(ancestors)
     ancestors.foreach { a =>

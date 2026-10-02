@@ -68,6 +68,8 @@ class SymbolTable {
 
   def findType(name: String): Option[DefinedTypeST] = types.get(name)
 
+  def allTypes: Iterable[DefinedTypeST] = types.values
+
   def insertType(defined: DefinedTypeST): Unit =
     if predefinedNames.contains(defined.name) then
       throw new SemanticException(defined.token, s"type ${defined.name} is already declared")
