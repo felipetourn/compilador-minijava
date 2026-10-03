@@ -227,11 +227,17 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
 
   private def checkImplementation(required: MethodST, interface: DefinedTypeST): Unit = {
     methods.get(required.key) match {
-      case None => throw new SemanticException(token, s"class $name does not implement method ${required.name} of interface ${interface.name}")
+      case None => throw new SemanticException(token,
+        s"class $name does not implement method ${required.name} of interface ${interface.name}")
       case Some(own) if own.isStatic =>
-        throw new SemanticException(errorTokenFor(own), s"static ${methodDescription(own)} cannot implement method ${required.name} of interface ${interface.name}")
+        throw new SemanticException(errorTokenFor(own),
+          s"static ${methodDescription(own)} cannot implement method ${required.name} of interface ${interface.name}")
+      case Some(own) if !own.isInheritable =>
+        throw new SemanticException(errorTokenFor(own),
+          s"private ${methodDescription(own)} cannot implement method ${required.name} of interface ${interface.name}")
       case Some(own) if !own.canRedefine(required) =>
-        throw new SemanticException(errorTokenFor(own), s"${methodDescription(own)} does not match the signature of method ${required.name} in interface ${interface.name}")
+        throw new SemanticException(errorTokenFor(own),
+          s"${methodDescription(own)} does not match the signature of method ${required.name} in interface ${interface.name}")
       case Some(_) => ()
     }
   }
