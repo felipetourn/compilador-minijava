@@ -23,7 +23,6 @@ public class EfficientSourceManager implements SourceManager {
         reset();
     }
 
-    /** Devuelve el manejador al estado inicial para poder reabrir el mismo objeto. */
     protected void reset() {
         lineNumber = 1;
         endReached = false;
@@ -35,7 +34,6 @@ public class EfficientSourceManager implements SourceManager {
             try {
                 reader.close();
             } catch (IOException ignored) {
-                // se estaba reemplazando el flujo: el error del anterior no importa
             }
             reader = null;
         }
@@ -63,8 +61,6 @@ public class EfficientSourceManager implements SourceManager {
                 return END_OF_FILE;
             }
             case '\r': {
-                // CRLF es un unico salto de linea; un CR suelto se normaliza a LF.
-                // Hay que devolver el caracter que se leyo para no perderlo.
                 int next = readRaw();
                 if (next != '\n' && next != -1) {
                     pushBack(next);
