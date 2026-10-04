@@ -12,6 +12,7 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
   var permitted: List[ReferenceType] = List.empty[ReferenceType]
   private val methods = mutable.LinkedHashMap.empty[(String, Int), MethodST]
   private val discardedMethods = mutable.Set.empty[(String, Int)]
+  private val rejectedMethods = mutable.Set.empty[(String, Int)]
   private var consolidated: Boolean = false
   private var valid: Boolean = true
   private var inCycle: Boolean = false
@@ -63,8 +64,10 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
   protected def checkHeader(symbolTable: SymbolTable): Unit
 
   protected def checkMembers(symbolTable: SymbolTable): Unit =
-    methods.filterInPlace { (_, m) =>
-      symbolTable.attempt(m.declaredTypes.foreach(t => checkType(symbolTable, t, m.genericNames, m.isStatic)))
+    methods.filterInPlace { (key, m) =>
+      val accepted = symbolTable.attempt(m.declaredTypes.foreach(t => checkType(symbolTable, t, m.genericNames, m.isStatic)))
+      if !accepted then rejectedMethods += key
+      accepted
     }
 
   @tailrec
@@ -131,13 +134,17 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
   }
 
   def insertMethod(method: MethodST): Unit = {
-    if methods.contains(method.key) || discardedMethods.contains(method.key) then {
+    if methods.contains(method.key) || discardedMethods.contains(method.key) || rejectedMethods.contains(method.key) then {
       methods.remove(method.key)
       discardedMethods += method.key
       throw new SemanticException(method.token, s"method ${method.name} with ${method.arity} parameters is already declared")
     } else {
-      method.checkRepeatedGenerics()
-      method.checkRepeatedParameters()
+      try {
+        method.checkRepeatedGenerics()
+        method.checkRepeatedParameters()
+      } catch case e: SemanticException =>
+        rejectedMethods += method.key
+        throw e
       methods(method.key) = method
     }
   }
@@ -227,6 +234,7 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
 
   private def checkImplementation(required: MethodST, interface: DefinedTypeST): Unit = {
     methods.get(required.key) match {
+      case None if rejectedMethods.contains(required.key) => ()
       case None => throw new SemanticException(token,
         s"class $name does not implement method ${required.name} of interface ${interface.name}")
       case Some(own) if own.isStatic =>

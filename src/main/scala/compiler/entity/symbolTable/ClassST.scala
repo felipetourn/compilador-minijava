@@ -12,6 +12,7 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
   private val constructors = mutable.LinkedHashMap.empty[Int, ConstructorST]
   private val attributes = mutable.LinkedHashMap.empty[String, AttributeST]
   private val discardedConstructors = mutable.Set.empty[Int]
+  private val rejectedConstructors = mutable.Set.empty[Int]
   private val discardedAttributes = mutable.Set.empty[String]
   private var declaresConstructor: Boolean = false
 
@@ -71,12 +72,15 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
     declaresConstructor = true
     if constructor.name != name then
       throw new SemanticException(constructor.token, s"constructor name ${constructor.name} doesn't match class name $name")
-    else if constructors.contains(constructor.arity) || discardedConstructors.contains(constructor.arity) then {
+    else if constructors.contains(constructor.arity) || discardedConstructors.contains(constructor.arity) || rejectedConstructors.contains(constructor.arity) then {
       constructors.remove(constructor.arity)
       discardedConstructors += constructor.arity
       throw new SemanticException(constructor.token, s"constructor ${constructor.name} with ${constructor.arity} parameters is already declared")
     } else {
-      constructor.checkRepeatedParameters()
+      try constructor.checkRepeatedParameters()
+      catch case e: SemanticException =>
+        rejectedConstructors += constructor.arity
+        throw e
       constructors(constructor.arity) = constructor
     }
   }
