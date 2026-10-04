@@ -1,6 +1,6 @@
 ThisBuild / scalaVersion := "3.3.6"
 ThisBuild / version := "0.1.0-SNAPSHOT"
-ThisBuild / scalacOptions ++= Seq("-encoding", "UTF-8", "-release", "21")
+ThisBuild / scalacOptions ++= Seq("-encoding", "UTF-8", "-release", "21", "-Wunused:all")
 ThisBuild / javacOptions ++= Seq("-encoding", "UTF-8", "--release", "21")
 
 lazy val root = (project in file("."))
