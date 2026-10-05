@@ -22,7 +22,7 @@ object Firsts {
   private val visibilidades: Set[TokenType] = Set(KW_PUBLIC, KW_PRIVATE)
 
   val primerosDeDeclTipo: Set[TokenType] =
-    Set(KW_FINAL, KW_CLASS, KW_INTERFACE, METVAR_IDENTIFIER)
+    Set(KW_FINAL, KW_CLASS, KW_INTERFACE)
 
   val primerosDeTipoPrimitivoOGenerico: Set[TokenType] =
     tiposPrimitivos + GEN_IDENTIFIER
