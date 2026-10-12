@@ -1,6 +1,6 @@
 package compiler
 
-import compiler.entity.TokenType
+import compiler.entity.{Token, TokenType}
 import compiler.lexer.{Lexer, LexicalException}
 import compiler.parser.{Parser, SyntacticException}
 import compiler.semantic.{SemanticException, SymbolTable}
@@ -14,10 +14,11 @@ object Main:
     System.setOut(new PrintStream(System.out, true, StandardCharsets.UTF_8))
 
     val onlyLexer = args.contains("-l")
+    val printAST = args.contains("-ast")
     val files = args.filterNot(_.startsWith("-"))
 
     if files.length != 1 then
-      System.out.println("Use: java -jar Compilador.jar [-l] <source-file>")
+      System.out.println("Use: java -jar Compilador.jar [-l | -ast] <source-file>")
       return
 
     try
@@ -25,13 +26,13 @@ object Main:
       manager.open(files(0))
       val lexer = Lexer(manager)
       if onlyLexer then callLexer(lexer)
-      else callParser(lexer)
+      else callParser(lexer, printAST)
     catch
       case e: LexicalException => reportLexer(e)
       case e: java.io.FileNotFoundException => System.out.println(s"Can't open file: ${files(0)}")
       case e: java.io.IOException => System.out.println(s"Can't read: ${e.getMessage}")
 
-  private def callParser(lexer: Lexer): Unit =
+  private def callParser(lexer: Lexer, printAST: Boolean): Unit =
     val symbolTable = SymbolTable()
     val parser = Parser(lexer, symbolTable)
     try
@@ -43,6 +44,7 @@ object Main:
       reportParser(errors)
       reportSemantic(symbolTable.detectedErrors)
       if errors.isEmpty && symbolTable.detectedErrors.isEmpty then
+        if printAST then reportAST(symbolTable)
         System.out.println("Compilacion exitosa")
         System.out.println("[SinErrores]")
     catch case e: SemanticException =>
@@ -60,6 +62,27 @@ object Main:
       System.out.println(e.getMessage)
       System.out.println(s"[Error:${e.token.lexeme}|${e.token.line}]")
     }
+
+  private def reportAST(symbolTable: SymbolTable): Unit =
+    for
+      definedType <- symbolTable.allTypes
+      unit <- definedType.declaredUnits
+      body <- unit.body
+    do
+      System.out.println(s"${definedType.name}.${unit.name}(${unit.arity}):")
+      System.out.println(describeNode(body, 1))
+
+  private def describeNode(value: Any, depth: Int): String =
+    val indent = "  " * depth
+    value match
+      case token: Token => s"$indent${token.lexeme} (line ${token.line})"
+      case None => s"${indent}None"
+      case Some(inner) => describeNode(inner, depth)
+      case Nil => s"$indent[]"
+      case list: List[?] => list.map(describeNode(_, depth)).mkString("\n")
+      case node: Product =>
+        (s"$indent${node.productPrefix}" :: node.productIterator.map(describeNode(_, depth + 1)).toList).mkString("\n")
+      case other => s"$indent$other"
 
   private def callLexer(lexer: Lexer): Unit =
     var errors = 0

@@ -1,6 +1,7 @@
 package compiler.entity.symbolTable
 
 import compiler.entity.Token
+import compiler.entity.ast.Block
 import compiler.semantic.SemanticException
 
 abstract class UnitST(
@@ -9,6 +10,7 @@ abstract class UnitST(
                        val visibility: Visibility
                      ) extends MemberST {
   def arity: Int = parameters.length
+  var body: Option[Block] = None
 
   def declaredTypes: List[ReturnType] = parameters.map(_.paramType)
 

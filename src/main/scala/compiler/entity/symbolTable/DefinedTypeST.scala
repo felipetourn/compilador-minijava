@@ -133,6 +133,8 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
     }
   }
 
+  def declaredUnits: List[UnitST] = methods.values.filter(_.declaredIn == this).toList
+
   def insertMethod(method: MethodST): Unit = {
     if methods.contains(method.key) || discardedMethods.contains(method.key) || rejectedMethods.contains(method.key) then {
       methods.remove(method.key)

@@ -2,6 +2,7 @@ package compiler.parser
 
 import compiler.entity.ContextualKeyword.{Non, NonSealedDescription, Permits, Sealed}
 import compiler.entity.TokenType.*
+import compiler.entity.ast.{Block, EmptyStatement, ReturnStatement, Statement}
 import compiler.entity.symbolTable.*
 import compiler.entity.symbolTable.Inheritance.*
 import compiler.entity.{ContextualKeyword, Token, TokenType}
@@ -55,14 +56,15 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
   private def handleError(expected: String): Nothing =
     throw SyntacticException(actualToken, expected)
 
-  private def tryProduction(production: () => Unit,
-                            recoveryTokens: Set[TokenType],
-                            consumeOnRecovery: Set[TokenType] = Set.empty): Unit = {
-    try production()
+  private def tryProduction[T](production: () => T,
+                               recoveryTokens: Set[TokenType],
+                               consumeOnRecovery: Set[TokenType] = Set.empty): Option[T] = {
+    try Some(production())
     catch case e: SyntacticException =>
       logError(e)
       synchronize(recoveryTokens)
       if consumeOnRecovery.contains(actualToken.tokenType) then consumeToken(actualToken.tokenType)
+      None
   }
 
   private def synchronize(recoveryTokens: Set[TokenType]): Unit =
@@ -93,7 +95,7 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
 
   private def isContextual(kw: ContextualKeyword): Boolean =
     actualToken.tokenType == METVAR_IDENTIFIER && actualToken.lexeme == kw.lexeme
-  
+
   private def isAdjacentTo(previous: Token): Boolean =
     actualToken.line == previous.line
       && actualToken.column == previous.column + previous.lexeme.length
@@ -358,8 +360,9 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
 
   private def restoConstructor(constructorToken: Token, visibility: Visibility): Unit = inContext("a constructor declaration") {
     val params = argsFormales()
-    symbolTable.attempt(actualClass.insertConstructor(new ConstructorST(constructorToken, params, visibility)))
-    bloque()
+    val constructor = new ConstructorST(constructorToken, params, visibility)
+    symbolTable.attempt(actualClass.insertConstructor(constructor))
+    constructor.body = Some(bloque())
   }
 
   private def restoMiembro(memberToken: Token, memberType: Type, visibility: Visibility): Unit =
@@ -380,8 +383,9 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
 
   private def restoMetodo(methodToken: Token, methodType: ReturnType, visibility: Visibility, generics: List[GenericType], isStatic: Boolean, isFinal: Boolean): Unit = {
     val params = argsFormales()
-    symbolTable.attempt(symbolTable.currentType.insertMethod(new MethodST(methodToken, methodType, params, symbolTable.currentType, visibility, generics, isStatic, isFinal)))
-    bloque()
+    val newMethod = new MethodST(methodToken, methodType, params, symbolTable.currentType, visibility, generics, isStatic, isFinal)
+    symbolTable.attempt(symbolTable.currentType.insertMethod(newMethod))
+    newMethod.body = Some(bloque())
   }
 
   private def metodoInterfaz(): Unit = inContext("an interface method") {
@@ -487,39 +491,48 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
     new ParameterST(paramToken, paramType)
   }
 
-  private def bloque(): Unit = {
-    consumeToken(OBRACE)
-    listaSentencias()
+  private def bloque(): Block = {
+    val blockToken = acceptToken(OBRACE)
+    val statements = listaSentencias()
     consumeToken(CBRACE)
+    Block(blockToken, statements)
   }
 
-  @tailrec
-  private def listaSentencias(): Unit =
+  private def listaSentencias(): List[Statement] =
     if (primerosDeSentencia.contains(actualToken.tokenType)) {
-      tryProduction(() => sentencia(), Set(SEMICOLON, CBRACE), Set(SEMICOLON))
-      listaSentencias()
+      val statement = tryProduction(() => sentencia(), Set(SEMICOLON, CBRACE), Set(SEMICOLON))
+      statement.toList ++ listaSentencias()
     } else {
-      ()
+      Nil
     }
 
-  private def sentencia(): Unit = inContext("a statement") {
+  private def sentencia(): Statement = inContext("a statement") {
+    val statementToken = actualToken
     actualToken.tokenType match {
-      case SEMICOLON => consumeToken(SEMICOLON)
-      case KW_VAR => varLocal(); consumeToken(SEMICOLON)
-      case KW_RETURN => returnMet(); consumeToken(SEMICOLON)
-      case KW_IF => ifMet()
-      case KW_WHILE => whileMet()
+      case SEMICOLON => consumeToken(SEMICOLON); EmptyStatement(statementToken)
+      case KW_VAR => varLocal(); consumeToken(SEMICOLON); EmptyStatement(statementToken)
+      case KW_RETURN =>
+        val returnStatement = returnMet()
+        consumeToken(SEMICOLON)
+        returnStatement
+      case KW_IF => ifMet(); EmptyStatement(statementToken)
+      case KW_WHILE => whileMet(); EmptyStatement(statementToken)
       case OBRACE => bloque()
-      case KW_FOR => forMet()
+      case KW_FOR => forMet(); EmptyStatement(statementToken)
       case t if primerosDeTipoPrimitivoOGenerico.contains(t) =>
         tipoPrimitivoOGenerico()
         restoDeclLocal()
         consumeToken(SEMICOLON)
+        EmptyStatement(statementToken)
       case CLASS_IDENTIFIER =>
         consumeToken(CLASS_IDENTIFIER)
         restoSentIdClase()
         consumeToken(SEMICOLON)
-      case t if primerosDeExpresionSinIdClase.contains(t) => expresionSinIdClase(); consumeToken(SEMICOLON)
+        EmptyStatement(statementToken)
+      case t if primerosDeExpresionSinIdClase.contains(t) =>
+        expresionSinIdClase()
+        consumeToken(SEMICOLON)
+        EmptyStatement(statementToken)
       case _ => expect(primerosDeSentencia)
     }
   }
@@ -575,16 +588,19 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
     }
   }
 
-  private def returnMet(): Unit = inContext("a return statement") {
-    consumeToken(KW_RETURN)
+  private def returnMet(): ReturnStatement = inContext("a return statement") {
+    //ReturnStatement(acceptToken(KW_RETURN), expresionOpcional())
+    val returnToken = acceptToken(KW_RETURN)
     expresionOpcional()
+    ReturnStatement(returnToken, None)
+    //TODO agregarle expresion opcional al statement
   }
 
   private def expresionOpcional(): Unit =
     if (primerosDeExpresion.contains(actualToken.tokenType)) {
-      expresion(allowThis = true)
+      Some(expresion(allowThis = true))
     } else {
-      ()
+      None
     }
 
   private def ifMet(): Unit =
@@ -734,7 +750,8 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
       case OPAREN =>
         consumeToken(OPAREN)
         restoExpresionParen(allowThis)
-      case t if firstsOf(primerosDeExpresionSinIdMetVarNiParen, allowThis).contains(t) => expresionSinIdMetVarNiParen(allowThis)
+      case t if firstsOf(primerosDeExpresionSinIdMetVarNiParen, allowThis).contains(t) =>
+        expresionSinIdMetVarNiParen(allowThis)
       case _ => expect(firstsOf(primerosDeExpresion, allowThis))
     }
   }

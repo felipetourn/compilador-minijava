@@ -22,6 +22,8 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
     case Root => List.empty
   }
 
+  override def declaredUnits: List[UnitST] = constructors.values.toList ++ super.declaredUnits
+
   override def parentReferences: List[ReferenceType] = inheritance match {
     case Extends(parent) => List(parent)
     case Implements(_) => List(ReferenceType.objectType)
