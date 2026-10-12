@@ -2,6 +2,8 @@ package ast;
 
 import java.io.*;
 import java.util.ArrayList;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import compiler.Main;
 import org.hamcrest.CoreMatchers;
@@ -20,7 +22,7 @@ public class TesterDeCasosConErrores {
     
     private final ByteArrayOutputStream outContent = new ByteArrayOutputStream();
     private final PrintStream originalOut = System.out;
-    private static final String testFilesDirectoryPath = "resources/conErrores/";
+    private static final String testFilesDirectoryPath = "resources/conErrores/ast/";
     private boolean fullCompilerOuputPrintingInEachTest = true;
      
     @Before
@@ -71,16 +73,16 @@ public class TesterDeCasosConErrores {
     }
 
 
-    String getErrorCode(String testCaseFilePath)  {
-        String lineWithTheCode = null;
-        try {
-            lineWithTheCode = (new BufferedReader(new FileReader(testCaseFilePath))).readLine();
+    String getErrorCode(String testCaseFilePath) {
+        try (BufferedReader reader = new BufferedReader(new FileReader(testCaseFilePath))) {
+            Matcher matcher = Pattern.compile("\\[Error:.*?\\|\\d+\\]").matcher(reader.readLine());
+            if(matcher.find()){
+                return matcher.group();
+            }
         } catch (IOException e) {
             e.printStackTrace();
         }
-
-        String errorCode = lineWithTheCode.substring(3);
-        return errorCode;
+        throw new IllegalStateException("No error code in the first line of " + testCaseFilePath);
     }
 
 
