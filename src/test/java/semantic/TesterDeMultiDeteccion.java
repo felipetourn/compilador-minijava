@@ -80,7 +80,7 @@ public class TesterDeMultiDeteccion {
     ArrayList<String> getErrorCodes(String testCaseFilePath) {
         ArrayList<String> codes = new ArrayList();
         try (BufferedReader reader = new BufferedReader(new FileReader(testCaseFilePath))) {
-            Matcher matcher = Pattern.compile("\\[Error:[^|\\]]*\\|\\d+\\]").matcher(reader.readLine());
+            Matcher matcher = Pattern.compile("\\[Error:.*?\\|\\d+\\]").matcher(reader.readLine());
             while(matcher.find()){
                 codes.add(matcher.group());
             }

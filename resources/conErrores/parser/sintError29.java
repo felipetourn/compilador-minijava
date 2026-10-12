@@ -1,4 +1,4 @@
-//[Error:Caja|5]
+///[Error:Caja|5]
 class Clase1{
     int x
     void m(int) { }

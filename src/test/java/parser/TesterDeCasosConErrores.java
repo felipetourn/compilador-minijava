@@ -3,6 +3,8 @@ package parser;
 import compiler.Main;
 import java.io.*;
 import java.util.ArrayList;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.hamcrest.CoreMatchers;
 import org.junit.After;
@@ -71,16 +73,16 @@ public class TesterDeCasosConErrores {
     }
 
 
-    String getErrorCode(String testCaseFilePath)  {
-        String lineWithTheCode = null;
-        try {
-            lineWithTheCode = (new BufferedReader(new FileReader(testCaseFilePath))).readLine();
+    String getErrorCode(String testCaseFilePath) {
+        try (BufferedReader reader = new BufferedReader(new FileReader(testCaseFilePath))) {
+            Matcher matcher = Pattern.compile("\\[Error:.*?\\|\\d+\\]").matcher(reader.readLine());
+            if(matcher.find()){
+                return matcher.group();
+            }
         } catch (IOException e) {
             e.printStackTrace();
         }
-
-        String errorCode = lineWithTheCode.substring(3);
-        return errorCode;
+        throw new IllegalStateException("No error code in the first line of " + testCaseFilePath);
     }
 
 

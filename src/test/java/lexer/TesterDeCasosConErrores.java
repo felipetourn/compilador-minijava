@@ -11,6 +11,8 @@ import org.junit.runners.Parameterized.Parameters;
 
 import java.io.*;
 import java.util.ArrayList;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 
@@ -74,15 +76,15 @@ public class TesterDeCasosConErrores {
 
 
     String getErrorCode(String testCaseFilePath) {
-        String lineWithTheCode = null;
-        try {
-            lineWithTheCode = (new BufferedReader(new FileReader(testCaseFilePath))).readLine();
+        try (BufferedReader reader = new BufferedReader(new FileReader(testCaseFilePath))) {
+            Matcher matcher = Pattern.compile("\\[Error:.*?\\|\\d+\\]").matcher(reader.readLine());
+            if(matcher.find()){
+                return matcher.group();
+            }
         } catch (IOException e) {
             e.printStackTrace();
         }
-
-        String errorCode = lineWithTheCode.substring(3);
-        return errorCode;
+        throw new IllegalStateException("No error code in the first line of " + testCaseFilePath);
     }
 
 

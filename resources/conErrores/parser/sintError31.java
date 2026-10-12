@@ -1,4 +1,4 @@
-//[Error:)|8]
+///[Error:)|8]
 class Clase1{
     void m(){
         var a = 1 + ;
