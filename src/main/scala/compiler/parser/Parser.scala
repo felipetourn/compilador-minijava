@@ -2,7 +2,7 @@ package compiler.parser
 
 import compiler.entity.ContextualKeyword.{Non, NonSealedDescription, Permits, Sealed}
 import compiler.entity.TokenType.*
-import compiler.entity.ast.{BinaryExpression, Block, CompoundExpression, EmptyStatement, Expression, Literal, NullLiteral, PendingExpression, PostfixExpression, Primary, PrimitiveLiteral, ReturnStatement, Statement, UnaryExpression, VarAccess}
+import compiler.entity.ast.*
 import compiler.entity.symbolTable.*
 import compiler.entity.symbolTable.Inheritance.*
 import compiler.entity.{ContextualKeyword, Token, TokenType}
@@ -525,17 +525,22 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
         consumeToken(SEMICOLON)
         EmptyStatement(statementToken)
       case CLASS_IDENTIFIER =>
-        consumeToken(CLASS_IDENTIFIER)
-        restoSentIdClase()
+        val statement = restoSentIdClase(acceptToken(CLASS_IDENTIFIER))
         consumeToken(SEMICOLON)
-        EmptyStatement(statementToken)
+        statement
       case t if primerosDeExpresionSinIdClase.contains(t) =>
-        expresionSinIdClase()
+        val expression = expresionSinIdClase()
         consumeToken(SEMICOLON)
-        EmptyStatement(statementToken)
+        sentenciaExpresion(expression)
       case _ => expect(primerosDeSentencia)
     }
   }
+
+  private def sentenciaExpresion(expression: Expression): Statement =
+    expression match {
+      case assignment: Assignment => AssignmentStatement(assignment.token, assignment)
+      case other => CallStatement(other.token, other)
+    }
 
   private def restoDeclLocal(): Unit = {
     dimensionesOpcionales()
@@ -564,16 +569,17 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
       ()
     }
 
-  private def restoSentIdClase(): Unit =
+  private def restoSentIdClase(classToken: Token): Statement =
     actualToken.tokenType match {
       case LESS | OBRACKET | METVAR_IDENTIFIER =>
         tipoGenericoOpcional()
         restoDeclLocal()
+        EmptyStatement(classToken)
       case DOT =>
         consumeToken(DOT)
         val token = acceptToken(METVAR_IDENTIFIER)
         argsActuales(allowThis = true)
-        colaExpresion(PendingExpression(token), allowThis = true)
+        sentenciaExpresion(colaExpresion(PendingExpression(token), allowThis = true))
       case _ => expect(Set(LESS, OBRACKET, METVAR_IDENTIFIER, DOT))
     }
 
@@ -716,7 +722,7 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
     expresionOpcional()
   }
 
-  private def expresionSinIdClase(): Unit = inContext("an expression") {
+  private def expresionSinIdClase(): Expression = inContext("an expression") {
     actualToken.tokenType match {
       case METVAR_IDENTIFIER =>
         val idToken = acceptToken(METVAR_IDENTIFIER)
@@ -836,10 +842,9 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
         restoExpresion(restoExpresionCompuestaOpcional(postfixExpression, allowThis), allowThis)
       case t if operadoresBinarios.contains(t) =>
         val binaryExpression = BinaryExpression(operadorBinario(), VarAccess(idToken), expresionBasica(allowThis))
-        restoExpresion(restoExpresionCompuestaOpcional(binaryExpression, allowThis),allowThis)
+        restoExpresion(restoExpresionCompuestaOpcional(binaryExpression, allowThis), allowThis)
       case ASSIGN =>
-        operadorAsignacion()
-        expresionValor(allowThis)
+        Assignment(operadorAsignacion(), VarAccess(idToken), expresionValor(allowThis))
       case QUESTION =>
         consumeToken(QUESTION)
         expresionValor(allowThis)
@@ -910,10 +915,7 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
 
   private def restoExpresion(left: CompoundExpression, allowThis: Boolean): Expression =
     actualToken.tokenType match {
-      case ASSIGN =>
-        val assignToken = operadorAsignacion()
-        expresionValor(allowThis)
-        PendingExpression(assignToken)
+      case ASSIGN => Assignment(operadorAsignacion(), left, expresionValor(allowThis))
       case _ => ternarioOpcional(left, allowThis)
     }
 
@@ -958,7 +960,7 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
         colaValor(accesoOLlamada(idToken, allowThis), allowThis)
     }
 
-  private def restoValorParen(openParenToken:Token, allowThis: Boolean): Unit = inContext("a parenthesized expression or lambda") {
+  private def restoValorParen(openParenToken: Token, allowThis: Boolean): Unit = inContext("a parenthesized expression or lambda") {
     actualToken.tokenType match {
       case CPAREN =>
         consumeToken(CPAREN)

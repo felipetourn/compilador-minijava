@@ -26,4 +26,6 @@ case class UnaryExpression(token: Token, operand: CompoundExpression) extends Co
 
 case class PostfixExpression(token: Token, operand: Primary) extends CompoundExpression
 
+case class Assignment(token: Token, left: CompoundExpression, right: Expression) extends Expression
+
 case class PendingExpression(token: Token) extends Primary // TODO borrar al terminar 1b
