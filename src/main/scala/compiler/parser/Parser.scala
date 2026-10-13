@@ -522,7 +522,7 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
       case KW_IF => ifMet()
       case KW_WHILE => whileMet()
       case OBRACE => bloque()
-      case KW_FOR => forMet(); EmptyStatement(statementToken)
+      case KW_FOR => forMet()
       case t if primerosDeTipoPrimitivoOGenerico.contains(t) =>
         val typedLocalDeclaration = restoDeclLocal(statementToken, tipoPrimitivoOGenerico())
         consumeToken(SEMICOLON)
@@ -631,89 +631,100 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
     WhileStatement(whileToken, condition, body)
   }
 
-  private def forMet(): Unit =
-    consumeToken(KW_FOR)
+  private def forMet(): ForStatement = {
+    val forToken = acceptToken(KW_FOR)
     consumeToken(OPAREN)
-    qualifyContext("a for body") {
+    val header = qualifyContext("a for body") {
       forCuerpo()
     }
     consumeToken(CPAREN)
-    qualifyContext("a for statement") {
+    val body = qualifyContext("a for statement") {
       sentencia()
     }
+    header match {
+      case ClassicHeader(init, cond, upd) => ClassicFor(forToken, init, cond, upd, body)
+      case EachHeader(declType, id, iter) => ForEach(forToken, declType, id, iter, body)
+    }
+  }
 
-  private def forCuerpo(): Unit =
+  private def forCuerpo(): ForHeader =
     actualToken.tokenType match {
       case SEMICOLON =>
         consumeToken(SEMICOLON)
-        restoForClasico()
+        restoForClasico(None)
       case KW_VAR =>
-        consumeToken(KW_VAR)
-        consumeToken(METVAR_IDENTIFIER)
-        restoForVar()
+        val varToken = acceptToken(KW_VAR)
+        val idToken = acceptToken(METVAR_IDENTIFIER)
+        restoForVar(varToken, idToken)
       case t if primerosDeTipoPrimitivoOGenerico.contains(t) =>
-        tipoPrimitivoOGenerico()
-        restoDeclFor()
+        val typeToken = actualToken
+        val declType = tipoPrimitivoOGenerico()
+        restoDeclFor(typeToken, declType)
       case CLASS_IDENTIFIER =>
-        consumeToken(CLASS_IDENTIFIER)
-        restoForIdClase()
+        val classToken = acceptToken(CLASS_IDENTIFIER)
+        restoForIdClase(classToken)
       case t if primerosDeExpresionSinIdClase.contains(t) =>
-        expresionSinIdClase()
+        val init = sentenciaExpresion(expresionSinIdClase())
         consumeToken(SEMICOLON)
-        restoForClasico()
+        restoForClasico(Some(init))
       case _ => expect(primerosDeForCuerpo)
     }
 
-  private def restoForVar(): Unit =
+  private def restoForVar(varToken: Token, id: Token): ForHeader =
     actualToken.tokenType match {
       case ASSIGN =>
         consumeToken(ASSIGN)
-        expresionValor(allowThis = true)
+        val init = expresionValor(allowThis = true)
+        val localDeclaration = VarLocalDeclaration(varToken, id, init)
         consumeToken(SEMICOLON)
-        restoForClasico()
+        restoForClasico(Some(localDeclaration))
       case COLON =>
         consumeToken(COLON)
-        expresion(allowThis = true)
+        val iterable = expresion(allowThis = true)
+        EachHeader(None, id, iterable)
       case _ => expect(Set(ASSIGN, COLON))
     }
 
-  private def restoDeclFor(): Unit = {
-    dimensionesOpcionales()
-    consumeToken(METVAR_IDENTIFIER)
-    restoForDecl()
+  private def restoDeclFor(typeToken: Token, declaredType: Type): ForHeader = {
+    val typeWithDims = ArrayType.withDims(declaredType, dimensionesOpcionales())
+    val idToken = acceptToken(METVAR_IDENTIFIER)
+    restoForDecl(typeToken, typeWithDims, idToken)
   }
 
-  private def restoForDecl(): Unit =
+  private def restoForDecl(typeToken: Token, declaredType: Type, id: Token): ForHeader =
     actualToken.tokenType match {
       case ASSIGN | SEMICOLON =>
-        inicOpcional()
+        val declarator = List(Declarator(id, inicOpcional()))
+        val typedLocalDeclaration = TypedLocalDeclaration(typeToken, declaredType, declarator)
         consumeToken(SEMICOLON)
-        restoForClasico()
+        restoForClasico(Some(typedLocalDeclaration))
       case COLON =>
         consumeToken(COLON)
-        expresion(allowThis = true)
+        val iterable = expresion(allowThis = true)
+        EachHeader(Some(declaredType), id, iterable)
       case _ => expect(Set(ASSIGN, SEMICOLON, COLON))
     }
 
-  private def restoForIdClase(): Unit =
+  private def restoForIdClase(classToken: Token): ForHeader =
     actualToken.tokenType match {
       case LESS | OBRACKET | METVAR_IDENTIFIER =>
-        tipoGenericoOpcional()
-        restoDeclFor()
+        val refType = ReferenceType(classToken, tipoGenericoOpcional())
+        restoDeclFor(classToken, refType)
       case DOT =>
         consumeToken(DOT)
         val idToken = acceptToken(METVAR_IDENTIFIER)
         argsActuales(allowThis = true)
-        colaExpresion(PendingExpression(idToken), allowThis = true)
+        val init = sentenciaExpresion(colaExpresion(PendingExpression(idToken), allowThis = true))
         consumeToken(SEMICOLON)
-        restoForClasico()
+        restoForClasico(Some(init))
       case _ => expect(Set(LESS, OBRACKET, METVAR_IDENTIFIER, DOT))
     }
 
-  private def restoForClasico(): Unit = {
-    expresionOpcional()
+  private def restoForClasico(initialization: Option[Statement]): ClassicHeader = {
+    val condition = expresionOpcional()
     consumeToken(SEMICOLON)
-    expresionOpcional()
+    val update = expresionOpcional()
+    ClassicHeader(initialization, condition, update)
   }
 
   private def expresionSinIdClase(): Expression = inContext("an expression") {

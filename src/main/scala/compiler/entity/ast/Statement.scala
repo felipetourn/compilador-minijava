@@ -30,3 +30,11 @@ case class TypedLocalDeclaration(token: Token, declaredType: Type, declarators: 
 case class IfStatement(token: Token, condition: Expression, thenStatement: Statement, elseStatement: Option[Statement]) extends Statement
 
 case class WhileStatement(token: Token, condition: Expression, body: Statement) extends Statement
+
+sealed abstract class ForStatement extends Statement {
+  def body: Statement
+}
+
+case class ClassicFor(token: Token, initialization: Option[Statement], condition: Option[Expression], update: Option[Expression], body: Statement) extends ForStatement
+
+case class ForEach(token: Token, declaredType: Option[Type], id: Token, iterable: Expression, body: Statement) extends ForStatement
