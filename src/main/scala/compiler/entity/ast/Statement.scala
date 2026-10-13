@@ -26,3 +26,7 @@ case class VarLocalDeclaration(token: Token, id: Token, initialization: Expressi
 }
 
 case class TypedLocalDeclaration(token: Token, declaredType: Type, declarators: List[Declarator]) extends LocalDeclaration
+
+case class IfStatement(token: Token, condition: Expression, thenStatement: Statement, elseStatement: Option[Statement]) extends Statement
+
+case class WhileStatement(token: Token, condition: Expression, body: Statement) extends Statement

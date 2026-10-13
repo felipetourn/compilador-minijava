@@ -519,8 +519,8 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
         val returnStatement = returnMet()
         consumeToken(SEMICOLON)
         returnStatement
-      case KW_IF => ifMet(); EmptyStatement(statementToken)
-      case KW_WHILE => whileMet(); EmptyStatement(statementToken)
+      case KW_IF => ifMet()
+      case KW_WHILE => whileMet()
       case OBRACE => bloque()
       case KW_FOR => forMet(); EmptyStatement(statementToken)
       case t if primerosDeTipoPrimitivoOGenerico.contains(t) =>
@@ -598,37 +598,38 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
       None
     }
 
-  private def ifMet(): Unit =
-    consumeToken(KW_IF)
+  private def ifMet(): IfStatement = {
+    val ifToken = acceptToken(KW_IF)
     consumeToken(OPAREN)
-    qualifyContext("an if expression") {
+    val condition = qualifyContext("an if expression") {
       expresion(allowThis = true)
     }
     consumeToken(CPAREN)
-    qualifyContext("an if statement") {
+    val thenStatement = qualifyContext("an if statement") {
       sentencia()
     }
-    elseOpcional()
+    IfStatement(ifToken, condition, thenStatement, elseOpcional())
+  }
 
-  private def elseOpcional(): Unit =
+  private def elseOpcional(): Option[Statement] =
     if matchOpcional(KW_ELSE) then
       qualifyContext("an else statement") {
-        sentencia()
+        Some(sentencia())
       }
-    else {
-      ()
-    }
+    else None
 
-  private def whileMet(): Unit =
-    consumeToken(KW_WHILE)
+  private def whileMet(): WhileStatement = {
+    val whileToken = acceptToken(KW_WHILE)
     consumeToken(OPAREN)
-    qualifyContext("a while expression") {
+    val condition = qualifyContext("a while expression") {
       expresion(allowThis = true)
     }
     consumeToken(CPAREN)
-    qualifyContext("a while statement") {
+    val body = qualifyContext("a while statement") {
       sentencia()
     }
+    WhileStatement(whileToken, condition, body)
+  }
 
   private def forMet(): Unit =
     consumeToken(KW_FOR)
