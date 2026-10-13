@@ -1,6 +1,7 @@
 package compiler
 
 import compiler.entity.{Token, TokenType}
+import compiler.entity.symbolTable.ClassST
 import compiler.lexer.{Lexer, LexicalException}
 import compiler.parser.{Parser, SyntacticException}
 import compiler.semantic.{SemanticException, SymbolTable}
@@ -66,11 +67,22 @@ object Main:
   private def reportAST(symbolTable: SymbolTable): Unit =
     for
       definedType <- symbolTable.allTypes
-      unit <- definedType.declaredUnits
-      body <- unit.body
     do
-      System.out.println(s"${definedType.name}.${unit.name}(${unit.arity}):")
-      System.out.println(describeNode(body, 1))
+      definedType match
+        case classST: ClassST =>
+          for
+            attribute <- classST.declaredAttributes
+            initialization <- attribute.initialization
+          do
+            System.out.println(s"${definedType.name}.${attribute.name} =")
+            System.out.println(describeNode(initialization, 1))
+        case _ => ()
+      for
+        unit <- definedType.declaredUnits
+        body <- unit.body
+      do
+        System.out.println(s"${definedType.name}.${unit.name}(${unit.arity}):")
+        System.out.println(describeNode(body, 1))
 
   private def describeNode(value: Any, depth: Int): String =
     val indent = "  " * depth

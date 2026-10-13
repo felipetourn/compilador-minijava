@@ -376,8 +376,9 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
     }
 
   private def restoAtributo(attributeToken: Token, attributeType: Type, visibility: Visibility): Unit = inContext("a field declaration") {
-    symbolTable.attempt(actualClass.insertAttribute(new AttributeST(attributeToken, attributeType, visibility)))
-    inicOpcional()
+    val newAttribute = new AttributeST(attributeToken, attributeType, actualClass, visibility)
+    symbolTable.attempt(actualClass.insertAttribute(newAttribute))
+    newAttribute.initialization = inicOpcional()
     consumeToken(SEMICOLON)
   }
 
