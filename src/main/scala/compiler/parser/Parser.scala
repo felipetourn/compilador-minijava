@@ -510,7 +510,10 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
     val statementToken = actualToken
     actualToken.tokenType match {
       case SEMICOLON => consumeToken(SEMICOLON); EmptyStatement(statementToken)
-      case KW_VAR => varLocal(); consumeToken(SEMICOLON); EmptyStatement(statementToken)
+      case KW_VAR =>
+        val localVar = varLocal()
+        consumeToken(SEMICOLON)
+        localVar
       case KW_RETURN =>
         val returnStatement = returnMet()
         consumeToken(SEMICOLON)
@@ -520,10 +523,9 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
       case OBRACE => bloque()
       case KW_FOR => forMet(); EmptyStatement(statementToken)
       case t if primerosDeTipoPrimitivoOGenerico.contains(t) =>
-        tipoPrimitivoOGenerico()
-        restoDeclLocal()
+        val typedLocalDeclaration = restoDeclLocal(statementToken, tipoPrimitivoOGenerico())
         consumeToken(SEMICOLON)
-        EmptyStatement(statementToken)
+        typedLocalDeclaration
       case CLASS_IDENTIFIER =>
         val statement = restoSentIdClase(acceptToken(CLASS_IDENTIFIER))
         consumeToken(SEMICOLON)
@@ -542,39 +544,29 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
       case other => CallStatement(other.token, other)
     }
 
-  private def restoDeclLocal(): Unit = {
-    dimensionesOpcionales()
-    listaDecl()
+  private def restoDeclLocal(token: Token, baseType: Type): TypedLocalDeclaration = {
+    val declaredType = ArrayType.withDims(baseType, dimensionesOpcionales())
+    TypedLocalDeclaration(token, declaredType, listaDecl())
   }
 
-  private def listaDecl(): Unit = inContext("a variable declaration") {
+  private def listaDecl(): List[Declarator] = inContext("a variable declaration") {
     if (actualToken.tokenType == METVAR_IDENTIFIER) {
-      consumeToken(METVAR_IDENTIFIER)
-      inicOpcional()
-      restoListaDecl()
+      Declarator(acceptToken(METVAR_IDENTIFIER), inicOpcional()) :: restoListaDecl()
     } else {
       expect(Set(METVAR_IDENTIFIER))
     }
   }
 
-  private def inicOpcional(): Unit =
-    if matchOpcional(ASSIGN) then expresionValor(allowThis = true)
-    else {
-      ()
-    }
+  private def inicOpcional(): Option[Expression] =
+    if matchOpcional(ASSIGN) then Some(expresionValor(allowThis = true)) else None
 
-  private def restoListaDecl(): Unit =
-    if matchOpcional(COMMA) then listaDecl()
-    else {
-      ()
-    }
+  private def restoListaDecl(): List[Declarator] =
+    if matchOpcional(COMMA) then listaDecl() else Nil
 
   private def restoSentIdClase(classToken: Token): Statement =
     actualToken.tokenType match {
       case LESS | OBRACKET | METVAR_IDENTIFIER =>
-        tipoGenericoOpcional()
-        restoDeclLocal()
-        EmptyStatement(classToken)
+        restoDeclLocal(classToken, ReferenceType(classToken, tipoGenericoOpcional()))
       case DOT =>
         consumeToken(DOT)
         val token = acceptToken(METVAR_IDENTIFIER)
@@ -583,12 +575,12 @@ class Parser(private val lexer: Lexer, private val symbolTable: SymbolTable) {
       case _ => expect(Set(LESS, OBRACKET, METVAR_IDENTIFIER, DOT))
     }
 
-  private def varLocal(): Unit = inContext("a local variable declaration") {
+  private def varLocal(): VarLocalDeclaration = inContext("a local variable declaration") {
     if (actualToken.tokenType == KW_VAR) {
-      consumeToken(KW_VAR)
-      consumeToken(METVAR_IDENTIFIER)
+      val varToken = acceptToken(KW_VAR)
+      val idToken = acceptToken(METVAR_IDENTIFIER)
       consumeToken(ASSIGN)
-      expresionValor(allowThis = true)
+      VarLocalDeclaration(varToken, idToken, expresionValor(allowThis = true))
     } else {
       expect(Set(KW_VAR))
     }

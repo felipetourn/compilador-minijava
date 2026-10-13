@@ -1,6 +1,7 @@
 package compiler.entity.ast
 
 import compiler.entity.Token
+import compiler.entity.symbolTable.Type
 
 sealed abstract class Statement extends ASTNode
 
@@ -14,3 +15,14 @@ case class AssignmentStatement(token: Token, assignment: Assignment) extends Sta
 
 case class CallStatement(token: Token, expression: Expression) extends Statement
 
+case class Declarator(token: Token, initialization: Option[Expression]) extends ASTNode
+
+sealed abstract class LocalDeclaration extends Statement {
+  def declarators: List[Declarator]
+}
+
+case class VarLocalDeclaration(token: Token, id: Token, initialization: Expression) extends LocalDeclaration {
+  def declarators: List[Declarator] = List(Declarator(id, Some(initialization)))
+}
+
+case class TypedLocalDeclaration(token: Token, declaredType: Type, declarators: List[Declarator]) extends LocalDeclaration
