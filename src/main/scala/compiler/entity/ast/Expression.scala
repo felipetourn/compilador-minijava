@@ -2,7 +2,7 @@ package compiler.entity.ast
 
 import compiler.entity.Token
 import compiler.entity.TokenType.{CHAR, DOUBLE, FLOAT, INTEGER, KW_FALSE, KW_TRUE}
-import compiler.entity.symbolTable.{ExpressionType, NullType, PrimitiveType}
+import compiler.entity.symbolTable.{AttributeST, ExpressionType, NullType, PrimitiveType}
 import compiler.semantic.{SemanticException, SymbolTable}
 
 sealed abstract class Expression extends ASTNode {
@@ -38,8 +38,13 @@ case class NullLiteral(token: Token) extends Literal {
 
 case class VarAccess(token: Token) extends Primary {
   override def check(symbolTable: SymbolTable): ExpressionType = {
-    //TODO implementar
-    throw new SemanticException(token, "expression not checked yet")
+    // TODO chequear el encadenado
+    symbolTable.findVariable(token.lexeme) match {
+      case None => throw new SemanticException(token, s"variable ${token.lexeme} is not declared")
+      case Some(_: AttributeST) if symbolTable.currentUnit.isStatic =>
+        throw new SemanticException(token, s"attribute ${token.lexeme} cannot be used in a static method")
+      case Some(v) => v.variableType
+    }
   }
 }
 

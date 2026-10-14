@@ -1,7 +1,7 @@
 package compiler.entity.ast
 
 import compiler.entity.Token
-import compiler.entity.symbolTable.{LocalVariableST, Type}
+import compiler.entity.symbolTable.{LocalVariableST, NullType, Type, VoidType}
 import compiler.semantic.{SemanticException, SymbolTable}
 
 sealed abstract class Statement extends ASTNode {
@@ -46,7 +46,13 @@ sealed abstract class LocalDeclaration extends Statement {
 case class VarLocalDeclaration(token: Token, id: Token, initialization: Expression) extends LocalDeclaration {
   def declarators: List[Declarator] = List(Declarator(id, Some(initialization)))
 
-  override def check(symbolTable: SymbolTable): Unit = {}
+  override def check(symbolTable: SymbolTable): Unit = {
+    initialization.check(symbolTable) match {
+      case _: NullType => throw new SemanticException(id, s"cannot infer the type of ${id.lexeme} from null")
+      case _: VoidType => throw new SemanticException(id, s"cannot infer the type of ${id.lexeme} from a void expression")
+      case t: Type => symbolTable.declareLocalVariable(new LocalVariableST(id, t))
+    }
+  }
 }
 
 case class TypedLocalDeclaration(token: Token, declaredType: Type, declarators: List[Declarator]) extends LocalDeclaration {
