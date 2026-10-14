@@ -13,7 +13,9 @@ class SymbolTable {
   private val predefinedNames = mutable.Set.empty[String]
   private val discardedTypes = mutable.Set.empty[String]
   private val errors = mutable.ListBuffer.empty[SemanticException]
+  private val localScopes = mutable.Stack.empty[mutable.LinkedHashMap[String, LocalVariableST]]
   var currentType: DefinedTypeST = uninitialized
+  var currentUnit: UnitST = uninitialized
 
   loadPredefined()
 
@@ -97,4 +99,37 @@ class SymbolTable {
 
   def consolidate(): Unit =
     types.values.foreach(t => t.consolidate(this))
+
+  def openScope(): Unit =
+    localScopes.push(mutable.LinkedHashMap.empty[String, LocalVariableST])
+
+  def closeScope(): Unit =
+    localScopes.pop()
+
+  def declareLocalVariable(local: LocalVariableST): Unit = {
+    if localScopes.exists(scope => scope.contains(local.name))
+    then throw new SemanticException(local.token, s"local variable ${local.name} is already declared")
+    else if currentUnit.parameters.exists(p => p.name == local.name)
+    then throw new SemanticException(local.token, s"local variable ${local.name} is already declared as a parameter")
+    else localScopes.top(local.name) = local
+  }
+
+  def findVariable(name: String): Option[VariableST] = {
+    localScopes.collectFirst{ case scope if scope.contains(name) => scope(name) }
+      .orElse(currentUnit.parameters.find(p => p.name == name))
+      .orElse(currentType match {
+        case c: ClassST => c.findAttribute(name)
+        case _ => None
+      })
+  }
+
+  def checkStatements(): Unit = {
+    types.values.foreach(t =>
+      currentType = t
+      t.declaredUnits.foreach{ du =>
+        currentUnit = du
+        du.body.foreach(b => b.check(this))
+    })
+  }
+
 }

@@ -5,6 +5,7 @@ import compiler.entity.Token
 class ParameterST(
                    val token: Token,
                    val paramType: Type
-                 ) extends EntityST {
+                 ) extends VariableST {
 
+  override def variableType: Type = paramType
 }

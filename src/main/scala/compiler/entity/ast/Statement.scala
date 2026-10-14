@@ -2,18 +2,35 @@ package compiler.entity.ast
 
 import compiler.entity.Token
 import compiler.entity.symbolTable.Type
+import compiler.semantic.SymbolTable
 
-sealed abstract class Statement extends ASTNode
+sealed abstract class Statement extends ASTNode {
+  def check(symbolTable: SymbolTable): Unit
+}
 
-case class Block(token: Token, statements: List[Statement]) extends Statement
+case class Block(token: Token, statements: List[Statement]) extends Statement {
+  override def check(symbolTable: SymbolTable): Unit = {
+    symbolTable.openScope()
+    statements.foreach(s => symbolTable.attempt(s.check(symbolTable)))
+    symbolTable.closeScope()
+  }
+}
 
-case class EmptyStatement(token: Token) extends Statement
+case class EmptyStatement(token: Token) extends Statement {
+  override def check(symbolTable: SymbolTable): Unit = {}
+}
 
-case class ReturnStatement(token: Token, expression: Option[Expression]) extends Statement
+case class ReturnStatement(token: Token, expression: Option[Expression]) extends Statement {
+  override def check(symbolTable: SymbolTable): Unit = {}
+}
 
-case class AssignmentStatement(token: Token, assignment: Assignment) extends Statement
+case class AssignmentStatement(token: Token, assignment: Assignment) extends Statement {
+  override def check(symbolTable: SymbolTable): Unit = {}
+}
 
-case class CallStatement(token: Token, expression: Expression) extends Statement
+case class CallStatement(token: Token, expression: Expression) extends Statement {
+  override def check(symbolTable: SymbolTable): Unit = {}
+}
 
 case class Declarator(token: Token, initialization: Option[Expression]) extends ASTNode
 
@@ -23,18 +40,30 @@ sealed abstract class LocalDeclaration extends Statement {
 
 case class VarLocalDeclaration(token: Token, id: Token, initialization: Expression) extends LocalDeclaration {
   def declarators: List[Declarator] = List(Declarator(id, Some(initialization)))
+
+  override def check(symbolTable: SymbolTable): Unit = {}
 }
 
-case class TypedLocalDeclaration(token: Token, declaredType: Type, declarators: List[Declarator]) extends LocalDeclaration
+case class TypedLocalDeclaration(token: Token, declaredType: Type, declarators: List[Declarator]) extends LocalDeclaration {
+  override def check(symbolTable: SymbolTable): Unit = {}
+}
 
-case class IfStatement(token: Token, condition: Expression, thenStatement: Statement, elseStatement: Option[Statement]) extends Statement
+case class IfStatement(token: Token, condition: Expression, thenStatement: Statement, elseStatement: Option[Statement]) extends Statement {
+  override def check(symbolTable: SymbolTable): Unit = {}
+}
 
-case class WhileStatement(token: Token, condition: Expression, body: Statement) extends Statement
+case class WhileStatement(token: Token, condition: Expression, body: Statement) extends Statement {
+  override def check(symbolTable: SymbolTable): Unit = {}
+}
 
 sealed abstract class ForStatement extends Statement {
   def body: Statement
 }
 
-case class ClassicFor(token: Token, initialization: Option[Statement], condition: Option[Expression], update: Option[Expression], body: Statement) extends ForStatement
+case class ClassicFor(token: Token, initialization: Option[Statement], condition: Option[Expression], update: Option[Expression], body: Statement) extends ForStatement {
+  override def check(symbolTable: SymbolTable): Unit = {}
+}
 
-case class ForEach(token: Token, declaredType: Option[Type], id: Token, iterable: Expression, body: Statement) extends ForStatement
+case class ForEach(token: Token, declaredType: Option[Type], id: Token, iterable: Expression, body: Statement) extends ForStatement {
+  override def check(symbolTable: SymbolTable): Unit = {}
+}

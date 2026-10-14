@@ -42,6 +42,7 @@ object Main:
       if errors.isEmpty then
         symbolTable.checkDeclarations()
         symbolTable.consolidate()
+        symbolTable.checkStatements()
       reportParser(errors)
       reportSemantic(symbolTable.detectedErrors)
       if errors.isEmpty && symbolTable.detectedErrors.isEmpty then

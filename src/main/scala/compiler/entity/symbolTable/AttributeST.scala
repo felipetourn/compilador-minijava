@@ -8,7 +8,7 @@ class AttributeST(
                    val attributeType: Type,
                    val declaredIn: ClassST,
                    val visibility: Visibility
-                 ) extends MemberST {
+                 ) extends MemberST, VariableST {
   var initialization: Option[Expression] = None
 
   def instantiateAttribute(substitution: Option[(String, Type)]): AttributeST = {
@@ -19,4 +19,6 @@ class AttributeST(
         new AttributeST(token, newAttributeType, declaredIn, visibility)
     }
   }
+
+  override def variableType: Type = attributeType
 }

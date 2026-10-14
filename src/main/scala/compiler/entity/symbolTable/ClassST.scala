@@ -129,4 +129,6 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
       case _ => ()
     }
   }
+
+  def findAttribute(name: String): Option[AttributeST] = attributes.get(name)
 }
