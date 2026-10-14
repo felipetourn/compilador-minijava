@@ -54,6 +54,10 @@ extension (t: Type)
 
 case class VoidType(token: Token)
 
+object VoidType {
+  val voidType: VoidType = VoidType(Token(TokenType.KW_VOID, "void", 0))
+}
+
 type ReturnType = Type | VoidType
 
 case class NullType(token: Token)
@@ -81,6 +85,7 @@ extension (t: ReturnType)
 
 object ReferenceType {
   val objectType: ReferenceType = ReferenceType(Token(TokenType.CLASS_IDENTIFIER, "Object", 0), None)
+  val stringType: ReferenceType = ReferenceType(Token(TokenType.CLASS_IDENTIFIER, "String", 0), None)
 }
 
 object ArrayType {

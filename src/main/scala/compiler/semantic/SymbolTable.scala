@@ -3,6 +3,9 @@ package compiler.semantic
 import compiler.entity.TokenType.*
 import compiler.entity.symbolTable.*
 import compiler.entity.symbolTable.Inheritance.*
+import compiler.entity.symbolTable.PrimitiveType.{booleanType, charType, intType}
+import compiler.entity.symbolTable.ReferenceType.stringType
+import compiler.entity.symbolTable.VoidType.voidType
 import compiler.entity.{Token, TokenType}
 
 import scala.collection.mutable
@@ -57,16 +60,6 @@ class SymbolTable {
 
   private def syntheticToken(tokenType: TokenType, lexeme: String): Token =
     Token(tokenType, lexeme, 0)
-
-  private def intType: PrimitiveType = PrimitiveType(syntheticToken(KW_INT, "int"))
-
-  private def charType: PrimitiveType = PrimitiveType(syntheticToken(KW_CHAR, "char"))
-
-  private def booleanType: PrimitiveType = PrimitiveType(syntheticToken(KW_BOOLEAN, "boolean"))
-
-  private def stringType: ReferenceType = ReferenceType(syntheticToken(CLASS_IDENTIFIER, "String"), None)
-
-  private def voidType: VoidType = VoidType(syntheticToken(KW_VOID, "void"))
 
   def findType(name: String): Option[DefinedTypeST] = types.get(name)
 
