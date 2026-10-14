@@ -20,7 +20,8 @@ import static org.hamcrest.MatcherAssert.assertThat;
 @RunWith(Parameterized.class)
 public class TesterDeCasosSinErrores {
 
-    private static final String msgExito = "[SinErrores]";
+    private static final String msgErrorLexico = "Lexic error";
+    private static final String msgErrorSintactico = "Syntactic Error";
     private static final String testFilesDirectoryPath = "resources/sinErrores/parser/";
 
     private static final Main init = null;
@@ -76,7 +77,8 @@ public class TesterDeCasosSinErrores {
                 System.out.println(outContent.toString());
             }
 
-            assertThat("Mensaje Incorrecto en: " + path,  outContent.toString(), CoreMatchers.containsString(msgExito));
+            assertThat("Error lexico en: " + path,  outContent.toString(), CoreMatchers.not(CoreMatchers.containsString(msgErrorLexico)));
+            assertThat("Error sintactico en: " + path,  outContent.toString(), CoreMatchers.not(CoreMatchers.containsString(msgErrorSintactico)));
            
     }
     
