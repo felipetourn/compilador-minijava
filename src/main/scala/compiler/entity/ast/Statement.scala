@@ -2,10 +2,12 @@ package compiler.entity.ast
 
 import compiler.entity.Token
 import compiler.entity.symbolTable.{LocalVariableST, Type}
-import compiler.semantic.SymbolTable
+import compiler.semantic.{SemanticException, SymbolTable}
 
 sealed abstract class Statement extends ASTNode {
   def check(symbolTable: SymbolTable): Unit
+
+  def checkAsBody(symbolTable: SymbolTable): Unit = check(symbolTable)
 }
 
 case class Block(token: Token, statements: List[Statement]) extends Statement {
@@ -36,6 +38,9 @@ case class Declarator(token: Token, initialization: Option[Expression]) extends 
 
 sealed abstract class LocalDeclaration extends Statement {
   def declarators: List[Declarator]
+
+  override def checkAsBody(symbolTable: SymbolTable): Unit =
+    throw new SemanticException(token, "local variable declaration must be inside a block")
 }
 
 case class VarLocalDeclaration(token: Token, id: Token, initialization: Expression) extends LocalDeclaration {
@@ -57,11 +62,18 @@ case class TypedLocalDeclaration(token: Token, declaredType: Type, declarators: 
 }
 
 case class IfStatement(token: Token, condition: Expression, thenStatement: Statement, elseStatement: Option[Statement]) extends Statement {
-  override def check(symbolTable: SymbolTable): Unit = {}
+  override def check(symbolTable: SymbolTable): Unit = {
+    // TODO chequear que condition sea boolean
+    symbolTable.attempt(thenStatement.checkAsBody(symbolTable))
+    elseStatement.foreach(s => symbolTable.attempt(s.checkAsBody(symbolTable)))
+  }
 }
 
 case class WhileStatement(token: Token, condition: Expression, body: Statement) extends Statement {
-  override def check(symbolTable: SymbolTable): Unit = {}
+  override def check(symbolTable: SymbolTable): Unit = {
+    // TODO chequear que condition sea boolean
+    symbolTable.attempt(body.checkAsBody(symbolTable))
+  }
 }
 
 sealed abstract class ForStatement extends Statement {
