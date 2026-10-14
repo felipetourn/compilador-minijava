@@ -71,8 +71,7 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
     }
 
   @tailrec
-  final protected def checkType(symbolTable: SymbolTable, actualType: ReturnType, methodGenerics: Set[String] = Set.empty,
-                               isStatic: Boolean = false): Unit = {
+  final private[compiler] def checkType(symbolTable: SymbolTable, actualType: ReturnType, methodGenerics: Set[String] = Set.empty, isStatic: Boolean = false): Unit = {
     actualType match {
       case _: VoidType => ()
       case _: PrimitiveType => ()

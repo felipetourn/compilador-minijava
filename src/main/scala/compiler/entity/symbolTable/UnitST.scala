@@ -12,6 +12,9 @@ abstract class UnitST(
   def arity: Int = parameters.length
   var body: Option[Block] = None
 
+  def isStatic: Boolean = false
+  def genericNames: Set[String] = Set.empty
+
   def declaredTypes: List[ReturnType] = parameters.map(_.paramType)
 
   def checkRepeatedParameters(): Unit = {

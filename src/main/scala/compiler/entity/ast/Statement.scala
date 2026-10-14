@@ -1,7 +1,7 @@
 package compiler.entity.ast
 
 import compiler.entity.Token
-import compiler.entity.symbolTable.Type
+import compiler.entity.symbolTable.{LocalVariableST, Type}
 import compiler.semantic.SymbolTable
 
 sealed abstract class Statement extends ASTNode {
@@ -45,7 +45,15 @@ case class VarLocalDeclaration(token: Token, id: Token, initialization: Expressi
 }
 
 case class TypedLocalDeclaration(token: Token, declaredType: Type, declarators: List[Declarator]) extends LocalDeclaration {
-  override def check(symbolTable: SymbolTable): Unit = {}
+  override def check(symbolTable: SymbolTable): Unit = {
+    symbolTable.checkType(declaredType)
+    declarators.foreach { d =>
+      symbolTable.attempt {
+        //TODO chequear la inicialización contra declaredType
+        symbolTable.declareLocalVariable(new LocalVariableST(d.token, declaredType))
+      }
+    }
+  }
 }
 
 case class IfStatement(token: Token, condition: Expression, thenStatement: Statement, elseStatement: Option[Statement]) extends Statement {

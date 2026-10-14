@@ -11,7 +11,7 @@ class MethodST(
                 val declaredIn: DefinedTypeST,
                 visibility: Visibility = Public,
                 val generics: List[GenericType] = List.empty[GenericType],
-                val isStatic: Boolean = false,
+                override val isStatic: Boolean = false,
                 val isFinal: Boolean = false
               ) extends UnitST(token, parameters, visibility) {
 
@@ -19,7 +19,7 @@ class MethodST(
 
   override def declaredTypes: List[ReturnType] = returnType :: super.declaredTypes
 
-  def genericNames: Set[String] = generics.map(_.token.lexeme).toSet
+  override def genericNames: Set[String] = generics.map(_.token.lexeme).toSet
 
   def checkRepeatedGenerics(): Unit = {
     generics.foldLeft(Set.empty[String]) { (visited, g) =>

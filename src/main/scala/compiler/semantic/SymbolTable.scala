@@ -132,4 +132,8 @@ class SymbolTable {
     })
   }
 
+  def checkType(actualType: Type): Unit = {
+    currentType.checkType(this, actualType, currentUnit.genericNames, currentUnit.isStatic)
+  }
+
 }
