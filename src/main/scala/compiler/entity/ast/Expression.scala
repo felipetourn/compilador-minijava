@@ -1,8 +1,13 @@
 package compiler.entity.ast
 
 import compiler.entity.Token
+import compiler.entity.TokenType.{CHAR, DOUBLE, FLOAT, INTEGER, KW_FALSE, KW_TRUE}
+import compiler.entity.symbolTable.{ExpressionType, NullType, PrimitiveType}
+import compiler.semantic.{SemanticException, SymbolTable}
 
-sealed abstract class Expression extends ASTNode
+sealed abstract class Expression extends ASTNode {
+  def check(symbolTable: SymbolTable): ExpressionType
+}
 
 sealed abstract class CompoundExpression extends Expression
 
@@ -14,18 +19,62 @@ sealed abstract class Primary extends Operand {
   var chain: Option[Chained] = None
 }
 
-case class PrimitiveLiteral(token: Token) extends Literal
+case class PrimitiveLiteral(token: Token) extends Literal {
+  override def check(symbolTable: SymbolTable): ExpressionType = {
+    token.tokenType match {
+      case INTEGER => PrimitiveType.intType
+      case FLOAT => PrimitiveType.floatType
+      case DOUBLE => PrimitiveType.doubleType
+      case CHAR => PrimitiveType.charType
+      case KW_TRUE | KW_FALSE => PrimitiveType.booleanType
+      case _ => throw new IllegalStateException(s"${token.tokenType}")
+    }
+  }
+}
 
-case class NullLiteral(token: Token) extends Literal
+case class NullLiteral(token: Token) extends Literal {
+  override def check(symbolTable: SymbolTable): ExpressionType = NullType(token)
+}
 
-case class VarAccess(token: Token) extends Primary
+case class VarAccess(token: Token) extends Primary {
+  override def check(symbolTable: SymbolTable): ExpressionType = {
+    //TODO implementar
+    throw new SemanticException(token, "expression not checked yet")
+  }
+}
 
-case class BinaryExpression(token: Token, left: CompoundExpression, right: CompoundExpression) extends CompoundExpression
+case class BinaryExpression(token: Token, left: CompoundExpression, right: CompoundExpression) extends CompoundExpression {
+  override def check(symbolTable: SymbolTable): ExpressionType = {
+    //TODO implementar
+    throw new SemanticException(token, "expression not checked yet")
+  }
+}
 
-case class UnaryExpression(token: Token, operand: CompoundExpression) extends CompoundExpression
+case class UnaryExpression(token: Token, operand: CompoundExpression) extends CompoundExpression {
+  override def check(symbolTable: SymbolTable): ExpressionType = {
+    //TODO implementar
+    throw new SemanticException(token, "expression not checked yet")
+  }
+}
 
-case class PostfixExpression(token: Token, operand: Primary) extends CompoundExpression
+case class PostfixExpression(token: Token, operand: Primary) extends CompoundExpression {
+  override def check(symbolTable: SymbolTable): ExpressionType = {
+    //TODO implementar
+    throw new SemanticException(token, "expression not checked yet")
+  }
+}
 
-case class Assignment(token: Token, left: CompoundExpression, right: Expression) extends Expression
+case class Assignment(token: Token, left: CompoundExpression, right: Expression) extends Expression {
+  override def check(symbolTable: SymbolTable): ExpressionType = {
+    //TODO implementar
+    throw new SemanticException(token, "expression not checked yet")
+  }
+}
 
-case class PendingExpression(token: Token) extends Primary // TODO borrar al terminar 1b
+case class PendingExpression(token: Token) extends Primary {
+  // TODO borrar al terminar 1b
+  override def check(symbolTable: SymbolTable): ExpressionType = {
+    //TODO implementar
+    throw new SemanticException(token, "expression not checked yet")
+  }
+}

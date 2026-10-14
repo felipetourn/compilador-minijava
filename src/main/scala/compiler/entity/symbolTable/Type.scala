@@ -14,6 +14,14 @@ case class GenericType(token: Token) extends Type
 
 case class PrimitiveType(token: Token) extends Type
 
+object PrimitiveType {
+  val intType: PrimitiveType = PrimitiveType(Token(TokenType.KW_INT, "int", 0))
+  val floatType: PrimitiveType = PrimitiveType(Token(TokenType.KW_FLOAT, "float", 0))
+  val doubleType: PrimitiveType = PrimitiveType(Token(TokenType.KW_DOUBLE, "double", 0))
+  val charType: PrimitiveType = PrimitiveType(Token(TokenType.KW_CHAR, "char", 0))
+  val booleanType: PrimitiveType = PrimitiveType(Token(TokenType.KW_BOOLEAN, "boolean", 0))
+}
+
 case class ArrayType private(base: Type, dims: Int) extends Type
 
 extension (t: Type)
@@ -47,6 +55,10 @@ extension (t: Type)
 case class VoidType(token: Token)
 
 type ReturnType = Type | VoidType
+
+case class NullType(token: Token)
+
+type ExpressionType = ReturnType | NullType
 
 extension (t: ReturnType)
   @tailrec
