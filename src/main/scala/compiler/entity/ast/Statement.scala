@@ -1,7 +1,7 @@
 package compiler.entity.ast
 
 import compiler.entity.Token
-import compiler.entity.symbolTable.{LocalVariableST, NullType, Type, VoidType}
+import compiler.entity.symbolTable.{LocalVariableST, NullType, Type, VoidType, conformsTo, displayName}
 import compiler.semantic.{SemanticException, SymbolTable}
 
 sealed abstract class Statement extends ASTNode {
@@ -62,7 +62,11 @@ case class TypedLocalDeclaration(token: Token, declaredType: Type, declarators: 
     symbolTable.checkType(declaredType)
     declarators.foreach { d =>
       symbolTable.attempt {
-        //TODO chequear la inicialización contra declaredType
+        d.initialization.foreach { e =>
+          val initializationType = e.check(symbolTable)
+          if !initializationType.conformsTo(declaredType) then
+            throw new SemanticException(d.token, s"incompatible types in initialization of ${d.token.lexeme}: ${initializationType.displayName} does not conform to ${declaredType.displayName}")
+        }
         symbolTable.declareLocalVariable(new LocalVariableST(d.token, declaredType))
       }
     }
