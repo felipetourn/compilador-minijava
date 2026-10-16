@@ -1,13 +1,19 @@
 package compiler.entity.ast
 
 import compiler.entity.Token
-import compiler.entity.symbolTable.{LocalVariableST, NullType, Type, VoidType, conformsTo, displayName}
+import compiler.entity.symbolTable.{LocalVariableST, NullType, PrimitiveType, Type, VoidType, conformsTo, displayName}
 import compiler.semantic.{SemanticException, SymbolTable}
 
 sealed abstract class Statement extends ASTNode {
   def check(symbolTable: SymbolTable): Unit
 
   def checkAsBody(symbolTable: SymbolTable): Unit = check(symbolTable)
+
+  protected def checkCondition(condition: Expression, symbolTable: SymbolTable): Unit = {
+    val conditionType = condition.check(symbolTable)
+    if !conditionType.conformsTo(PrimitiveType.booleanType) then
+      throw new SemanticException(token, s"condition of ${token.lexeme} must be boolean, but found ${conditionType.displayName}")
+  }
 }
 
 case class Block(token: Token, statements: List[Statement]) extends Statement {
@@ -75,7 +81,7 @@ case class TypedLocalDeclaration(token: Token, declaredType: Type, declarators: 
 
 case class IfStatement(token: Token, condition: Expression, thenStatement: Statement, elseStatement: Option[Statement]) extends Statement {
   override def check(symbolTable: SymbolTable): Unit = {
-    // TODO chequear que condition sea boolean
+    symbolTable.attempt(checkCondition(condition, symbolTable))
     symbolTable.attempt(thenStatement.checkAsBody(symbolTable))
     elseStatement.foreach(s => symbolTable.attempt(s.checkAsBody(symbolTable)))
   }
@@ -83,7 +89,7 @@ case class IfStatement(token: Token, condition: Expression, thenStatement: State
 
 case class WhileStatement(token: Token, condition: Expression, body: Statement) extends Statement {
   override def check(symbolTable: SymbolTable): Unit = {
-    // TODO chequear que condition sea boolean
+    symbolTable.attempt(checkCondition(condition, symbolTable))
     symbolTable.attempt(body.checkAsBody(symbolTable))
   }
 }
