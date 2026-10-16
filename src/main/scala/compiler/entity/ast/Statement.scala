@@ -27,7 +27,9 @@ case class ReturnStatement(token: Token, expression: Option[Expression]) extends
 }
 
 case class AssignmentStatement(token: Token, assignment: Assignment) extends Statement {
-  override def check(symbolTable: SymbolTable): Unit = {}
+  override def check(symbolTable: SymbolTable): Unit = {
+    assignment.check(symbolTable)
+  }
 }
 
 case class CallStatement(token: Token, expression: Expression) extends Statement {

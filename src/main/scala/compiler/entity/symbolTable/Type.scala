@@ -1,6 +1,7 @@
 package compiler.entity.symbolTable
 
 import compiler.entity.*
+import compiler.semantic.SymbolTable
 
 import scala.annotation.tailrec
 
@@ -79,6 +80,22 @@ extension (t: ReturnType)
           })
       case (_: VoidType, _: VoidType) => true
       case (x: ArrayType, y: ArrayType) => x.dims == y.dims && x.base.sameType(y.base)
+      case _ => false
+    }
+  }
+
+extension (t: ExpressionType)
+  def conformsTo(targetType: Type): Boolean = {
+    (t, targetType) match {
+      case (_: VoidType, _) => false
+      case (_: NullType, _: PrimitiveType) => false
+      case (_: NullType, _) => true
+      case (source: Type, _) if source.sameType(targetType) => true
+      case (_: (ReferenceType | ArrayType), target: ReferenceType) if target.sameType(ReferenceType.objectType) => true
+      case (source: ReferenceType, target: ReferenceType) =>
+        SymbolTable.instance.findType(source.name)
+          .filter(_.isValid)
+          .exists(_.instantiatedSupertypes(source).exists(_.conformsTo(target)))
       case _ => false
     }
   }

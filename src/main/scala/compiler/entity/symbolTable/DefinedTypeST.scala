@@ -204,6 +204,11 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
       case _ => None
     }
 
+  def instantiatedSupertypes(reference: ReferenceType): List[Type] = {
+    val substitution = substitutionFor(this, reference).toList.toMap
+    directSupertypes.map(_.substituteType(substitution))
+  }
+
   protected def checkInterfaceImplementation(): Unit = {}
 
   protected def checkCompatibleInterfaces(interfaces: List[(DefinedTypeST, Option[(String, Type)])]): mutable.Set[(String, Int)] = {

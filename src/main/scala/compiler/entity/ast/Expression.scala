@@ -2,11 +2,12 @@ package compiler.entity.ast
 
 import compiler.entity.Token
 import compiler.entity.TokenType.{CHAR, DOUBLE, FLOAT, INTEGER, KW_FALSE, KW_TRUE}
-import compiler.entity.symbolTable.{AttributeST, ExpressionType, NullType, PrimitiveType}
+import compiler.entity.symbolTable.{AttributeST, ExpressionType, NullType, PrimitiveType, Type, conformsTo}
 import compiler.semantic.{SemanticException, SymbolTable}
 
 sealed abstract class Expression extends ASTNode {
   def check(symbolTable: SymbolTable): ExpressionType
+  def isAssignable: Boolean = false
 }
 
 sealed abstract class CompoundExpression extends Expression
@@ -46,6 +47,11 @@ case class VarAccess(token: Token) extends Primary {
       case Some(v) => v.variableType
     }
   }
+
+  override def isAssignable: Boolean = {
+    chain.isEmpty
+    //TODO agregar chequeo encadenados
+  }
 }
 
 case class BinaryExpression(token: Token, left: CompoundExpression, right: CompoundExpression) extends CompoundExpression {
@@ -71,8 +77,14 @@ case class PostfixExpression(token: Token, operand: Primary) extends CompoundExp
 
 case class Assignment(token: Token, left: CompoundExpression, right: Expression) extends Expression {
   override def check(symbolTable: SymbolTable): ExpressionType = {
-    //TODO implementar
-    throw new SemanticException(token, "expression not checked yet")
+    if !left.isAssignable then throw new SemanticException(token, "left side of the assignment is not assignable")
+    left.check(symbolTable) match {
+      case leftType: Type =>
+        if !right.check(symbolTable).conformsTo(leftType) then
+          throw new SemanticException(token, "incompatible types in assignment: right side does not conform to left side")
+        leftType
+      case other => throw new IllegalStateException(s"assignable expression of type $other")
+    }
   }
 }
 
