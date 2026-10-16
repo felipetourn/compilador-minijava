@@ -21,19 +21,19 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
 
   def directSupertypes: List[ReferenceType]
 
-  private def parentTypes(symbolTable: SymbolTable): List[DefinedTypeST] =
-    parentReferences.flatMap(r => symbolTable.findType(r.name))
+  private def parentTypes(): List[DefinedTypeST] =
+    parentReferences.flatMap(r => SymbolTable.instance.findType(r.name))
 
   def isValid: Boolean = valid
 
-  def checkDeclaration(symbolTable: SymbolTable): Unit = {
-    if !symbolTable.attempt(checkHeader(symbolTable)) then valid = false
-    else symbolTable.attempt(checkModifiers(symbolTable))
-    checkMembers(symbolTable)
+  def checkDeclaration(): Unit = {
+    if !SymbolTable.instance.attempt(checkHeader()) then valid = false
+    else SymbolTable.instance.attempt(checkModifiers())
+    checkMembers()
   }
 
-  private def checkModifiers(symbolTable: SymbolTable): Unit = {
-    val supertypes = directSupertypes.map(r => (r, resolve(r, symbolTable)))
+  private def checkModifiers(): Unit = {
+    val supertypes = directSupertypes.map(r => (r, resolve(r)))
     supertypes.foreach { (reference, supertype) =>
       if supertype.modifier == TypeModifier.Final then
         throw new SemanticException(reference.token, s"$name cannot inherit from final class ${supertype.name}")
@@ -45,42 +45,42 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
       throw new SemanticException(token, s"$name inherits from a sealed type, so it must be final, sealed or non-sealed")
     else if !inheritsFromSealed && modifier == TypeModifier.NonSealed then
       throw new SemanticException(token, s"$name cannot be non-sealed because it does not inherit from a sealed type")
-    if modifier == TypeModifier.Sealed then checkPermitted(symbolTable)
+    if modifier == TypeModifier.Sealed then checkPermitted()
   }
 
-  private def checkPermitted(symbolTable: SymbolTable): Unit = {
+  private def checkPermitted(): Unit = {
     permitted.foldLeft(Set.empty[String]) { (seen, p) =>
       if seen.contains(p.name) then
         throw new SemanticException(p.token, s"type ${p.name} is repeated in the permits clause of $name")
-      else if !resolve(p, symbolTable).directSupertypes.exists(_.name == name) then
+      else if !resolve(p).directSupertypes.exists(_.name == name) then
         throw new SemanticException(p.token, s"permitted type ${p.name} does not directly inherit from sealed type $name")
       else
         seen + p.name
     }
-    if permitted.isEmpty && !symbolTable.allTypes.exists(t => t.directSupertypes.exists(_.name == name)) then
+    if permitted.isEmpty && !SymbolTable.instance.allTypes.exists(t => t.directSupertypes.exists(_.name == name)) then
       throw new SemanticException(token, s"sealed type $name must have at least one direct subtype")
   }
 
-  protected def checkHeader(symbolTable: SymbolTable): Unit
+  protected def checkHeader(): Unit
 
-  protected def checkMembers(symbolTable: SymbolTable): Unit =
+  protected def checkMembers(): Unit =
     methods.filterInPlace { (key, m) =>
-      val accepted = symbolTable.attempt(m.declaredTypes.foreach(t => checkType(symbolTable, t, m.genericNames, m.isStatic)))
+      val accepted = SymbolTable.instance.attempt(m.declaredTypes.foreach(t => checkType(t, m.genericNames, m.isStatic)))
       if !accepted then rejectedMethods += key
       accepted
     }
 
   @tailrec
-  final private[compiler] def checkType(symbolTable: SymbolTable, actualType: ReturnType, methodGenerics: Set[String] = Set.empty, isStatic: Boolean = false): Unit = {
+  final private[compiler] def checkType(actualType: ReturnType, methodGenerics: Set[String] = Set.empty, isStatic: Boolean = false): Unit = {
     actualType match {
       case _: VoidType => ()
       case _: PrimitiveType => ()
       case rt: ReferenceType =>
-        val definedType = resolve(rt, symbolTable)
+        val definedType = resolve(rt)
         rt.genericArg match {
           case Some(_) if definedType.genericParam.isEmpty =>
             throw new SemanticException(rt.token, s"type ${rt.name} is not generic and cannot take a type argument")
-          case Some(arg) => checkType(symbolTable, arg, methodGenerics, isStatic)
+          case Some(arg) => checkType(arg, methodGenerics, isStatic)
           case None => ()
         }
       case gt: GenericType =>
@@ -89,18 +89,18 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
           throw new SemanticException(gt.token, s"type parameter ${gt.token.lexeme} is not declared in $name")
         else if isStatic then
           throw new SemanticException(gt.token, s"type parameter ${gt.token.lexeme} of $name cannot be used in a static method")
-      case at: ArrayType => checkType(symbolTable, at.base, methodGenerics, isStatic)
+      case at: ArrayType => checkType(at.base, methodGenerics, isStatic)
     }
   }
 
-  protected def resolve(reference: ReferenceType, symbolTable: SymbolTable): DefinedTypeST =
-    symbolTable.findType(reference.name).getOrElse(
+  protected def resolve(reference: ReferenceType): DefinedTypeST =
+    SymbolTable.instance.findType(reference.name).getOrElse(
       throw new SemanticException(reference.token, s"type ${reference.name} used in $name is not declared")
     )
 
-  protected def checkNotCircular(symbolTable: SymbolTable): Unit = {
+  protected def checkNotCircular(): Unit = {
     if !inCycle then {
-      val cycle = reachableTypes(symbolTable).filter(t => t.reachableTypes(symbolTable).contains(this))
+      val cycle = reachableTypes().filter(t => t.reachableTypes().contains(this))
       if cycle.nonEmpty then {
         cycle.foreach { t =>
           t.inCycle = true
@@ -111,16 +111,16 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
     }
   }
 
-  private def reachableTypes(symbolTable: SymbolTable): Set[DefinedTypeST] = {
+  private def reachableTypes(): Set[DefinedTypeST] = {
     @tailrec
     def visit(pending: List[DefinedTypeST], visited: Set[DefinedTypeST]): Set[DefinedTypeST] =
       pending match {
         case Nil => visited
         case t :: rest if visited.contains(t) => visit(rest, visited)
-        case t :: rest => visit(t.parentTypes(symbolTable) ++ rest, visited + t)
+        case t :: rest => visit(t.parentTypes() ++ rest, visited + t)
       }
 
-    visit(parentTypes(symbolTable), Set.empty)
+    visit(parentTypes(), Set.empty)
   }
 
   protected def checkNotRepeated(references: List[ReferenceType]): Unit = {
@@ -150,7 +150,7 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
     }
   }
 
-  protected def inheritFrom(parents: List[(DefinedTypeST, Option[(String, Type)])], symbolTable: SymbolTable): Unit = {
+  protected def inheritFrom(parents: List[(DefinedTypeST, Option[(String, Type)])]): Unit = {
     val consolidatedMethods = mutable.LinkedHashMap.empty[(String, Int), MethodST]
     val origins = mutable.Map.empty[(String, Int), DefinedTypeST]
     val rejected = mutable.Set.empty[(String, Int)]
@@ -165,12 +165,12 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
                   consolidatedMethods(inherited.key) = inherited
                   origins(inherited.key) = parent
                 case Some(previous) if !previous.overrideEquivalent(inherited) =>
-                  symbolTable.logError(new SemanticException(token, s"interface $name inherits method ${inherited.name} with ${inherited.arity} parameters from ${origins(inherited.key).name} and ${parent.name} with different signatures"))
+                  SymbolTable.instance.logError(new SemanticException(token, s"interface $name inherits method ${inherited.name} with ${inherited.arity} parameters from ${origins(inherited.key).name} and ${parent.name} with different signatures"))
                 case Some(_) => ()
               }
             case Some(own) if rejected.contains(own.key) => ()
             case Some(own) =>
-              if symbolTable.attempt(checkRedefinition(own, inherited, parent)) then
+              if SymbolTable.instance.attempt(checkRedefinition(own, inherited, parent)) then
                 consolidatedMethods(own.key) = own
               else {
                 rejected += own.key
@@ -204,9 +204,9 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
       case _ => None
     }
 
-  protected def checkInterfaceImplementation(symbolTable: SymbolTable): Unit = {}
+  protected def checkInterfaceImplementation(): Unit = {}
 
-  protected def checkCompatibleInterfaces(interfaces: List[(DefinedTypeST, Option[(String, Type)])], symbolTable: SymbolTable): mutable.Set[(String, Int)] = {
+  protected def checkCompatibleInterfaces(interfaces: List[(DefinedTypeST, Option[(String, Type)])]): mutable.Set[(String, Int)] = {
     val required = mutable.LinkedHashMap.empty[(String, Int), (MethodST, DefinedTypeST)]
     val conflicts = mutable.Set.empty[(String, Int)]
     interfaces.foreach { (interface, substitution) =>
@@ -215,7 +215,7 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
         required.get(method.key) match {
           case Some((previous, origin)) if !conflicts.contains(method.key) && !previous.overrideEquivalent(method) =>
             conflicts += method.key
-            symbolTable.logError(new SemanticException(token, s"class $name implements ${origin.name} and ${interface.name}, which declare method ${method.name} with ${method.arity} parameters with different signatures"))
+            SymbolTable.instance.logError(new SemanticException(token, s"class $name implements ${origin.name} and ${interface.name}, which declare method ${method.name} with ${method.arity} parameters with different signatures"))
           case Some(_) => ()
           case None => required(method.key) = (method, interface)
         }
@@ -225,10 +225,10 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
   }
 
   protected def checkImplements(interface: DefinedTypeST, substitution: Option[(String, Type)],
-                                skipped: mutable.Set[(String, Int)], symbolTable: SymbolTable): Unit = {
+                                skipped: mutable.Set[(String, Int)]): Unit = {
     interface.methods.values.foreach { im =>
       val required = im.instantiateMethod(substitution)
-      if !skipped.contains(required.key) && !symbolTable.attempt(checkImplementation(required, interface)) then
+      if !skipped.contains(required.key) && !SymbolTable.instance.attempt(checkImplementation(required, interface)) then
         skipped += required.key
     }
   }
@@ -260,14 +260,14 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
     else s"method ${own.name} inherited by $name from ${own.declaredIn.name}"
   }
 
-  def consolidate(symbolTable: SymbolTable): Unit = {
+  def consolidate(): Unit = {
     if !consolidated then {
       consolidated = true
-      val parents = parentReferences.flatMap(r => symbolTable.findType(r.name).map(p => (p, substitutionFor(p, r))))
-      parents.foreach((parent, _) => parent.consolidate(symbolTable))
+      val parents = parentReferences.flatMap(r => SymbolTable.instance.findType(r.name).map(p => (p, substitutionFor(p, r))))
+      parents.foreach((parent, _) => parent.consolidate())
       if valid && parents.forall((parent, _) => parent.isValid) then {
-        inheritFrom(parents, symbolTable)
-        checkInterfaceImplementation(symbolTable)
+        inheritFrom(parents)
+        checkInterfaceImplementation()
       } else valid = false
     }
   }

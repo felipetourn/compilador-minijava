@@ -32,40 +32,40 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
     case Root => List.empty
   }
 
-  override protected def checkHeader(symbolTable: SymbolTable): Unit = {
+  override protected def checkHeader(): Unit = {
     inheritance match {
       case Extends(parent) =>
-        resolve(parent, symbolTable) match {
+        resolve(parent) match {
           case _: ClassST => ()
           case _ => throw new SemanticException(parent.token, s"class $name can only extend a class, but ${parent.name} is an interface")
         }
-        checkType(symbolTable, parent)
+        checkType(parent)
       case Implements(interfaces) =>
         checkNotRepeated(interfaces)
         interfaces.foreach { interface =>
-          resolve(interface, symbolTable) match {
+          resolve(interface) match {
             case _: InterfaceST => ()
             case _ => throw new SemanticException(interface.token, s"class $name can only implement an interface, but ${interface.name} is a class")
           }
-          checkType(symbolTable, interface)
+          checkType(interface)
         }
       case Root => ()
     }
-    checkNotCircular(symbolTable)
+    checkNotCircular()
   }
 
-  override protected def checkMembers(symbolTable: SymbolTable): Unit = {
-    super.checkMembers(symbolTable)
-    checkAttributes(symbolTable)
-    checkConstructors(symbolTable)
+  override protected def checkMembers(): Unit = {
+    super.checkMembers()
+    checkAttributes()
+    checkConstructors()
     if !declaresConstructor then addDefaultConstructor()
   }
 
-  private def checkAttributes(symbolTable: SymbolTable): Unit =
-    attributes.filterInPlace { (_, a) => symbolTable.attempt(checkType(symbolTable, a.attributeType)) }
+  private def checkAttributes(): Unit =
+    attributes.filterInPlace { (_, a) => SymbolTable.instance.attempt(checkType(a.attributeType)) }
 
-  private def checkConstructors(symbolTable: SymbolTable): Unit =
-    constructors.filterInPlace { (_, c) => symbolTable.attempt(c.declaredTypes.foreach(ct => checkType(symbolTable, ct))) }
+  private def checkConstructors(): Unit =
+    constructors.filterInPlace { (_, c) => SymbolTable.instance.attempt(c.declaredTypes.foreach(ct => checkType(ct))) }
 
   private def addDefaultConstructor(): Unit = {
     val defaultConstructor = new ConstructorST(token, Nil, Public)
@@ -97,15 +97,15 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
     } else attributes(attribute.name) = attribute
   }
 
-  override protected def inheritFrom(parents: List[(DefinedTypeST, Option[(String, Type)])], symbolTable: SymbolTable): Unit = {
-    super.inheritFrom(parents, symbolTable)
+  override protected def inheritFrom(parents: List[(DefinedTypeST, Option[(String, Type)])]): Unit = {
+    super.inheritFrom(parents)
     val consolidatedAttributes = mutable.LinkedHashMap.empty[String, AttributeST]
     parents.foreach {
       case (superclass: ClassST, substitution) =>
         superclass.attributes.foreach { (key, attr) =>
           if attr.isInheritable then {
             if attributes.contains(key) then
-              symbolTable.logError(new SemanticException(attributes(key).token, s"attribute $key in class $name is already declared in superclass ${superclass.name}"))
+              SymbolTable.instance.logError(new SemanticException(attributes(key).token, s"attribute $key in class $name is already declared in superclass ${superclass.name}"))
             consolidatedAttributes(key) = attr.instantiateAttribute(substitution)
           }
         }
@@ -118,14 +118,14 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
     attributes ++= consolidatedAttributes
   }
 
-  override protected def checkInterfaceImplementation(symbolTable: SymbolTable): Unit = {
+  override protected def checkInterfaceImplementation(): Unit = {
     inheritance match {
       case Implements(refs) =>
-        val interfaces = refs.flatMap(ref => symbolTable.findType(ref.name).map(i => (i, substitutionFor(i, ref))))
-        interfaces.foreach((interface, _) => interface.consolidate(symbolTable))
+        val interfaces = refs.flatMap(ref => SymbolTable.instance.findType(ref.name).map(i => (i, substitutionFor(i, ref))))
+        interfaces.foreach((interface, _) => interface.consolidate())
         val validInterfaces = interfaces.filter((interface, _) => interface.isValid)
-        val skipped = checkCompatibleInterfaces(validInterfaces, symbolTable)
-        validInterfaces.foreach((interface, substitution) => checkImplements(interface, substitution, skipped, symbolTable))
+        val skipped = checkCompatibleInterfaces(validInterfaces)
+        validInterfaces.foreach((interface, substitution) => checkImplements(interface, substitution, skipped))
       case _ => ()
     }
   }

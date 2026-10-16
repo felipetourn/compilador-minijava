@@ -88,10 +88,10 @@ class SymbolTable {
       false
 
   def checkDeclarations(): Unit =
-    types.values.foreach(_.checkDeclaration(this))
+    types.values.foreach(_.checkDeclaration())
 
   def consolidate(): Unit =
-    types.values.foreach(t => t.consolidate(this))
+    types.values.foreach(t => t.consolidate())
 
   def openScope(): Unit =
     localScopes.push(mutable.LinkedHashMap.empty[String, LocalVariableST])
@@ -126,7 +126,15 @@ class SymbolTable {
   }
 
   def checkType(actualType: Type): Unit = {
-    currentType.checkType(this, actualType, currentUnit.genericNames, currentUnit.isStatic)
+    currentType.checkType(actualType, currentUnit.genericNames, currentUnit.isStatic)
   }
 
+}
+
+object SymbolTable {
+  private var current: SymbolTable = uninitialized
+
+  def instance: SymbolTable = current
+
+  def reset(): Unit = current = new SymbolTable()
 }

@@ -34,24 +34,24 @@ object Main:
       case e: java.io.IOException => System.out.println(s"Can't read: ${e.getMessage}")
 
   private def callParser(lexer: Lexer, printAST: Boolean): Unit =
-    val symbolTable = SymbolTable()
-    val parser = Parser(lexer, symbolTable)
+    SymbolTable.reset()
+    val parser = Parser(lexer)
     try
       parser.inicial()
       val errors = parser.detectedErrors
       if errors.isEmpty then
-        symbolTable.checkDeclarations()
-        symbolTable.consolidate()
-        symbolTable.checkStatements()
+        SymbolTable.instance.checkDeclarations()
+        SymbolTable.instance.consolidate()
+        SymbolTable.instance.checkStatements()
       reportParser(errors)
-      reportSemantic(symbolTable.detectedErrors)
-      if errors.isEmpty && symbolTable.detectedErrors.isEmpty then
-        if printAST then reportAST(symbolTable)
+      reportSemantic(SymbolTable.instance.detectedErrors)
+      if errors.isEmpty && SymbolTable.instance.detectedErrors.isEmpty then
+        if printAST then reportAST()
         System.out.println("Compilacion exitosa")
         System.out.println("[SinErrores]")
     catch case e: SemanticException =>
       reportParser(parser.detectedErrors)
-      reportSemantic(symbolTable.detectedErrors :+ e)
+      reportSemantic(SymbolTable.instance.detectedErrors :+ e)
 
   private def reportParser(errors: List[SyntacticException]): Unit =
     errors.foreach { e =>
@@ -65,9 +65,9 @@ object Main:
       System.out.println(s"[Error:${e.token.lexeme}|${e.token.line}]")
     }
 
-  private def reportAST(symbolTable: SymbolTable): Unit =
+  private def reportAST(): Unit =
     for
-      definedType <- symbolTable.allTypes
+      definedType <- SymbolTable.instance.allTypes
     do
       definedType match
         case classST: ClassST =>
