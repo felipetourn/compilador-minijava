@@ -2,7 +2,7 @@ package compiler.entity.ast
 
 import compiler.entity.Token
 import compiler.entity.TokenType.{CHAR, DOUBLE, FLOAT, INTEGER, KW_FALSE, KW_TRUE}
-import compiler.entity.symbolTable.{AttributeST, ExpressionType, NullType, PrimitiveType, Type, conformsTo}
+import compiler.entity.symbolTable.{AttributeST, ExpressionType, NullType, PrimitiveType, Type, conformsTo, displayName}
 import compiler.semantic.{SemanticException, SymbolTable}
 
 sealed abstract class Expression extends ASTNode {
@@ -80,8 +80,9 @@ case class Assignment(token: Token, left: CompoundExpression, right: Expression)
     if !left.isAssignable then throw new SemanticException(token, "left side of the assignment is not assignable")
     left.check(symbolTable) match {
       case leftType: Type =>
-        if !right.check(symbolTable).conformsTo(leftType) then
-          throw new SemanticException(token, "incompatible types in assignment: right side does not conform to left side")
+        val rightType = right.check(symbolTable)
+        if !rightType.conformsTo(leftType) then
+          throw new SemanticException(token, s"incompatible types in assignment: ${rightType.displayName} does not conform to ${leftType.displayName}")
         leftType
       case other => throw new IllegalStateException(s"assignable expression of type $other")
     }

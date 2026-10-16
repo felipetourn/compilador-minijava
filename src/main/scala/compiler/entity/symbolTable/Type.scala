@@ -100,6 +100,17 @@ extension (t: ExpressionType)
     }
   }
 
+  def displayName: String = {
+    t match {
+      case pt: PrimitiveType => pt.token.lexeme
+      case gt: GenericType => gt.token.lexeme
+      case rt: ReferenceType => rt.name + rt.genericArg.map(a => s"<${a.displayName}>").getOrElse("")
+      case at: ArrayType => at.base.displayName + "[]" * at.dims
+      case _: VoidType => "void"
+      case _: NullType => "null"
+    }
+  }
+
 object ReferenceType {
   val objectType: ReferenceType = ReferenceType(Token(TokenType.CLASS_IDENTIFIER, "Object", 0), None)
   val stringType: ReferenceType = ReferenceType(Token(TokenType.CLASS_IDENTIFIER, "String", 0), None)
