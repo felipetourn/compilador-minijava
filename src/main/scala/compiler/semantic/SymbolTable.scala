@@ -129,6 +129,14 @@ class SymbolTable {
     currentType.checkType(actualType, currentUnit.genericNames, currentUnit.isStatic)
   }
 
+  def checkTypeArgumentPresent(reference: ReferenceType, context: String): Unit = {
+    findType(reference.name) match {
+      case Some(t) if t.genericParam.isDefined && reference.genericArg.isEmpty =>
+        throw new SemanticException(reference.token, s"type argument of ${reference.name} cannot be omitted in $context")
+      case _ => ()
+    }
+  }
+
 }
 
 object SymbolTable {

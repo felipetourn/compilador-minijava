@@ -106,16 +106,13 @@ case class ConstructorCall(createdType: ReferenceType, args: List[Expression]) e
     SymbolTable.instance.findType(createdType.name) match {
       case Some(_: InterfaceST) => throw new SemanticException(token, s"interface ${createdType.name} cannot be instantiated")
       case Some(c: ClassST) =>
-        if c.genericParam.isDefined && createdType.genericArg.isEmpty then {
-          //TODO diamante: hoy new Caja<>() cae en este error; inferir el argumento siguiendo a Java y marcarlo como duda
-          throw new SemanticException(token, s"type argument of ${createdType.name} cannot be omitted in object creation")
-        } else {
-          c.findConstructor(args.length) match {
-            case Some(const) =>
-              checkArgs(const.instantiateConstructor(c.substitutionFor(c, createdType)))
-              createdType
-            case None => throw new SemanticException(token, s"constructor ${createdType.name} with ${args.length} parameters is not declared")
-          }
+        //TODO diamante (logro Genericidad Avanzada E4): hoy new Caja<>() cae en este error; inferir el argumento siguiendo a Java
+        SymbolTable.instance.checkTypeArgumentPresent(createdType, "object creation")
+        c.findConstructor(args.length) match {
+          case Some(const) =>
+            checkArgs(const.instantiateConstructor(c.substitutionFor(c, createdType)))
+            createdType
+          case None => throw new SemanticException(token, s"constructor ${createdType.name} with ${args.length} parameters is not declared")
         }
       case _ => throw new IllegalStateException(s"unexpected type ${createdType.name} in object creation")
     }
@@ -213,7 +210,7 @@ case class PostfixExpression(token: Token, operand: Primary) extends CompoundExp
     intType
   }
 
-  // Decision propia: ++/-- vienen de un logro y no estan en la gramatica base, asi que se sigue a Java y se aceptan como sentencia (a confirmar con la catedra)
+  // Logro Postfijos - Chequeado (E4): "correctamente utilizados y tipados, como en Java", asi que x++; se acepta como sentencia
   override def isCall: Boolean = true
 }
 
@@ -229,6 +226,22 @@ case class Assignment(token: Token, left: CompoundExpression, right: Expression)
         lt
       case other => throw new IllegalStateException(s"assignable expression of type $other")
     }
+  }
+}
+
+case class ArrayCreation(token: Token, baseType: Type, sizes: List[Expression]) extends Primary {
+  override protected def checkPrimary(): ExpressionType = {
+    SymbolTable.instance.checkType(baseType)
+    baseType match {
+      case r: ReferenceType => SymbolTable.instance.checkTypeArgumentPresent(r, "array creation")
+      case _ => ()
+    }
+    sizes.foreach { s =>
+      val sizeType = s.check()
+      if !sizeType.conformsTo(intType) then
+        throw new SemanticException(token, s"array size must be int, but found ${sizeType.displayName}")
+    }
+    ArrayType.withDims(baseType, sizes.length)
   }
 }
 
