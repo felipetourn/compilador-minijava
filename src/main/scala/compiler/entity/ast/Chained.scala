@@ -2,7 +2,7 @@ package compiler.entity.ast
 
 import compiler.entity.Token
 import compiler.entity.symbolTable.PrimitiveType.intType
-import compiler.entity.symbolTable.{ArrayType, AttributeST, ClassST, ExpressionType, InterfaceST, ReferenceType, conformsTo, displayName}
+import compiler.entity.symbolTable.*
 import compiler.semantic.{SemanticException, SymbolTable}
 
 sealed abstract class Chained extends ASTNode, Chainable {
