@@ -831,14 +831,8 @@ class Parser(private val lexer: Lexer) {
       case OPAREN =>
         val args = argsActuales(allowThis)
         colaExpresion(MethodCall(idToken, args), allowThis)
-      case DOT =>
-        consumeToken(DOT)
-        consumeToken(METVAR_IDENTIFIER)
-        argsActualesOpcional(allowThis)
-        colaExpresion(PendingExpression(idToken), allowThis)
-      case OBRACKET =>
-        accesoArreglo(allowThis)
-        colaExpresion(PendingExpression(idToken), allowThis)
+      case DOT | OBRACKET =>
+        colaExpresion(VarAccess(idToken), allowThis)
       case t if postfijos.contains(t) =>
         val postfixExpression = PostfixExpression(acceptToken(t), VarAccess(idToken))
         restoExpresion(restoExpresionCompuestaOpcional(postfixExpression, allowThis), allowThis)
@@ -1059,29 +1053,31 @@ class Parser(private val lexer: Lexer) {
     encadenadoOpcional(primario(allowThis), allowThis)
 
   private def encadenadoOpcional(base: Primary, allowThis: Boolean): Primary =
-    if actualToken.tokenType == DOT || actualToken.tokenType == OBRACKET then {
-      restoReferencia(allowThis)
-      PendingExpression(base.token) // TODO armar el encadenado en base.chain
-    } else base
+    base.chain = restoReferencia(allowThis)
+    base
 
-  @tailrec
-  private def restoReferencia(allowThis: Boolean): Unit =
+  private def restoReferencia(allowThis: Boolean): Option[Chained] =
     actualToken.tokenType match {
       case DOT =>
         consumeToken(DOT)
-        consumeToken(METVAR_IDENTIFIER)
-        argsActualesOpcional(allowThis)
-        restoReferencia(allowThis)
+        val idToken = acceptToken(METVAR_IDENTIFIER)
+        val link = argsActualesOpcional(allowThis) match {
+          case Some(args) => ChainedMethod(idToken, args)
+          case None => ChainedVar(idToken)
+        }
+        link.chain = restoReferencia(allowThis)
+        Some(link)
       case OBRACKET =>
-        accesoArreglo(allowThis)
-        restoReferencia(allowThis)
-      case _ => ()
+        val link = accesoArreglo(allowThis)
+        link.chain = restoReferencia(allowThis)
+        Some(link)
+      case _ => None
     }
 
-  private def accesoArreglo(allowThis: Boolean): Unit =
-    consumeToken(OBRACKET)
-    expresion(allowThis)
+  private def accesoArreglo(allowThis: Boolean): ArrayAccess =
+    val arrayAccess = ArrayAccess(acceptToken(OBRACKET), expresion(allowThis))
     consumeToken(CBRACKET)
+    arrayAccess
 
   private def argsActualesOpcional(allowThis: Boolean): Option[List[Expression]] =
     if actualToken.tokenType == OPAREN then Some(argsActuales(allowThis)) else None
