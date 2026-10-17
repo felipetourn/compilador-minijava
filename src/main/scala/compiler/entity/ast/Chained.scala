@@ -2,7 +2,7 @@ package compiler.entity.ast
 
 import compiler.entity.Token
 import compiler.entity.symbolTable.PrimitiveType.intType
-import compiler.entity.symbolTable.{ArrayType, AttributeST, ClassST, ExpressionType, InterfaceST, ReferenceType, displayName}
+import compiler.entity.symbolTable.{ArrayType, AttributeST, ClassST, ExpressionType, InterfaceST, ReferenceType, conformsTo, displayName}
 import compiler.semantic.{SemanticException, SymbolTable}
 
 sealed abstract class Chained extends ASTNode, Chainable {
@@ -69,7 +69,16 @@ case class ChainedMethod(token: Token, args: List[Expression]) extends Chained w
 
 case class ArrayAccess(token: Token, index: Expression) extends Chained {
 
-  override protected def checkLink(receiverType: ExpressionType): ExpressionType = throw new SemanticException(token, "not checked yet")
+  override protected def checkLink(receiverType: ExpressionType): ExpressionType = {
+    val indexType = index.check()
+    if !indexType.conformsTo(intType) then
+      throw new SemanticException(token, s"array index must be int, but found ${indexType.displayName}")
+    receiverType match {
+      case at: ArrayType =>
+        ArrayType.withDims(at.base, at.dims - 1)
+      case _ => throw new SemanticException(token, s"a value of type ${receiverType.displayName} cannot be indexed")
+    }
+  }
 
   override protected def isLinkAssignable: Boolean = true
 }
