@@ -131,4 +131,6 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
   }
 
   def findAttribute(name: String): Option[AttributeST] = attributes.get(name)
+
+  def findConstructor(arity: Int): Option[ConstructorST] = constructors.get(arity)
 }

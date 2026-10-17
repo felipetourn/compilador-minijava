@@ -3,7 +3,7 @@ package compiler.entity.ast
 import compiler.entity.Token
 import compiler.entity.TokenType.{AND, CHAR, DIVIDE, DOUBLE, EQUAL_EQUAL, FLOAT, GREATER, GREATER_EQUAL, INTEGER, KW_FALSE, KW_TRUE, LESS, LESS_EQUAL, MINUS, MODULE, NOT, NOT_EQUAL, OR, PLUS, TIMES}
 import compiler.entity.symbolTable.PrimitiveType.{booleanType, intType}
-import compiler.entity.symbolTable.{AttributeST, ExpressionType, GenericType, InterfaceST, NullType, PrimitiveType, ReferenceType, Type, conformsTo, displayName}
+import compiler.entity.symbolTable.{AttributeST, ClassST, ExpressionType, GenericType, InterfaceST, NullType, PrimitiveType, ReferenceType, Type, conformsTo, displayName}
 import compiler.semantic.{SemanticException, SymbolTable}
 
 sealed abstract class Expression extends ASTNode {
@@ -75,6 +75,31 @@ case class StaticMethodCall(token: Token, classToken: Token, args: List[Expressi
               m.returnType
             }
         }
+    }
+  }
+}
+
+case class ConstructorCall(createdType: ReferenceType, args: List[Expression]) extends Primary with Call {
+
+  override def token: Token = createdType.token
+
+  override def check(): ExpressionType = {
+    SymbolTable.instance.checkType(createdType)
+    SymbolTable.instance.findType(createdType.name) match {
+      case Some(_: InterfaceST) => throw new SemanticException(token, s"interface ${createdType.name} cannot be instantiated")
+      case Some(c: ClassST) =>
+        if c.genericParam.isDefined && createdType.genericArg.isEmpty then {
+          //TODO diamante: hoy new Caja<>() cae en este error; inferir el argumento siguiendo a Java y marcarlo como duda
+          throw new SemanticException(token, s"type argument of ${createdType.name} cannot be omitted in object creation")
+        } else {
+          c.findConstructor(args.length) match {
+            case Some(const) =>
+              checkArgs(const.instantiateConstructor(c.substitutionFor(c, createdType)))
+              createdType
+            case None => throw new SemanticException(token, s"constructor ${createdType.name} with ${args.length} parameters is not declared")
+          }
+        }
+      case _ => throw new IllegalStateException(s"unexpected type ${createdType.name} in object creation")
     }
   }
 }

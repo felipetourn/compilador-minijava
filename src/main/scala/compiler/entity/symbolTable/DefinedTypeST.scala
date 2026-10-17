@@ -198,7 +198,7 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
       throw new SemanticException(own.token, s"method ${own.name} in $name does not match the signature of method ${own.name} inherited from ${parent.name}")
   }
 
-  protected def substitutionFor(definedType: DefinedTypeST, reference: ReferenceType): Option[(String, Type)] =
+  private[compiler] def substitutionFor(definedType: DefinedTypeST, reference: ReferenceType): Option[(String, Type)] =
     (definedType.genericParam, reference.genericArg) match {
       case (Some(param), Some(arg)) => Some((param.lexeme, arg))
       case _ => None

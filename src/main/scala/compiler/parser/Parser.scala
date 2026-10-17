@@ -889,8 +889,7 @@ class Parser(private val lexer: Lexer) {
         colaOperando(StringLiteral(expresionToken), allowThis)
       case KW_NEW =>
         consumeToken(KW_NEW)
-        creacion(allowThis)
-        colaOperando(PendingExpression(expresionToken), allowThis)
+        colaOperando(creacion(allowThis), allowThis)
       case t if literales.contains(t) =>
         val literal = primitivo()
         restoExpresionCompuestaOpcional(literal, allowThis)
@@ -1124,7 +1123,6 @@ class Parser(private val lexer: Lexer) {
       case KW_NEW =>
         consumeToken(KW_NEW)
         creacion(allowThis)
-        PendingExpression(primaryToken)
       case CLASS_IDENTIFIER =>
         llamadaMetodoEstatico(allowThis)
       case OPAREN =>
@@ -1146,49 +1144,53 @@ class Parser(private val lexer: Lexer) {
     val args = argsActuales(allowThis)
     StaticMethodCall(token, classToken, args)
 
-  private def creacion(allowThis: Boolean): Unit = inContext("an object or array creation") {
+  private def creacion(allowThis: Boolean): Primary = inContext("an object or array creation") {
     actualToken.tokenType match {
       case t if primerosDeTipoPrimitivoOGenerico.contains(t) =>
+        val typeToken = actualToken
         tipoPrimitivoOGenerico()
-        restoArreglo(allowThis)
+        restoArreglo(typeToken, allowThis)
       case CLASS_IDENTIFIER =>
-        consumeToken(CLASS_IDENTIFIER)
-        restoCreacionIdClase(allowThis)
+        restoCreacionIdClase(acceptToken(CLASS_IDENTIFIER), allowThis)
       case _ => expect(tiposPrimitivos + GEN_IDENTIFIER + CLASS_IDENTIFIER)
     }
   }
 
-  private def restoCreacionIdClase(allowThis: Boolean): Unit =
+  private def restoCreacionIdClase(classToken: Token, allowThis: Boolean): Primary =
     actualToken.tokenType match {
       case LESS =>
         consumeToken(LESS)
-        restoDiamante(allowThis)
-      case OPAREN | OBRACKET => restoCreacion(allowThis)
+        restoDiamante(classToken, allowThis)
+      case OPAREN | OBRACKET => restoCreacion(classToken, None, allowThis)
       case _ => expect(Set(LESS, OPAREN, OBRACKET))
     }
 
-  private def restoDiamante(allowThis: Boolean): Unit =
+  private def restoDiamante(classToken: Token, allowThis: Boolean): Primary =
     actualToken.tokenType match {
       case GREATER =>
         consumeToken(GREATER)
-        argsActuales(allowThis)
+        val args = argsActuales(allowThis)
+        ConstructorCall(ReferenceType(classToken, None), args) // TODO diamante
       case CLASS_IDENTIFIER | GEN_IDENTIFIER =>
-        instanciadoOParametrico()
+        val genericArg = instanciadoOParametrico()
         consumeToken(GREATER)
-        restoCreacion(allowThis)
+        restoCreacion(classToken, Some(genericArg), allowThis)
       case _ => expect(Set(CLASS_IDENTIFIER, GEN_IDENTIFIER, GREATER))
     }
 
-  private def restoCreacion(allowThis: Boolean): Unit =
+  private def restoCreacion(classToken: Token, genericArg: Option[Type], allowThis: Boolean): Primary =
     actualToken.tokenType match {
-      case OPAREN => argsActuales(allowThis)
-      case OBRACKET => restoArreglo(allowThis)
+      case OPAREN =>
+        val args = argsActuales(allowThis)
+        ConstructorCall(ReferenceType(classToken, genericArg), args)
+      case OBRACKET => restoArreglo(classToken, allowThis)
       case _ => expect(Set(OPAREN, OBRACKET))
     }
 
-  private def restoArreglo(allowThis: Boolean): Unit =
+  private def restoArreglo(classToken: Token, allowThis: Boolean): Primary =
     consumeToken(TokenType.OBRACKET)
     restoCorchete(allowThis)
+    PendingExpression(classToken)
 
   private def restoCorchete(allowThis: Boolean): Unit =
     actualToken.tokenType match {
