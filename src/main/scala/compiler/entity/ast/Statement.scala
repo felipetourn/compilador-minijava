@@ -1,7 +1,7 @@
 package compiler.entity.ast
 
 import compiler.entity.Token
-import compiler.entity.symbolTable.{ConstructorST, LocalVariableST, MethodST, NullType, PrimitiveType, Type, VoidType, conformsTo, displayName}
+import compiler.entity.symbolTable.*
 import compiler.semantic.{SemanticException, SymbolTable}
 
 sealed abstract class Statement extends ASTNode {

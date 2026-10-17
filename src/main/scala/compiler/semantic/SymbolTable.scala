@@ -108,7 +108,7 @@ class SymbolTable {
   }
 
   def findVariable(name: String): Option[VariableST] = {
-    localScopes.collectFirst{ case scope if scope.contains(name) => scope(name) }
+    localScopes.collectFirst { case scope if scope.contains(name) => scope(name) }
       .orElse(currentUnit.parameters.find(p => p.name == name))
       .orElse(currentType match {
         case c: ClassST => c.findAttribute(name)
@@ -119,10 +119,10 @@ class SymbolTable {
   def checkStatements(): Unit = {
     types.values.foreach(t =>
       currentType = t
-      t.declaredUnits.foreach{ du =>
+      t.declaredUnits.foreach { du =>
         currentUnit = du
         du.body.foreach(b => b.check())
-    })
+      })
   }
 
   def checkType(actualType: Type): Unit = {

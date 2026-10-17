@@ -1,9 +1,9 @@
 package compiler.entity.ast
 
 import compiler.entity.Token
-import compiler.entity.TokenType.{AND, CHAR, DIVIDE, DOUBLE, EQUAL_EQUAL, FLOAT, GREATER, GREATER_EQUAL, INTEGER, KW_FALSE, KW_TRUE, LESS, LESS_EQUAL, MINUS, MODULE, NOT, NOT_EQUAL, OR, PLUS, TIMES}
+import compiler.entity.TokenType.*
+import compiler.entity.symbolTable.*
 import compiler.entity.symbolTable.PrimitiveType.{booleanType, intType}
-import compiler.entity.symbolTable.{AttributeST, ClassST, ExpressionType, GenericType, InterfaceST, NullType, PrimitiveType, ReferenceType, Type, conformsTo, displayName}
 import compiler.semantic.{SemanticException, SymbolTable}
 
 sealed abstract class Expression extends ASTNode {
