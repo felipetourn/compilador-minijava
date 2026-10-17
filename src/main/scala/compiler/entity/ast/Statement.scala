@@ -1,7 +1,7 @@
 package compiler.entity.ast
 
 import compiler.entity.Token
-import compiler.entity.symbolTable.{LocalVariableST, NullType, PrimitiveType, Type, VoidType, conformsTo, displayName}
+import compiler.entity.symbolTable.{ConstructorST, LocalVariableST, MethodST, NullType, PrimitiveType, Type, VoidType, conformsTo, displayName}
 import compiler.semantic.{SemanticException, SymbolTable}
 
 sealed abstract class Statement extends ASTNode {
@@ -29,7 +29,24 @@ case class EmptyStatement(token: Token) extends Statement {
 }
 
 case class ReturnStatement(token: Token, expression: Option[Expression]) extends Statement {
-  override def check(): Unit = {}
+  override def check(): Unit = {
+    (SymbolTable.instance.currentUnit, expression) match {
+      case (c: ConstructorST, Some(_)) => throw new SemanticException(token, s"constructor ${c.name} cannot return a value")
+      case (_: ConstructorST, None) => ()
+      case (m: MethodST, None) => m.returnType match {
+        case _: VoidType => ()
+        case t: Type => throw new SemanticException(token, s"method ${m.name} must return a value of type ${t.displayName}")
+      }
+      case (m: MethodST, Some(e)) => m.returnType match {
+        case _: VoidType => throw new SemanticException(token, s"void method ${m.name} cannot return a value")
+        case t: Type =>
+          val returnedType = e.check()
+          if !returnedType.conformsTo(t) then
+            throw new SemanticException(token, s"incompatible types in return: ${returnedType.displayName} does not conform to ${t.displayName}")
+      }
+      case (other, _) => throw new IllegalStateException(s"unexpected unit ${other.name} in return statement")
+    }
+  }
 }
 
 case class AssignmentStatement(token: Token, assignment: Assignment) extends Statement {
