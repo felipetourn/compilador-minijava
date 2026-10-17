@@ -121,7 +121,7 @@ class SymbolTable {
       currentType = t
       t.declaredUnits.foreach{ du =>
         currentUnit = du
-        du.body.foreach(b => b.check(this))
+        du.body.foreach(b => b.check())
     })
   }
 

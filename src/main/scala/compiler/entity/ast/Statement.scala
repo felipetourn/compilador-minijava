@@ -5,41 +5,41 @@ import compiler.entity.symbolTable.{LocalVariableST, NullType, PrimitiveType, Ty
 import compiler.semantic.{SemanticException, SymbolTable}
 
 sealed abstract class Statement extends ASTNode {
-  def check(symbolTable: SymbolTable): Unit
+  def check(): Unit
 
-  def checkAsBody(symbolTable: SymbolTable): Unit = check(symbolTable)
+  def checkAsBody(): Unit = check()
 
-  protected def checkCondition(condition: Expression, symbolTable: SymbolTable): Unit = {
-    val conditionType = condition.check(symbolTable)
+  protected def checkCondition(condition: Expression): Unit = {
+    val conditionType = condition.check()
     if !conditionType.conformsTo(PrimitiveType.booleanType) then
       throw new SemanticException(token, s"condition of ${token.lexeme} must be boolean, but found ${conditionType.displayName}")
   }
 }
 
 case class Block(token: Token, statements: List[Statement]) extends Statement {
-  override def check(symbolTable: SymbolTable): Unit = {
-    symbolTable.openScope()
-    statements.foreach(s => symbolTable.attempt(s.check(symbolTable)))
-    symbolTable.closeScope()
+  override def check(): Unit = {
+    SymbolTable.instance.openScope()
+    statements.foreach(s => SymbolTable.instance.attempt(s.check()))
+    SymbolTable.instance.closeScope()
   }
 }
 
 case class EmptyStatement(token: Token) extends Statement {
-  override def check(symbolTable: SymbolTable): Unit = {}
+  override def check(): Unit = {}
 }
 
 case class ReturnStatement(token: Token, expression: Option[Expression]) extends Statement {
-  override def check(symbolTable: SymbolTable): Unit = {}
+  override def check(): Unit = {}
 }
 
 case class AssignmentStatement(token: Token, assignment: Assignment) extends Statement {
-  override def check(symbolTable: SymbolTable): Unit = {
-    assignment.check(symbolTable)
+  override def check(): Unit = {
+    assignment.check()
   }
 }
 
 case class CallStatement(token: Token, expression: Expression) extends Statement {
-  override def check(symbolTable: SymbolTable): Unit = {}
+  override def check(): Unit = {}
 }
 
 case class Declarator(token: Token, initialization: Option[Expression]) extends ASTNode
@@ -47,50 +47,50 @@ case class Declarator(token: Token, initialization: Option[Expression]) extends 
 sealed abstract class LocalDeclaration extends Statement {
   def declarators: List[Declarator]
 
-  override def checkAsBody(symbolTable: SymbolTable): Unit =
+  override def checkAsBody(): Unit =
     throw new SemanticException(token, "local variable declaration must be inside a block")
 }
 
 case class VarLocalDeclaration(token: Token, id: Token, initialization: Expression) extends LocalDeclaration {
   def declarators: List[Declarator] = List(Declarator(id, Some(initialization)))
 
-  override def check(symbolTable: SymbolTable): Unit = {
-    initialization.check(symbolTable) match {
+  override def check(): Unit = {
+    initialization.check() match {
       case _: NullType => throw new SemanticException(id, s"cannot infer the type of ${id.lexeme} from null")
       case _: VoidType => throw new SemanticException(id, s"cannot infer the type of ${id.lexeme} from a void expression")
-      case t: Type => symbolTable.declareLocalVariable(new LocalVariableST(id, t))
+      case t: Type => SymbolTable.instance.declareLocalVariable(new LocalVariableST(id, t))
     }
   }
 }
 
 case class TypedLocalDeclaration(token: Token, declaredType: Type, declarators: List[Declarator]) extends LocalDeclaration {
-  override def check(symbolTable: SymbolTable): Unit = {
-    symbolTable.checkType(declaredType)
+  override def check(): Unit = {
+    SymbolTable.instance.checkType(declaredType)
     declarators.foreach { d =>
-      symbolTable.attempt {
+      SymbolTable.instance.attempt {
         d.initialization.foreach { e =>
-          val initializationType = e.check(symbolTable)
+          val initializationType = e.check()
           if !initializationType.conformsTo(declaredType) then
             throw new SemanticException(d.token, s"incompatible types in initialization of ${d.token.lexeme}: ${initializationType.displayName} does not conform to ${declaredType.displayName}")
         }
-        symbolTable.declareLocalVariable(new LocalVariableST(d.token, declaredType))
+        SymbolTable.instance.declareLocalVariable(new LocalVariableST(d.token, declaredType))
       }
     }
   }
 }
 
 case class IfStatement(token: Token, condition: Expression, thenStatement: Statement, elseStatement: Option[Statement]) extends Statement {
-  override def check(symbolTable: SymbolTable): Unit = {
-    symbolTable.attempt(checkCondition(condition, symbolTable))
-    symbolTable.attempt(thenStatement.checkAsBody(symbolTable))
-    elseStatement.foreach(s => symbolTable.attempt(s.checkAsBody(symbolTable)))
+  override def check(): Unit = {
+    SymbolTable.instance.attempt(checkCondition(condition))
+    SymbolTable.instance.attempt(thenStatement.checkAsBody())
+    elseStatement.foreach(s => SymbolTable.instance.attempt(s.checkAsBody()))
   }
 }
 
 case class WhileStatement(token: Token, condition: Expression, body: Statement) extends Statement {
-  override def check(symbolTable: SymbolTable): Unit = {
-    symbolTable.attempt(checkCondition(condition, symbolTable))
-    symbolTable.attempt(body.checkAsBody(symbolTable))
+  override def check(): Unit = {
+    SymbolTable.instance.attempt(checkCondition(condition))
+    SymbolTable.instance.attempt(body.checkAsBody())
   }
 }
 
@@ -99,9 +99,9 @@ sealed abstract class ForStatement extends Statement {
 }
 
 case class ClassicFor(token: Token, initialization: Option[Statement], condition: Option[Expression], update: Option[Expression], body: Statement) extends ForStatement {
-  override def check(symbolTable: SymbolTable): Unit = {}
+  override def check(): Unit = {}
 }
 
 case class ForEach(token: Token, declaredType: Option[Type], id: Token, iterable: Expression, body: Statement) extends ForStatement {
-  override def check(symbolTable: SymbolTable): Unit = {}
+  override def check(): Unit = {}
 }
