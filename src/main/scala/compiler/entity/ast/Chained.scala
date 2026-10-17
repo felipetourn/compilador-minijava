@@ -43,9 +43,26 @@ case class ChainedVar(token: Token) extends Chained {
   override protected def isLinkAssignable: Boolean = attribute.isDefined
 }
 
-case class ChainedMethod(token: Token, args: List[Expression]) extends Chained {
+case class ChainedMethod(token: Token, args: List[Expression]) extends Chained with Call {
 
-  override protected def checkLink(receiverType: ExpressionType): ExpressionType = throw new SemanticException(token, "not checked yet")
+  override protected def checkLink(receiverType: ExpressionType): ExpressionType = {
+    receiverType match {
+      case r: ReferenceType => SymbolTable.instance.findType(r.name) match {
+        case Some(definedType) => definedType.findMethod(token.lexeme, args.length) match {
+          case None => throw new SemanticException(token, s"method ${token.lexeme} with ${args.length} parameters is not declared in ${definedType.name}")
+          case Some(m) =>
+            val instantiatedMethod = m.instantiateMethod(definedType.substitutionFor(definedType, r))
+            checkArgs(instantiatedMethod)
+            instantiatedMethod.returnType
+        }
+        case _ => throw new IllegalStateException(s"unexpected receiver type ${r.name}")
+      }
+      case array: ArrayType =>
+        if token.lexeme == "toString" && args.isEmpty then ReferenceType.stringType
+        else throw new SemanticException(token, s"method ${token.lexeme} with ${args.length} parameters is not declared in ${array.displayName}")
+      case _ => throw new SemanticException(token, s"method ${token.lexeme} cannot be called on a value of type ${receiverType.displayName}")
+    }
+  }
 
   override protected def isLinkAssignable: Boolean = false
 }
