@@ -120,7 +120,26 @@ sealed abstract class ForStatement extends Statement {
 }
 
 case class ClassicFor(token: Token, initialization: Option[Statement], condition: Option[Expression], update: Option[Expression], body: Statement) extends ForStatement {
-  override def check(): Unit = {}
+  override def check(): Unit = {
+    SymbolTable.instance.openScope()
+    initialization.foreach(i => SymbolTable.instance.attempt(checkInitialization(i)))
+    condition.foreach(c => SymbolTable.instance.attempt(checkCondition(c)))
+    update.foreach(u => SymbolTable.instance.attempt(checkUpdate(u)))
+    SymbolTable.instance.attempt(body.checkAsBody())
+    SymbolTable.instance.closeScope()
+  }
+
+  private def checkInitialization(initialization: Statement): Unit =
+    initialization match {
+      case s: (LocalDeclaration | AssignmentStatement) => s.check()
+      case _ => throw new SemanticException(token, "initialization of for must be an assignment or a local variable declaration")
+    }
+
+  private def checkUpdate(update: Expression): Unit =
+    update match {
+      case u: (Assignment | PostfixExpression) => u.check()
+      case _ => throw new SemanticException(token, "update of for must be an assignment or ++/--")
+    }
 }
 
 case class ForEach(token: Token, declaredType: Option[Type], id: Token, iterable: Expression, body: Statement) extends ForStatement {
