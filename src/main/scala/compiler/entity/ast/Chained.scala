@@ -15,6 +15,10 @@ sealed abstract class Chained extends ASTNode, Chainable {
   protected def checkLink(receiverType: ExpressionType): ExpressionType
 
   protected def isLinkAssignable: Boolean
+
+  protected def isLinkCall: Boolean
+
+  final def isCall: Boolean = decidedByChain(isLinkCall, _.isCall)
 }
 
 case class ChainedVar(token: Token) extends Chained {
@@ -41,6 +45,8 @@ case class ChainedVar(token: Token) extends Chained {
   }
 
   override protected def isLinkAssignable: Boolean = attribute.isDefined
+
+  override protected def isLinkCall: Boolean = false
 }
 
 case class ChainedMethod(token: Token, args: List[Expression]) extends Chained with Call {
@@ -65,6 +71,8 @@ case class ChainedMethod(token: Token, args: List[Expression]) extends Chained w
   }
 
   override protected def isLinkAssignable: Boolean = false
+
+  override protected def isLinkCall: Boolean = true
 }
 
 case class ArrayAccess(token: Token, index: Expression) extends Chained {
@@ -81,4 +89,6 @@ case class ArrayAccess(token: Token, index: Expression) extends Chained {
   }
 
   override protected def isLinkAssignable: Boolean = true
+
+  override protected def isLinkCall: Boolean = false
 }

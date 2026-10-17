@@ -56,7 +56,11 @@ case class AssignmentStatement(token: Token, assignment: Assignment) extends Sta
 }
 
 case class CallStatement(token: Token, expression: Expression) extends Statement {
-  override def check(): Unit = {}
+  override def check(): Unit = {
+    expression.check()
+    if !expression.isCall then
+      throw new SemanticException(token, "only method calls, object creations and ++/-- can be used as statements")
+  }
 }
 
 case class Declarator(token: Token, initialization: Option[Expression]) extends ASTNode

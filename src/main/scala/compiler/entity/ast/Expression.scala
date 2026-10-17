@@ -11,6 +11,8 @@ sealed abstract class Expression extends ASTNode {
 
   def isAssignable: Boolean = false
 
+  def isCall: Boolean = false
+
   protected def checkOperand(operand: Expression, expectedType: Type): Unit = {
     val operandType = operand.check()
     if !operandType.conformsTo(expectedType) then
@@ -33,7 +35,11 @@ sealed abstract class Primary extends Operand, Chainable {
 
   protected def isPrimaryAssignable: Boolean = false
 
+  protected def isPrimaryCall: Boolean = false
+
   override def isAssignable: Boolean = decidedByChain(isPrimaryAssignable, _.isAssignable)
+
+  override def isCall: Boolean = decidedByChain(isPrimaryCall, _.isCall)
 }
 
 case class StringLiteral(token: Token) extends Primary {
@@ -51,6 +57,8 @@ case class ThisLiteral(token: Token) extends Primary {
 
 case class MethodCall(token: Token, args: List[Expression]) extends Primary with Call {
 
+  override protected def isPrimaryCall: Boolean = true
+
   override protected def checkPrimary(): ExpressionType = {
     SymbolTable.instance.currentType.findMethod(token.lexeme, args.length) match {
       case Some(m) =>
@@ -66,6 +74,8 @@ case class MethodCall(token: Token, args: List[Expression]) extends Primary with
 }
 
 case class StaticMethodCall(token: Token, classToken: Token, args: List[Expression]) extends Primary with Call {
+
+  override protected def isPrimaryCall: Boolean = true
 
   override protected def checkPrimary(): ExpressionType = {
     SymbolTable.instance.findType(classToken.lexeme) match {
@@ -88,6 +98,8 @@ case class StaticMethodCall(token: Token, classToken: Token, args: List[Expressi
 case class ConstructorCall(createdType: ReferenceType, args: List[Expression]) extends Primary with Call {
 
   override def token: Token = createdType.token
+
+  override protected def isPrimaryCall: Boolean = true
 
   override protected def checkPrimary(): ExpressionType = {
     SymbolTable.instance.checkType(createdType)
@@ -146,6 +158,8 @@ case class ParenthesizedExpression(token: Token, expression: Expression) extends
   }
 
   override def isAssignable: Boolean = false
+
+  override def isCall: Boolean = false
 }
 
 case class BinaryExpression(token: Token, left: CompoundExpression, right: CompoundExpression) extends CompoundExpression {
@@ -198,6 +212,9 @@ case class PostfixExpression(token: Token, operand: Primary) extends CompoundExp
     if !operand.isAssignable then throw new SemanticException(token, s"operator ${token.lexeme} requires an assignable operand")
     intType
   }
+
+  // Decision propia: ++/-- vienen de un logro y no estan en la gramatica base, asi que se sigue a Java y se aceptan como sentencia (a confirmar con la catedra)
+  override def isCall: Boolean = true
 }
 
 case class Assignment(token: Token, left: CompoundExpression, right: Expression) extends Expression {
