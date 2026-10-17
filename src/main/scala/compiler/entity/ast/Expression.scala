@@ -43,6 +43,22 @@ case class ThisLiteral(token: Token) extends Primary {
   }
 }
 
+case class MethodCall(token: Token, args: List[Expression]) extends Primary with Call {
+
+  override def check(): ExpressionType = {
+    SymbolTable.instance.currentType.findMethod(token.lexeme, args.length) match {
+      case Some(m) =>
+        if SymbolTable.instance.currentUnit.isStatic && !m.isStatic then
+          throw new SemanticException(token, s"instance method ${m.name} cannot be called from a static method")
+        else {
+          checkArgs(m)
+          m.returnType
+        }
+      case None => throw new SemanticException(token, s"method ${token.lexeme} with ${args.length} parameters is not declared in ${SymbolTable.instance.currentType.name}")
+    }
+  }
+}
+
 case class PrimitiveLiteral(token: Token) extends Literal {
   override def check(): ExpressionType = {
     token.tokenType match {

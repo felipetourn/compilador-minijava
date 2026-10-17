@@ -276,4 +276,6 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
       } else valid = false
     }
   }
+
+  def findMethod(name: String, arity: Int): Option[MethodST] = methods.get((name, arity))
 }

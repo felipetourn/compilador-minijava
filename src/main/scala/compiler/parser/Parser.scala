@@ -771,7 +771,7 @@ class Parser(private val lexer: Lexer) {
 
   private def accesoOLlamada(idToken: Token, allowThis: Boolean): Primary =
     argsActualesOpcional(allowThis) match {
-      case Some(_) => PendingExpression(idToken) // TODO MethodCall(idToken, args)
+      case Some(args) => MethodCall(idToken, args)
       case None => VarAccess(idToken)
     }
 
@@ -829,8 +829,8 @@ class Parser(private val lexer: Lexer) {
         consumeToken(ARROW)
         expresion(allowThis = false)
       case OPAREN =>
-        argsActuales(allowThis)
-        colaExpresion(PendingExpression(idToken), allowThis)
+        val args = argsActuales(allowThis)
+        colaExpresion(MethodCall(idToken, args), allowThis)
       case DOT =>
         consumeToken(DOT)
         consumeToken(METVAR_IDENTIFIER)
