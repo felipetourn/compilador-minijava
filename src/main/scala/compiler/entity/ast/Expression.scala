@@ -24,20 +24,26 @@ sealed abstract class Operand extends CompoundExpression
 
 sealed abstract class Literal extends Operand
 
-sealed abstract class Primary extends Operand {
-  var chain: Option[Chained] = None
+sealed abstract class Primary extends Operand, Chainable {
+  final override def check(): ExpressionType = {
+    continueChain(checkPrimary())
+  }
+
+  protected def checkPrimary(): ExpressionType
+
+  protected def isPrimaryAssignable: Boolean = false
+
+  override def isAssignable: Boolean = assignable(isPrimaryAssignable)
 }
 
 case class StringLiteral(token: Token) extends Primary {
-  override def check(): ExpressionType = {
-    // TODO chequear el encadenado
+  override protected def checkPrimary(): ExpressionType = {
     ReferenceType.stringType
   }
 }
 
 case class ThisLiteral(token: Token) extends Primary {
-  override def check(): ExpressionType = {
-    // TODO chequear el encadenado
+  override protected def checkPrimary(): ExpressionType = {
     if SymbolTable.instance.currentUnit.isStatic then throw new SemanticException(token, "this cannot be used in a static method")
     else ReferenceType(SymbolTable.instance.currentType.token, SymbolTable.instance.currentType.genericParam.map(GenericType(_)))
   }
@@ -45,7 +51,7 @@ case class ThisLiteral(token: Token) extends Primary {
 
 case class MethodCall(token: Token, args: List[Expression]) extends Primary with Call {
 
-  override def check(): ExpressionType = {
+  override protected def checkPrimary(): ExpressionType = {
     SymbolTable.instance.currentType.findMethod(token.lexeme, args.length) match {
       case Some(m) =>
         if SymbolTable.instance.currentUnit.isStatic && !m.isStatic then
@@ -61,7 +67,7 @@ case class MethodCall(token: Token, args: List[Expression]) extends Primary with
 
 case class StaticMethodCall(token: Token, classToken: Token, args: List[Expression]) extends Primary with Call {
 
-  override def check(): ExpressionType = {
+  override protected def checkPrimary(): ExpressionType = {
     SymbolTable.instance.findType(classToken.lexeme) match {
       case None => throw new SemanticException(classToken, s"class ${classToken.lexeme} is not declared")
       case Some(_: InterfaceST) => throw new SemanticException(classToken, s"${classToken.lexeme} is not a class")
@@ -83,7 +89,7 @@ case class ConstructorCall(createdType: ReferenceType, args: List[Expression]) e
 
   override def token: Token = createdType.token
 
-  override def check(): ExpressionType = {
+  override protected def checkPrimary(): ExpressionType = {
     SymbolTable.instance.checkType(createdType)
     SymbolTable.instance.findType(createdType.name) match {
       case Some(_: InterfaceST) => throw new SemanticException(token, s"interface ${createdType.name} cannot be instantiated")
@@ -122,8 +128,7 @@ case class NullLiteral(token: Token) extends Literal {
 }
 
 case class VarAccess(token: Token) extends Primary {
-  override def check(): ExpressionType = {
-    // TODO chequear el encadenado
+  override protected def checkPrimary(): ExpressionType = {
     SymbolTable.instance.findVariable(token.lexeme) match {
       case None => throw new SemanticException(token, s"variable ${token.lexeme} is not declared")
       case Some(_: AttributeST) if SymbolTable.instance.currentUnit.isStatic =>
@@ -132,16 +137,15 @@ case class VarAccess(token: Token) extends Primary {
     }
   }
 
-  override def isAssignable: Boolean = {
-    chain.isEmpty
-    //TODO agregar chequeo encadenados
-  }
+  override protected def isPrimaryAssignable: Boolean = true
 }
 
 case class ParenthesizedExpression(token: Token, expression: Expression) extends Primary {
-  override def check(): ExpressionType = {
+  override protected def checkPrimary(): ExpressionType = {
     expression.check()
   }
+
+  override def isAssignable: Boolean = false
 }
 
 case class BinaryExpression(token: Token, left: CompoundExpression, right: CompoundExpression) extends CompoundExpression {
@@ -212,7 +216,7 @@ case class Assignment(token: Token, left: CompoundExpression, right: Expression)
 
 case class PendingExpression(token: Token) extends Primary {
   // TODO borrar al terminar 1b
-  override def check(): ExpressionType = {
+  override protected def checkPrimary(): ExpressionType = {
     //TODO implementar
     throw new SemanticException(token, "expression not checked yet")
   }
