@@ -571,8 +571,8 @@ class Parser(private val lexer: Lexer) {
       case DOT =>
         consumeToken(DOT)
         val token = acceptToken(METVAR_IDENTIFIER)
-        argsActuales(allowThis = true)
-        sentenciaExpresion(colaExpresion(PendingExpression(token), allowThis = true))
+        val args = argsActuales(allowThis = true)
+        sentenciaExpresion(colaExpresion(StaticMethodCall(token, classToken, args), allowThis = true))
       case _ => expect(Set(LESS, OBRACKET, METVAR_IDENTIFIER, DOT))
     }
 
@@ -713,8 +713,8 @@ class Parser(private val lexer: Lexer) {
       case DOT =>
         consumeToken(DOT)
         val idToken = acceptToken(METVAR_IDENTIFIER)
-        argsActuales(allowThis = true)
-        val init = sentenciaExpresion(colaExpresion(PendingExpression(idToken), allowThis = true))
+        val args = argsActuales(allowThis = true)
+        val init = sentenciaExpresion(colaExpresion(StaticMethodCall(idToken, classToken, args), allowThis = true))
         consumeToken(SEMICOLON)
         restoForClasico(Some(init))
       case _ => expect(Set(LESS, OBRACKET, METVAR_IDENTIFIER, DOT))
@@ -872,9 +872,7 @@ class Parser(private val lexer: Lexer) {
   private def expresionSinIdMetVarNiParen(allowThis: Boolean): Expression =
     actualToken.tokenType match {
       case CLASS_IDENTIFIER =>
-        val classToken = actualToken
-        llamadaMetodoEstatico(allowThis)
-        colaExpresion(PendingExpression(classToken), allowThis)
+        colaExpresion(llamadaMetodoEstatico(allowThis), allowThis)
       case t if firstsOf(primerosDeExpresionCompuestaSinIdNiParen, allowThis).contains(t) =>
         restoExpresion(expresionCompuestaSinIdNiParen(allowThis), allowThis)
       case _ => expect(firstsOf(primerosDeExpresionSinIdMetVarNiParen, allowThis))
@@ -943,9 +941,7 @@ class Parser(private val lexer: Lexer) {
         val openParenToken = acceptToken(OPAREN)
         restoValorParen(openParenToken, allowThis)
       case CLASS_IDENTIFIER =>
-        val classToken = actualToken
-        llamadaMetodoEstatico(allowThis)
-        colaValor(PendingExpression(classToken), allowThis)
+        colaValor(llamadaMetodoEstatico(allowThis), allowThis)
       case t if firstsOf(primerosDeExpresionCompuestaSinIdNiParen, allowThis).contains(t) =>
         ternarioOpcional(expresionCompuestaSinIdNiParen(allowThis), allowThis)
       case _ => expect(firstsOf(primerosDeExpresion, allowThis))
@@ -1131,7 +1127,6 @@ class Parser(private val lexer: Lexer) {
         PendingExpression(primaryToken)
       case CLASS_IDENTIFIER =>
         llamadaMetodoEstatico(allowThis)
-        PendingExpression(primaryToken)
       case OPAREN =>
         expresionParentizada(allowThis)
       case _ => expect(firstsOf(primerosDePrimario, allowThis))
@@ -1144,11 +1139,12 @@ class Parser(private val lexer: Lexer) {
     expr
   }
 
-  private def llamadaMetodoEstatico(allowThis: Boolean): Unit =
-    consumeToken(CLASS_IDENTIFIER)
+  private def llamadaMetodoEstatico(allowThis: Boolean): StaticMethodCall =
+    val classToken = acceptToken(CLASS_IDENTIFIER)
     consumeToken(DOT)
-    consumeToken(METVAR_IDENTIFIER)
-    argsActuales(allowThis)
+    val token = acceptToken(METVAR_IDENTIFIER)
+    val args = argsActuales(allowThis)
+    StaticMethodCall(token, classToken, args)
 
   private def creacion(allowThis: Boolean): Unit = inContext("an object or array creation") {
     actualToken.tokenType match {

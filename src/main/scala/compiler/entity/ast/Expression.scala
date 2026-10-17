@@ -3,7 +3,7 @@ package compiler.entity.ast
 import compiler.entity.Token
 import compiler.entity.TokenType.{AND, CHAR, DIVIDE, DOUBLE, EQUAL_EQUAL, FLOAT, GREATER, GREATER_EQUAL, INTEGER, KW_FALSE, KW_TRUE, LESS, LESS_EQUAL, MINUS, MODULE, NOT, NOT_EQUAL, OR, PLUS, TIMES}
 import compiler.entity.symbolTable.PrimitiveType.{booleanType, intType}
-import compiler.entity.symbolTable.{AttributeST, ExpressionType, GenericType, NullType, PrimitiveType, ReferenceType, Type, conformsTo, displayName}
+import compiler.entity.symbolTable.{AttributeST, ExpressionType, GenericType, InterfaceST, NullType, PrimitiveType, ReferenceType, Type, conformsTo, displayName}
 import compiler.semantic.{SemanticException, SymbolTable}
 
 sealed abstract class Expression extends ASTNode {
@@ -55,6 +55,26 @@ case class MethodCall(token: Token, args: List[Expression]) extends Primary with
           m.returnType
         }
       case None => throw new SemanticException(token, s"method ${token.lexeme} with ${args.length} parameters is not declared in ${SymbolTable.instance.currentType.name}")
+    }
+  }
+}
+
+case class StaticMethodCall(token: Token, classToken: Token, args: List[Expression]) extends Primary with Call {
+
+  override def check(): ExpressionType = {
+    SymbolTable.instance.findType(classToken.lexeme) match {
+      case None => throw new SemanticException(classToken, s"class ${classToken.lexeme} is not declared")
+      case Some(_: InterfaceST) => throw new SemanticException(classToken, s"${classToken.lexeme} is not a class")
+      case Some(t) =>
+        t.findMethod(token.lexeme, args.length) match {
+          case None => throw new SemanticException(token, s"method ${token.lexeme} with ${args.length} parameters is not declared in ${t.name}")
+          case Some(m) =>
+            if !m.isStatic then throw new SemanticException(token, s"instance method ${m.name} cannot be called through class ${classToken.lexeme}")
+            else {
+              checkArgs(m)
+              m.returnType
+            }
+        }
     }
   }
 }
