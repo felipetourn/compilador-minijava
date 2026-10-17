@@ -1144,8 +1144,8 @@ class Parser(private val lexer: Lexer) {
     actualToken.tokenType match {
       case t if primerosDeTipoPrimitivoOGenerico.contains(t) =>
         val typeToken = actualToken
-        tipoPrimitivoOGenerico()
-        restoArreglo(typeToken, allowThis)
+        val baseType = tipoPrimitivoOGenerico()
+        restoArreglo(typeToken, baseType, allowThis)
       case CLASS_IDENTIFIER =>
         restoCreacionIdClase(acceptToken(CLASS_IDENTIFIER), allowThis)
       case _ => expect(tiposPrimitivos + GEN_IDENTIFIER + CLASS_IDENTIFIER)
@@ -1179,38 +1179,38 @@ class Parser(private val lexer: Lexer) {
       case OPAREN =>
         val args = argsActuales(allowThis)
         ConstructorCall(ReferenceType(classToken, genericArg), args)
-      case OBRACKET => restoArreglo(classToken, allowThis)
+      case OBRACKET => restoArreglo(classToken, ReferenceType(classToken, genericArg), allowThis)
       case _ => expect(Set(OPAREN, OBRACKET))
     }
 
-  private def restoArreglo(classToken: Token, allowThis: Boolean): Primary =
+  private def restoArreglo(typeToken: Token, baseType: Type, allowThis: Boolean): Primary =
     consumeToken(TokenType.OBRACKET)
-    restoCorchete(allowThis)
-    PendingExpression(classToken)
+    restoCorchete(typeToken, baseType, allowThis)
 
-  private def restoCorchete(allowThis: Boolean): Unit =
+  private def restoCorchete(typeToken: Token, baseType: Type, allowThis: Boolean): Primary =
     actualToken.tokenType match {
       case t if firstsOf(primerosDeExpresion, allowThis).contains(t) =>
-        expresion(allowThis)
+        val first = expresion(allowThis)
         consumeToken(CBRACKET)
-        restoDimensionesConTamanio(allowThis)
+        val rest = restoDimensionesConTamanio(allowThis)
+        ArrayCreation(typeToken, baseType, first :: rest)
       case CBRACKET =>
         consumeToken(CBRACKET)
         restoDimensionesVacias()
         consumeToken(OBRACE)
         listaInicOpcional(allowThis)
         consumeToken(CBRACE)
+        PendingExpression(typeToken) // TODO inicializacion de arreglos (logro E2 sintactico, sin logro semantico en E4)
       case _ => expect(firstsOf(primerosDeExpresion, allowThis) + CBRACKET)
     }
 
-  @tailrec
-  private def restoDimensionesConTamanio(allowThis: Boolean): Unit =
+  private def restoDimensionesConTamanio(allowThis: Boolean): List[Expression] =
     if (matchOpcional(OBRACKET)) {
-      expresion(allowThis)
+      val expr = expresion(allowThis)
       consumeToken(CBRACKET)
-      restoDimensionesConTamanio(allowThis)
+      expr :: restoDimensionesConTamanio(allowThis)
     } else {
-      ()
+      Nil
     }
 
   @tailrec
