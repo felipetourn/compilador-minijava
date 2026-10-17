@@ -842,10 +842,11 @@ class Parser(private val lexer: Lexer) {
       case ASSIGN =>
         Assignment(operadorAsignacion(), VarAccess(idToken), expresionValor(allowThis))
       case QUESTION =>
-        consumeToken(QUESTION)
-        expresionValor(allowThis)
+        val questionToken = acceptToken(QUESTION)
+        val thenExpr = expresionValor(allowThis)
         consumeToken(COLON)
-        expresionValor(allowThis)
+        val elseExpr = expresionValor(allowThis)
+        TernaryExpression(questionToken, VarAccess(idToken), thenExpr, elseExpr)
       case _ => expect(primerosDeRestoExpresionIdMetVarNoVacio)
     }
 
@@ -918,10 +919,10 @@ class Parser(private val lexer: Lexer) {
     actualToken.tokenType match {
       case QUESTION =>
         val questionToken = acceptToken(QUESTION)
-        expresionValor(allowThis)
+        val thenExpr = expresionValor(allowThis)
         consumeToken(COLON)
-        expresionValor(allowThis)
-        PendingExpression(questionToken)
+        val elseExpr = expresionValor(allowThis)
+        TernaryExpression(questionToken, condition, thenExpr, elseExpr)
       case _ => condition
     }
 

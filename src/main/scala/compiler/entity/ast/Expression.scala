@@ -245,6 +245,26 @@ case class ArrayCreation(token: Token, baseType: Type, sizes: List[Expression]) 
   }
 }
 
+case class TernaryExpression(token: Token, condition: Expression, thenExpression: Expression, elseExpression: Expression) extends Expression {
+
+  override def check(): ExpressionType = {
+    val conditionType = condition.check()
+    if !conditionType.conformsTo(booleanType) then
+      throw new SemanticException(token, s"condition of ternary operator must be boolean, but found ${conditionType.displayName}")
+    val thenType = thenExpression.check()
+    val elseType = elseExpression.check()
+    (thenType, elseType) match {
+      case (_: VoidType, _) | (_, _: VoidType) =>
+        throw new SemanticException(token, "branches of ternary operator cannot be void")
+      case (_: NullType, _: NullType) => thenType
+      case (_, target: Type) if thenType.conformsTo(target) => target
+      case (target: Type, _) if elseType.conformsTo(target) => target
+      case _ =>
+        throw new SemanticException(token, s"incompatible types in ternary operator: ${thenType.displayName} and ${elseType.displayName}")
+    }
+  }
+}
+
 case class PendingExpression(token: Token) extends Primary {
   // TODO borrar al terminar 1b
   override protected def checkPrimary(): ExpressionType = {
