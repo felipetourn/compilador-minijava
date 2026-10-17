@@ -194,21 +194,22 @@ case class UnaryExpression(token: Token, operand: CompoundExpression) extends Co
 
 case class PostfixExpression(token: Token, operand: Primary) extends CompoundExpression {
   override def check(): ExpressionType = {
-    if !operand.isAssignable then throw new SemanticException(token, s"operator ${token.lexeme} requires an assignable operand")
     checkOperand(operand, intType)
+    if !operand.isAssignable then throw new SemanticException(token, s"operator ${token.lexeme} requires an assignable operand")
     intType
   }
 }
 
 case class Assignment(token: Token, left: CompoundExpression, right: Expression) extends Expression {
   override def check(): ExpressionType = {
+    val leftType = left.check()
     if !left.isAssignable then throw new SemanticException(token, "left side of the assignment is not assignable")
-    left.check() match {
-      case leftType: Type =>
+    leftType match {
+      case lt: Type =>
         val rightType = right.check()
-        if !rightType.conformsTo(leftType) then
-          throw new SemanticException(token, s"incompatible types in assignment: ${rightType.displayName} does not conform to ${leftType.displayName}")
-        leftType
+        if !rightType.conformsTo(lt) then
+          throw new SemanticException(token, s"incompatible types in assignment: ${rightType.displayName} does not conform to ${lt.displayName}")
+        lt
       case other => throw new IllegalStateException(s"assignable expression of type $other")
     }
   }

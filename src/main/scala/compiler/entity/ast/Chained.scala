@@ -1,8 +1,9 @@
 package compiler.entity.ast
 
 import compiler.entity.Token
-import compiler.entity.symbolTable.ExpressionType
-import compiler.semantic.SemanticException
+import compiler.entity.symbolTable.PrimitiveType.intType
+import compiler.entity.symbolTable.{ArrayType, AttributeST, ClassST, ExpressionType, InterfaceST, ReferenceType, displayName}
+import compiler.semantic.{SemanticException, SymbolTable}
 
 sealed abstract class Chained extends ASTNode, Chainable {
   final def check(receiverType: ExpressionType): ExpressionType = {
@@ -18,9 +19,28 @@ sealed abstract class Chained extends ASTNode, Chainable {
 
 case class ChainedVar(token: Token) extends Chained {
 
-  override protected def checkLink(receiverType: ExpressionType): ExpressionType = throw new SemanticException(token, "not checked yet")
+  private var attribute: Option[AttributeST] = None
 
-  override protected def isLinkAssignable: Boolean = true
+  override protected def checkLink(receiverType: ExpressionType): ExpressionType = {
+    receiverType match {
+      case r: ReferenceType => SymbolTable.instance.findType(r.name) match {
+        case Some(c: ClassST) => c.findAttribute(token.lexeme) match {
+          case None => throw new SemanticException(token, s"attribute ${token.lexeme} is not declared in ${c.name}")
+          case Some(a) =>
+            attribute = Some(a)
+            a.instantiateAttribute(c.substitutionFor(c, r)).attributeType
+        }
+        case Some(_: InterfaceST) => throw new SemanticException(token, s"attribute ${token.lexeme} cannot be accessed on interface ${r.name}")
+        case _ => throw new IllegalStateException(s"unexpected receiver type ${r.name}")
+      }
+      case array: ArrayType =>
+        if token.lexeme == "length" then intType
+        else throw new SemanticException(token, s"attribute ${token.lexeme} is not declared in ${array.displayName}")
+      case _ => throw new SemanticException(token, s"attribute ${token.lexeme} cannot be accessed on a value of type ${receiverType.displayName}")
+    }
+  }
+
+  override protected def isLinkAssignable: Boolean = attribute.isDefined
 }
 
 case class ChainedMethod(token: Token, args: List[Expression]) extends Chained {
