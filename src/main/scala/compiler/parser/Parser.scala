@@ -733,9 +733,7 @@ class Parser(private val lexer: Lexer) {
         val idToken = acceptToken(METVAR_IDENTIFIER)
         colaExpresion(accesoOLlamada(idToken, allowThis = true), allowThis = true)
       case OPAREN =>
-        val openParenToken = actualToken
-        expresionParentizada(allowThis = true)
-        colaExpresion(PendingExpression(openParenToken), allowThis = true)
+        colaExpresion(expresionParentizada(allowThis = true), allowThis = true)
       case t if primerosDeExpresionCompuestaSinIdNiParen.contains(t) =>
         restoExpresion(expresionCompuestaSinIdNiParen(allowThis = true), allowThis = true)
       case _ => expect(primerosDeExpresionSinIdClase)
@@ -757,7 +755,6 @@ class Parser(private val lexer: Lexer) {
       case OPAREN =>
         consumeToken(OPAREN)
         restoExpresionParen(expressionToken, allowThis)
-        PendingExpression(expressionToken)
       case t if firstsOf(primerosDeExpresionSinIdMetVarNiParen, allowThis).contains(t) =>
         expresionSinIdMetVarNiParen(allowThis)
       case _ => expect(firstsOf(primerosDeExpresion, allowThis))
@@ -778,7 +775,7 @@ class Parser(private val lexer: Lexer) {
       case None => VarAccess(idToken)
     }
 
-  private def restoExpresionParen(openParenToken: Token, allowThis: Boolean): Unit = inContext("a parenthesized expression or lambda") {
+  private def restoExpresionParen(openParenToken: Token, allowThis: Boolean): Expression = inContext("a parenthesized expression or lambda") {
     actualToken.tokenType match {
       case CPAREN =>
         consumeToken(CPAREN)
@@ -789,18 +786,18 @@ class Parser(private val lexer: Lexer) {
         restoParenIdMetVar(openParenToken, idToken, allowThis)
       case OPAREN =>
         val innerParenToken = acceptToken(OPAREN)
-        restoExpresionParen(innerParenToken, allowThis)
+        val expr = ParenthesizedExpression(openParenToken, restoExpresionParen(innerParenToken, allowThis))
         consumeToken(CPAREN)
-        colaExpresion(PendingExpression(innerParenToken), allowThis)
+        colaExpresion(expr, allowThis)
       case t if firstsOf(primerosDeExpresionSinIdMetVarNiParen, allowThis).contains(t) =>
-        expresionSinIdMetVarNiParen(allowThis)
+        val expr = ParenthesizedExpression(openParenToken, expresionSinIdMetVarNiParen(allowThis))
         consumeToken(CPAREN)
-        colaExpresion(PendingExpression(openParenToken), allowThis)
+        colaExpresion(expr, allowThis)
       case _ => expect(firstsOf(primerosDeExpresion, allowThis) + CPAREN)
     }
   }
 
-  private def restoParenIdMetVar(openParenToken: Token, idToken: Token, allowThis: Boolean): Unit =
+  private def restoParenIdMetVar(openParenToken: Token, idToken: Token, allowThis: Boolean): Expression =
     actualToken.tokenType match {
       case COMMA =>
         consumeToken(COMMA)
@@ -810,23 +807,23 @@ class Parser(private val lexer: Lexer) {
         expresion(allowThis = false)
       case CPAREN =>
         consumeToken(CPAREN)
-        restoTrasParenId(openParenToken, allowThis)
+        restoTrasParenId(openParenToken, idToken, allowThis)
       case t if primerosDeRestoExpresionIdMetVarNoVacio.contains(t) =>
-        restoExpresionIdMetVarNoVacio(idToken, allowThis)
+        val expr = ParenthesizedExpression(openParenToken, restoExpresionIdMetVarNoVacio(idToken, allowThis))
         consumeToken(CPAREN)
-        colaExpresion(PendingExpression(openParenToken), allowThis)
+        colaExpresion(expr, allowThis)
       case _ => expect(primerosDeRestoExpresionIdMetVarNoVacio ++ Set(COMMA, CPAREN))
     }
 
-  private def restoTrasParenId(openParenToken: Token, allowThis: Boolean): Unit =
+  private def restoTrasParenId(openParenToken: Token, idToken: Token, allowThis: Boolean): Expression =
     actualToken.tokenType match {
       case ARROW =>
         consumeToken(ARROW)
         expresion(allowThis = false)
-      case _ => colaExpresion(PendingExpression(openParenToken), allowThis)
+      case _ => colaExpresion(ParenthesizedExpression(openParenToken, VarAccess(idToken)), allowThis)
     }
 
-  private def restoExpresionIdMetVarNoVacio(idToken: Token, allowThis: Boolean): Unit =
+  private def restoExpresionIdMetVarNoVacio(idToken: Token, allowThis: Boolean): Expression =
     actualToken.tokenType match {
       case ARROW =>
         consumeToken(ARROW)
@@ -945,7 +942,6 @@ class Parser(private val lexer: Lexer) {
       case OPAREN =>
         val openParenToken = acceptToken(OPAREN)
         restoValorParen(openParenToken, allowThis)
-        PendingExpression(openParenToken)
       case CLASS_IDENTIFIER =>
         val classToken = actualToken
         llamadaMetodoEstatico(allowThis)
@@ -965,7 +961,7 @@ class Parser(private val lexer: Lexer) {
         colaValor(accesoOLlamada(idToken, allowThis), allowThis)
     }
 
-  private def restoValorParen(openParenToken: Token, allowThis: Boolean): Unit = inContext("a parenthesized expression or lambda") {
+  private def restoValorParen(openParenToken: Token, allowThis: Boolean): Expression = inContext("a parenthesized expression or lambda") {
     actualToken.tokenType match {
       case CPAREN =>
         consumeToken(CPAREN)
@@ -976,18 +972,18 @@ class Parser(private val lexer: Lexer) {
         restoValorParenIdMetVar(openParenToken, idToken, allowThis)
       case OPAREN =>
         val innerParenToken = acceptToken(OPAREN)
-        restoExpresionParen(innerParenToken, allowThis)
+        val expr = ParenthesizedExpression(openParenToken, restoExpresionParen(innerParenToken, allowThis))
         consumeToken(CPAREN)
-        colaValor(PendingExpression(innerParenToken), allowThis)
+        colaValor(expr, allowThis)
       case t if firstsOf(primerosDeExpresionSinIdMetVarNiParen, allowThis).contains(t) =>
-        expresionSinIdMetVarNiParen(allowThis)
+        val expr = ParenthesizedExpression(openParenToken, expresionSinIdMetVarNiParen(allowThis))
         consumeToken(CPAREN)
-        colaValor(PendingExpression(openParenToken), allowThis)
+        colaValor(expr, allowThis)
       case _ => expect(firstsOf(primerosDeExpresion, allowThis) + CPAREN)
     }
   }
 
-  private def restoValorParenIdMetVar(openParenToken: Token, idToken: Token, allowThis: Boolean): Unit =
+  private def restoValorParenIdMetVar(openParenToken: Token, idToken: Token, allowThis: Boolean): Expression =
     actualToken.tokenType match {
       case COMMA =>
         consumeToken(COMMA)
@@ -997,20 +993,20 @@ class Parser(private val lexer: Lexer) {
         expresion(allowThis = false)
       case CPAREN =>
         consumeToken(CPAREN)
-        restoValorTrasParenId(openParenToken, allowThis)
+        restoValorTrasParenId(openParenToken, idToken, allowThis)
       case t if primerosDeRestoExpresionIdMetVarNoVacio.contains(t) =>
-        restoExpresionIdMetVarNoVacio(idToken, allowThis)
+        val expr = ParenthesizedExpression(openParenToken, restoExpresionIdMetVarNoVacio(idToken, allowThis))
         consumeToken(CPAREN)
-        colaValor(PendingExpression(openParenToken), allowThis)
+        colaValor(expr, allowThis)
       case _ => expect(primerosDeRestoExpresionIdMetVarNoVacio ++ Set(COMMA, CPAREN))
     }
 
-  private def restoValorTrasParenId(openParenToken: Token, allowThis: Boolean): Unit =
+  private def restoValorTrasParenId(openParenToken: Token, idToken: Token, allowThis: Boolean): Expression =
     actualToken.tokenType match {
       case ARROW =>
         consumeToken(ARROW)
         expresion(allowThis = false)
-      case _ => colaValor(PendingExpression(openParenToken), allowThis)
+      case _ => colaValor(ParenthesizedExpression(openParenToken, VarAccess(idToken)), allowThis)
     }
 
   private def colaValor(base: Primary, allowThis: Boolean): Expression =
@@ -1138,15 +1134,14 @@ class Parser(private val lexer: Lexer) {
         PendingExpression(primaryToken)
       case OPAREN =>
         expresionParentizada(allowThis)
-        PendingExpression(primaryToken)
       case _ => expect(firstsOf(primerosDePrimario, allowThis))
     }
   }
 
-  private def expresionParentizada(allowThis: Boolean): Unit = inContext("a parenthesized expression") {
-    consumeToken(OPAREN)
-    expresion(allowThis)
+  private def expresionParentizada(allowThis: Boolean): ParenthesizedExpression = inContext("a parenthesized expression") {
+    val expr = ParenthesizedExpression(acceptToken(OPAREN), expresion(allowThis))
     consumeToken(CPAREN)
+    expr
   }
 
   private def llamadaMetodoEstatico(allowThis: Boolean): Unit =

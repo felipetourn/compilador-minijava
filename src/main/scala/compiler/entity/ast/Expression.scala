@@ -62,6 +62,12 @@ case class VarAccess(token: Token) extends Primary {
   }
 }
 
+case class ParenthesizedExpression(token: Token, expression: Expression) extends Primary {
+  override def check(): ExpressionType = {
+    expression.check()
+  }
+}
+
 case class BinaryExpression(token: Token, left: CompoundExpression, right: CompoundExpression) extends CompoundExpression {
   override def check(): ExpressionType = {
     token.tokenType match {
