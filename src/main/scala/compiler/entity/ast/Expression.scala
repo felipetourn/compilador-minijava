@@ -3,7 +3,7 @@ package compiler.entity.ast
 import compiler.entity.Token
 import compiler.entity.TokenType.{AND, CHAR, DIVIDE, DOUBLE, EQUAL_EQUAL, FLOAT, GREATER, GREATER_EQUAL, INTEGER, KW_FALSE, KW_TRUE, LESS, LESS_EQUAL, MINUS, MODULE, NOT, NOT_EQUAL, OR, PLUS, TIMES}
 import compiler.entity.symbolTable.PrimitiveType.{booleanType, intType}
-import compiler.entity.symbolTable.{AttributeST, ExpressionType, NullType, PrimitiveType, Type, conformsTo, displayName}
+import compiler.entity.symbolTable.{AttributeST, ExpressionType, GenericType, NullType, PrimitiveType, ReferenceType, Type, conformsTo, displayName}
 import compiler.semantic.{SemanticException, SymbolTable}
 
 sealed abstract class Expression extends ASTNode {
@@ -26,6 +26,21 @@ sealed abstract class Literal extends Operand
 
 sealed abstract class Primary extends Operand {
   var chain: Option[Chained] = None
+}
+
+case class StringLiteral(token: Token) extends Primary {
+  override def check(): ExpressionType = {
+    // TODO chequear el encadenado
+    ReferenceType.stringType
+  }
+}
+
+case class ThisLiteral(token: Token) extends Primary {
+  override def check(): ExpressionType = {
+    // TODO chequear el encadenado
+    if SymbolTable.instance.currentUnit.isStatic then throw new SemanticException(token, "this cannot be used in a static method")
+    else ReferenceType(SymbolTable.instance.currentType.token, SymbolTable.instance.currentType.genericParam.map(GenericType(_)))
+  }
 }
 
 case class PrimitiveLiteral(token: Token) extends Literal {

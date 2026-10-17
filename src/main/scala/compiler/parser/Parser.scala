@@ -885,10 +885,10 @@ class Parser(private val lexer: Lexer) {
     actualToken.tokenType match {
       case KW_THIS if allowThis =>
         consumeToken(KW_THIS)
-        colaOperando(PendingExpression(expresionToken), allowThis)
+        colaOperando(ThisLiteral(expresionToken), allowThis)
       case STRING =>
         consumeToken(STRING)
-        colaOperando(PendingExpression(expresionToken), allowThis)
+        colaOperando(StringLiteral(expresionToken), allowThis)
       case KW_NEW =>
         consumeToken(KW_NEW)
         creacion(allowThis)
@@ -1119,10 +1119,10 @@ class Parser(private val lexer: Lexer) {
     actualToken.tokenType match {
       case KW_THIS if allowThis =>
         consumeToken(KW_THIS)
-        PendingExpression(primaryToken)
+        ThisLiteral(primaryToken)
       case STRING =>
         consumeToken(STRING)
-        PendingExpression(primaryToken)
+        StringLiteral(primaryToken)
       case METVAR_IDENTIFIER =>
         accesoOLlamada(acceptToken(METVAR_IDENTIFIER), allowThis)
       case KW_NEW =>
