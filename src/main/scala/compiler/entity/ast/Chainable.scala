@@ -12,10 +12,10 @@ trait Chainable {
     }
   }
 
-  protected def assignable(ownAssignable: Boolean): Boolean = {
+  protected def decidedByChain(ownProperty: Boolean, linkProperty: Chained => Boolean): Boolean = {
     chain match {
-      case None => ownAssignable
-      case Some(c) => c.isAssignable
+      case None => ownProperty
+      case Some(c) => linkProperty(c)
     }
   }
 }

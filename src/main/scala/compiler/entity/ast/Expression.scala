@@ -33,7 +33,7 @@ sealed abstract class Primary extends Operand, Chainable {
 
   protected def isPrimaryAssignable: Boolean = false
 
-  override def isAssignable: Boolean = assignable(isPrimaryAssignable)
+  override def isAssignable: Boolean = decidedByChain(isPrimaryAssignable, _.isAssignable)
 }
 
 case class StringLiteral(token: Token) extends Primary {

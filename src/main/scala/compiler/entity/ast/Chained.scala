@@ -10,7 +10,7 @@ sealed abstract class Chained extends ASTNode, Chainable {
     continueChain(checkLink(receiverType))
   }
 
-  final def isAssignable: Boolean = assignable(isLinkAssignable)
+  final def isAssignable: Boolean = decidedByChain(isLinkAssignable, _.isAssignable)
 
   protected def checkLink(receiverType: ExpressionType): ExpressionType
 
