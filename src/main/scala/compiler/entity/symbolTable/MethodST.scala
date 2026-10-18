@@ -55,7 +55,7 @@ class MethodST(
     new MethodST(token, newReturnType, newParams, declaredIn, visibility, generics, isStatic, isFinal)
   }
 
-  private[compiler] def erased: MethodST = {
+  private def erased: MethodST = {
     val newReturnType = returnType match {
       case t: Type => t.erasure
       case v: VoidType => v

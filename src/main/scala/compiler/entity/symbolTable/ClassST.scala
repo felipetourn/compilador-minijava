@@ -39,7 +39,7 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
           case _: ClassST => ()
           case _ => throw new SemanticException(parent.token, s"class $name can only extend a class, but ${parent.name} is an interface")
         }
-        checkType(parent)
+        checkType(parent, allowRaw = true)
       case Implements(interfaces) =>
         checkNotRepeated(interfaces)
         interfaces.foreach { interface =>
@@ -47,7 +47,7 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
             case _: InterfaceST => ()
             case _ => throw new SemanticException(interface.token, s"class $name can only implement an interface, but ${interface.name} is a class")
           }
-          checkType(interface)
+          checkType(interface, allowRaw = true)
         }
       case Root => ()
     }

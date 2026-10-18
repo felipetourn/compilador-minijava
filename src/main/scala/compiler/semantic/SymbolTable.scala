@@ -135,6 +135,7 @@ class SymbolTable {
       })
   }
 
+  // TODO inicializaciones de atributos (logro): hoy no se chequean (tampoco las lambdas que tengan); hay que hacerlo con currentUnit seteado
   def checkStatements(): Unit = {
     types.values.foreach(t =>
       currentType = t
@@ -148,25 +149,13 @@ class SymbolTable {
     currentType.checkType(actualType, currentUnit.genericNames, currentUnit.isStatic)
   }
 
-  def checkTypeArgumentPresent(reference: ReferenceType, context: String): Unit = {
-    findType(reference.name) match {
-      case Some(t) if t.genericParam.isDefined && reference.genericArg.isEmpty =>
-        throw new SemanticException(reference.token, s"type argument of ${reference.name} cannot be omitted in $context")
-      case _ => ()
-    }
-  }
-
   def iteratedType(t: ExpressionType): Option[Type] = {
     t match {
-      // Duda: MiniIterable sin argumento se recorre como Object, siguiendo a Java
+      // Duda: MiniIterable sin argumento solo puede llegar por herencia sin argumento (implements MiniIterable); se recorre como Object
       case rt: ReferenceType if rt.name == "MiniIterable" => Some(rt.genericArg.getOrElse(ReferenceType.objectType))
       case rt: ReferenceType =>
         findType(rt.name).filter(_.isValid).flatMap { definedType =>
-          val supertypes = definedType.instantiatedSupertypes(rt)
-          val visibleSupertypes =
-            if definedType.genericParam.isDefined && rt.genericArg.isEmpty then supertypes.map(_.erasure)
-            else supertypes
-          visibleSupertypes.view.flatMap(iteratedType).headOption
+          definedType.instantiatedSupertypes(rt).view.flatMap(iteratedType).headOption
         }
       case _ => None
     }
@@ -177,10 +166,7 @@ class SymbolTable {
       case rt: ReferenceType =>
         findType(rt.name).collect { case i: InterfaceST if i.isValid => i }.flatMap { interfaceST =>
           interfaceST.allMethods.filterNot(isObjectMethod).toList match {
-            case List(m) if m.generics.isEmpty =>
-              // Duda: interfaz genérica sin argumento, los tipos del método se borran (Object), siguiendo a Java
-              if interfaceST.genericParam.isDefined && rt.genericArg.isEmpty then Some(m.erased)
-              else Some(m.instantiateMethod(interfaceST.substitutionFor(interfaceST, rt)))
+            case List(m) if m.generics.isEmpty => Some(m.instantiateMethod(interfaceST.substitutionFor(interfaceST, rt)))
             case _ => None
           }
         }

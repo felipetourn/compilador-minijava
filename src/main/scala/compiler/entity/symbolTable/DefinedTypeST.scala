@@ -71,7 +71,8 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
     }
 
   @tailrec
-  final private[compiler] def checkType(actualType: ReturnType, methodGenerics: Set[String] = Set.empty, isStatic: Boolean = false): Unit = {
+  final private[compiler] def checkType(actualType: ReturnType, methodGenerics: Set[String] = Set.empty, isStatic: Boolean = false,
+                                        allowRaw: Boolean = false): Unit = {
     actualType match {
       case _: VoidType => ()
       case _: PrimitiveType => ()
@@ -81,6 +82,8 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
           case Some(_) if definedType.genericParam.isEmpty =>
             throw new SemanticException(rt.token, s"type ${rt.name} is not generic and cannot take a type argument")
           case Some(arg) => checkType(arg, methodGenerics, isStatic)
+          case None if definedType.genericParam.isDefined && !allowRaw =>
+            throw new SemanticException(rt.token, s"type argument of ${rt.name} cannot be omitted")
           case None => ()
         }
       case gt: GenericType =>

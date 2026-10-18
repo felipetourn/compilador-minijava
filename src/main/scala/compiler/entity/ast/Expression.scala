@@ -110,12 +110,11 @@ case class ConstructorCall(createdType: ReferenceType, args: List[Expression]) e
   override protected def isPrimaryCall: Boolean = true
 
   override protected def checkPrimary(): ExpressionType = {
+    //TODO diamante (logro Genericidad Avanzada E4): hoy new Caja<>() cae en el error de tipo sin argumento de checkType; inferir el argumento siguiendo a Java
     SymbolTable.instance.checkType(createdType)
     SymbolTable.instance.findType(createdType.name) match {
       case Some(_: InterfaceST) => throw new SemanticException(token, s"interface ${createdType.name} cannot be instantiated")
       case Some(c: ClassST) =>
-        //TODO diamante (logro Genericidad Avanzada E4): hoy new Caja<>() cae en este error; inferir el argumento siguiendo a Java
-        SymbolTable.instance.checkTypeArgumentPresent(createdType, "object creation")
         c.findConstructor(args.length) match {
           case Some(const) =>
             checkArgs(const.instantiateConstructor(c.substitutionFor(c, createdType)))
@@ -249,10 +248,6 @@ case class Assignment(token: Token, left: CompoundExpression, right: Expression)
 case class ArrayCreation(token: Token, baseType: Type, sizes: List[Expression]) extends Primary {
   override protected def checkPrimary(): ExpressionType = {
     SymbolTable.instance.checkType(baseType)
-    baseType match {
-      case r: ReferenceType => SymbolTable.instance.checkTypeArgumentPresent(r, "array creation")
-      case _ => ()
-    }
     sizes.foreach { s =>
       val sizeType = s.check()
       if !sizeType.conformsTo(intType) then
@@ -340,9 +335,8 @@ case class Lambda(token: Token, parameters: List[Token], body: Expression) exten
 }
 
 case class PendingExpression(token: Token) extends Primary {
-  // TODO borrar al terminar 1b
+  // TODO inicializador de arreglos (logro E2 sintáctico): reemplazar por un nodo propio o, si no hay logro semántico, por un mensaje claro
   override protected def checkPrimary(): ExpressionType = {
-    //TODO implementar
     throw new SemanticException(token, "expression not checked yet")
   }
 }
