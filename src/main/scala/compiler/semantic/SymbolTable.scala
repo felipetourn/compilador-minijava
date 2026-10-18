@@ -204,6 +204,10 @@ class SymbolTable {
   def closeLambdaScope(): Unit = {
     lambdaScopes.pop()
   }
+
+  def inLambda: Boolean = lambdaScopes.nonEmpty
+
+  def isCaptured(name: String): Boolean = inLambda && !lambdaScopes.top.contains(name)
 }
 
 object SymbolTable {

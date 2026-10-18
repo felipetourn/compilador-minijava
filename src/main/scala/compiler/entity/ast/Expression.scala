@@ -70,6 +70,8 @@ case class MethodCall(token: Token, args: List[Expression]) extends Primary with
       case Some(m) =>
         if SymbolTable.instance.currentUnit.isStatic && !m.isStatic then
           throw new SemanticException(token, s"instance method ${m.name} cannot be called from a static method")
+        else if SymbolTable.instance.inLambda && !m.isStatic then
+          throw new SemanticException(token, s"instance method ${m.name} cannot be called in a lambda")
         else {
           checkArgs(m)
           m.returnType
@@ -148,6 +150,10 @@ case class VarAccess(token: Token) extends Primary {
       case None => throw new SemanticException(token, s"variable ${token.lexeme} is not declared")
       case Some(_: AttributeST) if SymbolTable.instance.currentUnit.isStatic =>
         throw new SemanticException(token, s"attribute ${token.lexeme} cannot be used in a static method")
+      case Some(_: AttributeST) if SymbolTable.instance.inLambda =>
+        throw new SemanticException(token, s"attribute ${token.lexeme} cannot be used in a lambda")
+      case Some(_) if SymbolTable.instance.isCaptured(token.lexeme) =>
+        throw new SemanticException(token, s"variable ${token.lexeme} cannot be captured by a lambda")
       case Some(v) => v.variableType
     }
   }
