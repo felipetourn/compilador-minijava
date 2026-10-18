@@ -143,5 +143,26 @@ case class ClassicFor(token: Token, initialization: Option[Statement], condition
 }
 
 case class ForEach(token: Token, declaredType: Option[Type], id: Token, iterable: Expression, body: Statement) extends ForStatement {
-  override def check(): Unit = {}
+  override def check(): Unit = {
+    val iterableType = iterable.check()
+    val elementType = SymbolTable.instance.iteratedType(iterableType).getOrElse(
+      throw new SemanticException(token, s"a value of type ${iterableType.displayName} cannot be iterated, it must conform to MiniIterable")
+    )
+    SymbolTable.instance.openScope()
+    SymbolTable.instance.attempt(declareVariable(elementType))
+    SymbolTable.instance.attempt(body.checkAsBody())
+    SymbolTable.instance.closeScope()
+  }
+
+  private def declareVariable(elementType: Type): Unit = {
+    val variableType = declaredType match {
+      case None => elementType
+      case Some(t) =>
+        SymbolTable.instance.checkType(t)
+        if !elementType.conformsTo(t) then
+          throw new SemanticException(id, s"incompatible types in for: element type ${elementType.displayName} does not conform to ${t.displayName}")
+        t
+    }
+    SymbolTable.instance.declareLocalVariable(new LocalVariableST(id, variableType))
+  }
 }

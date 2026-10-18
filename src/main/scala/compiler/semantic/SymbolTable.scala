@@ -40,20 +40,37 @@ class SymbolTable {
     predefinedMethod(systemST, "printCln", voidType, true, param("c", charType))
     predefinedMethod(systemST, "printIln", voidType, true, param("i", intType))
     predefinedMethod(systemST, "printSln", voidType, true, param("s", stringType))
+
+    val elementType = GenericType(syntheticToken(GEN_IDENTIFIER, "T"))
+    val miniIterableST = predefinedInterface("MiniIterable", elementType)
+    predefinedMethod(miniIterableST, "start", voidType, false)
+    predefinedMethod(miniIterableST, "next", elementType, false)
+    predefinedMethod(miniIterableST, "hasNext", booleanType, false)
   }
 
   private def predefinedClass(name: String, inheritance: Inheritance): ClassST = {
     val classST = new ClassST(syntheticToken(CLASS_IDENTIFIER, name))
     classST.inheritance = inheritance
-    types(name) = classST
-    predefinedNames += name
+    registerPredefined(classST)
     classST
   }
 
-  private def predefinedMethod(classST: ClassST, name: String, returnType: ReturnType,
+  private def predefinedInterface(name: String, genericParam: GenericType): InterfaceST = {
+    val interfaceST = new InterfaceST(syntheticToken(CLASS_IDENTIFIER, name))
+    interfaceST.genericParam = Some(genericParam.token)
+    registerPredefined(interfaceST)
+    interfaceST
+  }
+
+  private def registerPredefined(definedType: DefinedTypeST): Unit = {
+    types(definedType.name) = definedType
+    predefinedNames += definedType.name
+  }
+
+  private def predefinedMethod(definedType: DefinedTypeST, name: String, returnType: ReturnType,
                                isStatic: Boolean, parameters: ParameterST*): Unit =
-    classST.insertMethod(new MethodST(syntheticToken(METVAR_IDENTIFIER, name), returnType, parameters.toList,
-      classST, isStatic = isStatic))
+    definedType.insertMethod(new MethodST(syntheticToken(METVAR_IDENTIFIER, name), returnType, parameters.toList,
+      definedType, isStatic = isStatic))
 
   private def param(name: String, paramType: Type): ParameterST =
     new ParameterST(syntheticToken(METVAR_IDENTIFIER, name), paramType)
@@ -134,6 +151,22 @@ class SymbolTable {
       case Some(t) if t.genericParam.isDefined && reference.genericArg.isEmpty =>
         throw new SemanticException(reference.token, s"type argument of ${reference.name} cannot be omitted in $context")
       case _ => ()
+    }
+  }
+
+  def iteratedType(t: ExpressionType): Option[Type] = {
+    t match {
+      // Duda: MiniIterable sin argumento se recorre como Object, siguiendo a Java
+      case rt: ReferenceType if rt.name == "MiniIterable" => Some(rt.genericArg.getOrElse(ReferenceType.objectType))
+      case rt: ReferenceType =>
+        findType(rt.name).filter(_.isValid).flatMap { definedType =>
+          val supertypes = definedType.instantiatedSupertypes(rt)
+          val visibleSupertypes =
+            if definedType.genericParam.isDefined && rt.genericArg.isEmpty then supertypes.map(_.erasure)
+            else supertypes
+          visibleSupertypes.view.flatMap(iteratedType).headOption
+        }
+      case _ => None
     }
   }
 
