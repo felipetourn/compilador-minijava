@@ -86,12 +86,13 @@ case class TypedLocalDeclaration(token: Token, declaredType: Type, declarators: 
   override def check(): Unit = {
     SymbolTable.instance.checkType(declaredType)
     declarators.foreach { d =>
-      SymbolTable.instance.attempt {
-        d.initialization.foreach { e =>
+      d.initialization.foreach { e =>
+        SymbolTable.instance.attempt {
           e.checkAgainst(declaredType, d.token)(found => s"incompatible types in initialization of ${d.token.lexeme}: $found does not conform to ${declaredType.displayName}")
         }
-        SymbolTable.instance.declareLocalVariable(new LocalVariableST(d.token, declaredType))
       }
+      // Duda: se declara aunque falle la inicialización (el tipo está escrito), para que sus usos posteriores no se reporten como no declarados
+      SymbolTable.instance.attempt(SymbolTable.instance.declareLocalVariable(new LocalVariableST(d.token, declaredType)))
     }
   }
 }
