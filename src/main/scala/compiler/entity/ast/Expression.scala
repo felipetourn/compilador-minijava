@@ -278,9 +278,29 @@ case class Lambda(token: Token, parameters: List[Token], body: Expression) exten
   override def checkAgainst(target: Type, errorToken: Token)(mismatch: String => String): Unit = {
     SymbolTable.instance.functionalMethod(target) match {
       case Some(m) if m.arity == parameters.length =>
-        //TODO ámbito de la lambda (parámetros con los tipos de m, sin captura ni this) y cuerpo contra m.returnType
-        ()
+        val lambdaParams = parameters.zip(m.parameters).map((parameterToken, parameterST) =>
+          new LocalVariableST(parameterToken, parameterST.paramType)
+        )
+        SymbolTable.instance.openLambdaScope(lambdaParams)
+        try {
+          checkBody(m)
+        } finally {
+          SymbolTable.instance.closeLambdaScope()
+        }
       case _ => throw new SemanticException(errorToken, mismatch(s"lambda with ${parameters.length} parameters"))
+    }
+  }
+
+  private def checkBody(m: MethodST): Unit = {
+    m.returnType match {
+      case t: Type => body.checkAgainst(t, token)(found => s"incompatible types in lambda body: $found does not conform to ${t.displayName}")
+      case _: VoidType =>
+        body.check()
+        body match {
+          case _: Assignment => ()
+          case b if b.isCall => ()
+          case _ => throw new SemanticException(token, s"body of lambda must be a method call, an object creation, an assignment or ++/-- because ${m.name} is void")
+        }
     }
   }
 }
