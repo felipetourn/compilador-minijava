@@ -269,6 +269,22 @@ case class TernaryExpression(token: Token, condition: Expression, thenExpression
   }
 }
 
+case class Lambda(token: Token, parameters: List[Token], body: Expression) extends Expression {
+
+  override def check(): ExpressionType = {
+    throw new SemanticException(token, "lambda expression requires a functional interface as target type")
+  }
+
+  override def checkAgainst(target: Type, errorToken: Token)(mismatch: String => String): Unit = {
+    SymbolTable.instance.functionalMethod(target) match {
+      case Some(m) if m.arity == parameters.length =>
+        //TODO ámbito de la lambda (parámetros con los tipos de m, sin captura ni this) y cuerpo contra m.returnType
+        ()
+      case _ => throw new SemanticException(errorToken, mismatch(s"lambda with ${parameters.length} parameters"))
+    }
+  }
+}
+
 case class PendingExpression(token: Token) extends Primary {
   // TODO borrar al terminar 1b
   override protected def checkPrimary(): ExpressionType = {

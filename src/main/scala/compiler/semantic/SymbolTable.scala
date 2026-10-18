@@ -170,6 +170,22 @@ class SymbolTable {
     }
   }
 
+  def functionalMethod(target: Type): Option[MethodST] = {
+    target match {
+      case rt: ReferenceType =>
+        findType(rt.name).collect { case i: InterfaceST if i.isValid => i }.flatMap { interfaceST =>
+          interfaceST.allMethods.toList match {
+            case List(m) if m.generics.isEmpty =>
+              // Duda: interfaz genérica sin argumento, los tipos del método se borran (Object), siguiendo a Java
+              if interfaceST.genericParam.isDefined && rt.genericArg.isEmpty then Some(m.erased)
+              else Some(m.instantiateMethod(interfaceST.substitutionFor(interfaceST, rt)))
+            case _ => None
+          }
+        }
+      case _ => None
+    }
+  }
+
 }
 
 object SymbolTable {
