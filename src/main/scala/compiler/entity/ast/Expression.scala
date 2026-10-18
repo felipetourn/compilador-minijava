@@ -166,6 +166,13 @@ case class ParenthesizedExpression(token: Token, expression: Expression) extends
     expression.check()
   }
 
+  override def checkAgainst(target: Type, errorToken: Token)(mismatch: String => String): Unit = {
+    chain match {
+      case None => expression.checkAgainst(target, errorToken)(mismatch)
+      case Some(_) => super.checkAgainst(target, errorToken)(mismatch)
+    }
+  }
+
   override def isAssignable: Boolean = false
 
   override def isCall: Boolean = false
@@ -258,9 +265,7 @@ case class ArrayCreation(token: Token, baseType: Type, sizes: List[Expression]) 
 case class TernaryExpression(token: Token, condition: Expression, thenExpression: Expression, elseExpression: Expression) extends Expression {
 
   override def check(): ExpressionType = {
-    val conditionType = condition.check()
-    if !conditionType.conformsTo(booleanType) then
-      throw new SemanticException(token, s"condition of ternary operator must be boolean, but found ${conditionType.displayName}")
+    checkTernaryCondition()
     val thenType = thenExpression.check()
     val elseType = elseExpression.check()
     (thenType, elseType) match {
@@ -272,6 +277,29 @@ case class TernaryExpression(token: Token, condition: Expression, thenExpression
       case _ =>
         throw new SemanticException(token, s"incompatible types in ternary operator: ${thenType.displayName} and ${elseType.displayName}")
     }
+  }
+
+  override def checkAgainst(target: Type, errorToken: Token)(mismatch: String => String): Unit = {
+    if isLambda(thenExpression) || isLambda(elseExpression) then {
+      checkTernaryCondition()
+      thenExpression.checkAgainst(target, errorToken)(mismatch)
+      elseExpression.checkAgainst(target, errorToken)(mismatch)
+    } else super.checkAgainst(target, errorToken)(mismatch)
+  }
+
+  private def isLambda(e: Expression): Boolean = {
+    e match {
+      case _: Lambda => true
+      case pe: ParenthesizedExpression if pe.chain.isEmpty => isLambda(pe.expression)
+      case te: TernaryExpression => isLambda(te.thenExpression) || isLambda(te.elseExpression)
+      case _ => false
+    }
+  }
+
+  private def checkTernaryCondition(): Unit = {
+    val conditionType = condition.check()
+    if !conditionType.conformsTo(booleanType) then
+      throw new SemanticException(token, s"condition of ternary operator must be boolean, but found ${conditionType.displayName}")
   }
 }
 
