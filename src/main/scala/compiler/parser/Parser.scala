@@ -763,9 +763,7 @@ class Parser(private val lexer: Lexer) {
 
   private def restoExpresionIdMetVar(idToken: Token, allowThis: Boolean): Expression =
     actualToken.tokenType match {
-      case ARROW =>
-        consumeToken(ARROW)
-        expresion(allowThis = false)
+      case ARROW => lambda(List(idToken))
       case _ => colaExpresion(accesoOLlamada(idToken, allowThis), allowThis)
     }
 
@@ -779,8 +777,7 @@ class Parser(private val lexer: Lexer) {
     actualToken.tokenType match {
       case CPAREN =>
         consumeToken(CPAREN)
-        consumeToken(ARROW)
-        expresion(allowThis = false)
+        lambda(Nil)
       case METVAR_IDENTIFIER =>
         val idToken = acceptToken(METVAR_IDENTIFIER)
         restoParenIdMetVar(openParenToken, idToken, allowThis)
@@ -801,10 +798,9 @@ class Parser(private val lexer: Lexer) {
     actualToken.tokenType match {
       case COMMA =>
         consumeToken(COMMA)
-        listaParams()
+        val params = listaParams()
         consumeToken(CPAREN)
-        consumeToken(ARROW)
-        expresion(allowThis = false)
+        lambda(idToken :: params)
       case CPAREN =>
         consumeToken(CPAREN)
         restoTrasParenId(openParenToken, idToken, allowThis)
@@ -817,17 +813,13 @@ class Parser(private val lexer: Lexer) {
 
   private def restoTrasParenId(openParenToken: Token, idToken: Token, allowThis: Boolean): Expression =
     actualToken.tokenType match {
-      case ARROW =>
-        consumeToken(ARROW)
-        expresion(allowThis = false)
+      case ARROW => lambda(List(idToken))
       case _ => colaExpresion(ParenthesizedExpression(openParenToken, VarAccess(idToken)), allowThis)
     }
 
   private def restoExpresionIdMetVarNoVacio(idToken: Token, allowThis: Boolean): Expression =
     actualToken.tokenType match {
-      case ARROW =>
-        consumeToken(ARROW)
-        expresion(allowThis = false)
+      case ARROW => lambda(List(idToken))
       case OPAREN =>
         val args = argsActuales(allowThis)
         colaExpresion(MethodCall(idToken, args), allowThis)
@@ -850,19 +842,16 @@ class Parser(private val lexer: Lexer) {
       case _ => expect(primerosDeRestoExpresionIdMetVarNoVacio)
     }
 
-  private def listaParams(): Unit =
-    consumeToken(METVAR_IDENTIFIER)
-    restoListaParams()
+  private def lambda(params: List[Token]): Lambda =
+    Lambda(acceptToken(ARROW), params, expresion(allowThis = false))
 
-  @tailrec
-  private def restoListaParams(): Unit =
+  private def listaParams(): List[Token] = acceptToken(METVAR_IDENTIFIER) :: restoListaParams()
+
+  private def restoListaParams(): List[Token] =
     if (actualToken.tokenType == COMMA) {
       consumeToken(COMMA)
-      consumeToken(METVAR_IDENTIFIER)
-      restoListaParams()
-    } else {
-      ()
-    }
+      acceptToken(METVAR_IDENTIFIER) :: restoListaParams()
+    } else Nil
 
   private def expresionSinIdMetVarNiParen(allowThis: Boolean): Expression =
     actualToken.tokenType match {
@@ -944,9 +933,7 @@ class Parser(private val lexer: Lexer) {
 
   private def restoValorIdMetVar(idToken: Token, allowThis: Boolean): Expression =
     actualToken.tokenType match {
-      case ARROW =>
-        consumeToken(ARROW)
-        expresion(allowThis = false)
+      case ARROW => lambda(List(idToken))
       case _ =>
         colaValor(accesoOLlamada(idToken, allowThis), allowThis)
     }
@@ -955,8 +942,7 @@ class Parser(private val lexer: Lexer) {
     actualToken.tokenType match {
       case CPAREN =>
         consumeToken(CPAREN)
-        consumeToken(ARROW)
-        expresion(allowThis = false)
+        lambda(Nil)
       case METVAR_IDENTIFIER =>
         val idToken = acceptToken(METVAR_IDENTIFIER)
         restoValorParenIdMetVar(openParenToken, idToken, allowThis)
@@ -977,10 +963,9 @@ class Parser(private val lexer: Lexer) {
     actualToken.tokenType match {
       case COMMA =>
         consumeToken(COMMA)
-        listaParams()
+        val params = listaParams()
         consumeToken(CPAREN)
-        consumeToken(ARROW)
-        expresion(allowThis = false)
+        lambda(idToken :: params)
       case CPAREN =>
         consumeToken(CPAREN)
         restoValorTrasParenId(openParenToken, idToken, allowThis)
@@ -993,9 +978,7 @@ class Parser(private val lexer: Lexer) {
 
   private def restoValorTrasParenId(openParenToken: Token, idToken: Token, allowThis: Boolean): Expression =
     actualToken.tokenType match {
-      case ARROW =>
-        consumeToken(ARROW)
-        expresion(allowThis = false)
+      case ARROW => lambda(List(idToken))
       case _ => colaValor(ParenthesizedExpression(openParenToken, VarAccess(idToken)), allowThis)
     }
 
