@@ -1,4 +1,4 @@
-// Lambdas con interfaces genericas instanciadas y sin argumento, metodo heredado, interfaz que extiende una generica instanciada, parametro con el nombre de un atributo y lambda que devuelve otra lambda
+// Lambdas con interfaces genericas instanciadas, metodo heredado, interfaz que extiende una generica instanciada, parametro con el nombre de un atributo y lambda que devuelve otra lambda
 interface Op1 {
     int apply(int x);
 }
@@ -28,7 +28,6 @@ class A1 {
     {
         Fun<String> f = s -> s;
         Fun<A1> g = a -> a;
-        Fun raw = o -> o;
         Hija h = n -> n;
         Texto t = s -> s.toString();
         Op1 sombra = x -> x;

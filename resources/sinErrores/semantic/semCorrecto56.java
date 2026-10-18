@@ -1,6 +1,6 @@
 ///[SinErrores]
 // Un metodo no generico puede redefinir a uno generico si coincide con su borrado (como en Java):
-// las variables de tipo pasan a Object y se descartan los argumentos de tipo
+// las variables de tipo pasan a Object
 
 class Beta {
 }
@@ -18,7 +18,6 @@ class Padre {
 class Hijo extends Padre {
     void m(Object x) { }
     Object dar() { }
-    void caja(Caja c, Object[] xs) { }
     Object dos(Object a, Object b, int n) { }
 }
 

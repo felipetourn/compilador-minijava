@@ -1,5 +1,5 @@
-///[Error:m2|10]
-// El parametro de la lambda para una interfaz generica sin argumento es Object - ln: 10
+///[Error:Fun|10]
+// Variable local de un tipo generico sin argumento (Semantica 5.2: no hay tipos raw) - ln: 10
 interface Fun<T> {
     T apply(T x);
 }
@@ -7,10 +7,8 @@ interface Fun<T> {
 class A1 {
     void m1()
     {
-        Fun raw = o -> o.m2();
+        Fun raw = o -> o;
     }
-
-    void m2() { }
 }
 
 class Init{

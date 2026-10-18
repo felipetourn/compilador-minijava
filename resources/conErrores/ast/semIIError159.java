@@ -1,5 +1,5 @@
-///[Error:s|6]
-// Decision propia (como Java): una clase generica sin argumento se recorre como Object - ln: 6
+///[Error:Coleccion|4]
+// Parametro de una clase generica iterable sin argumento (Semantica 5.2: no hay tipos raw) - ln: 4
 class A1 {
     void m1(Coleccion c)
     {

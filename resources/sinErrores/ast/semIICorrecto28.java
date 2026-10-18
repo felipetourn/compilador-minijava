@@ -1,11 +1,11 @@
-// Foreach: tipo declarado igual o mas general que el elemento, var, clase que implementa MiniIterable, heredada, interfaz que la extiende, generica con sustitucion y sobre this, MiniIterable directa y sin argumento, iterable que es una llamada, cuerpo sin bloque, misma variable en foreach sucesivos y anidados
+// Foreach: tipo declarado igual o mas general que el elemento, var, clase que implementa MiniIterable, heredada, interfaz que la extiende, generica con sustitucion y sobre this, MiniIterable directa, iterable que es una llamada, cuerpo sin bloque, misma variable en foreach sucesivos y anidados
 class A1 {
     int m2()
     {
         return 1;
     }
 
-    void m1(Lista l, SubLista sl, Recorrible r, Coleccion<B1> c, MiniIterable<String> m, MiniIterable raw)
+    void m1(Lista l, SubLista sl, Recorrible r, Coleccion<B1> c, MiniIterable<String> m)
     {
         int n = 0;
         for (String s : l) { }
@@ -19,7 +19,6 @@ class A1 {
         for (A1 a : c) n = n + a.m2();
         for (B1 b : c.copia()) { }
         for (String s : m) { }
-        for (Object o : raw) { }
         for (var s : l)
             for (var a : r) n = a.m2();
     }
