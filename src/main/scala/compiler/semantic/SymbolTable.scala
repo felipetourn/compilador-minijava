@@ -17,6 +17,7 @@ class SymbolTable {
   private val discardedTypes = mutable.Set.empty[String]
   private val errors = mutable.ListBuffer.empty[SemanticException]
   private val localScopes = mutable.Stack.empty[mutable.LinkedHashMap[String, LocalVariableST]]
+  private val lambdaScopes = mutable.Stack.empty[mutable.LinkedHashMap[String, LocalVariableST]]
   var currentType: DefinedTypeST = uninitialized
   var currentUnit: UnitST = uninitialized
 
@@ -125,7 +126,8 @@ class SymbolTable {
   }
 
   def findVariable(name: String): Option[VariableST] = {
-    localScopes.collectFirst { case scope if scope.contains(name) => scope(name) }
+    lambdaScopes.collectFirst { case scope if scope.contains(name) => scope(name) }
+      .orElse(localScopes.collectFirst { case scope if scope.contains(name) => scope(name) })
       .orElse(currentUnit.parameters.find(p => p.name == name))
       .orElse(currentType match {
         case c: ClassST => c.findAttribute(name)
@@ -186,6 +188,22 @@ class SymbolTable {
     }
   }
 
+  def openLambdaScope(parameters: List[LocalVariableST]): Unit = {
+    parameters.foldLeft(Set.empty[String]) { (visited, p) =>
+      if visited.contains(p.name)
+      then throw new SemanticException(p.token, s"parameter ${p.name} is repeated in lambda")
+      else if localScopes.exists(scope => scope.contains(p.name)) || lambdaScopes.exists(scope => scope.contains(p.name))
+      then throw new SemanticException(p.token, s"lambda parameter ${p.name} is already declared")
+      else if currentUnit.parameters.exists(param => param.name == p.name)
+      then throw new SemanticException(p.token, s"lambda parameter ${p.name} is already declared as a parameter")
+      else visited + p.name
+    }
+    lambdaScopes.push(mutable.LinkedHashMap.from(parameters.map(p => p.name -> p)))
+  }
+
+  def closeLambdaScope(): Unit = {
+    lambdaScopes.pop()
+  }
 }
 
 object SymbolTable {
