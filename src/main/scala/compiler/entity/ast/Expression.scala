@@ -18,6 +18,12 @@ sealed abstract class Expression extends ASTNode {
     if !operandType.conformsTo(expectedType) then
       throw new SemanticException(token, s"operator ${token.lexeme} expects ${expectedType.displayName}, but found ${operandType.displayName}")
   }
+
+  def checkAgainst(target: Type, errorToken: Token)(mismatch: String => String): Unit = {
+    val expressionType = check()
+    if !expressionType.conformsTo(target) then
+      throw new SemanticException(errorToken, mismatch(expressionType.displayName))
+  }
 }
 
 sealed abstract class CompoundExpression extends Expression
@@ -220,9 +226,7 @@ case class Assignment(token: Token, left: CompoundExpression, right: Expression)
     if !left.isAssignable then throw new SemanticException(token, "left side of the assignment is not assignable")
     leftType match {
       case lt: Type =>
-        val rightType = right.check()
-        if !rightType.conformsTo(lt) then
-          throw new SemanticException(token, s"incompatible types in assignment: ${rightType.displayName} does not conform to ${lt.displayName}")
+        right.checkAgainst(lt, token)(found => s"incompatible types in assignment: $found does not conform to ${lt.displayName}")
         lt
       case other => throw new IllegalStateException(s"assignable expression of type $other")
     }

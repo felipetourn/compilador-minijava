@@ -40,9 +40,7 @@ case class ReturnStatement(token: Token, expression: Option[Expression]) extends
       case (m: MethodST, Some(e)) => m.returnType match {
         case _: VoidType => throw new SemanticException(token, s"void method ${m.name} cannot return a value")
         case t: Type =>
-          val returnedType = e.check()
-          if !returnedType.conformsTo(t) then
-            throw new SemanticException(token, s"incompatible types in return: ${returnedType.displayName} does not conform to ${t.displayName}")
+          e.checkAgainst(t, token)(found => s"incompatible types in return: $found does not conform to ${t.displayName}")
       }
       case (other, _) => throw new IllegalStateException(s"unexpected unit ${other.name} in return statement")
     }
@@ -90,9 +88,7 @@ case class TypedLocalDeclaration(token: Token, declaredType: Type, declarators: 
     declarators.foreach { d =>
       SymbolTable.instance.attempt {
         d.initialization.foreach { e =>
-          val initializationType = e.check()
-          if !initializationType.conformsTo(declaredType) then
-            throw new SemanticException(d.token, s"incompatible types in initialization of ${d.token.lexeme}: ${initializationType.displayName} does not conform to ${declaredType.displayName}")
+          e.checkAgainst(declaredType, d.token)(found => s"incompatible types in initialization of ${d.token.lexeme}: $found does not conform to ${declaredType.displayName}")
         }
         SymbolTable.instance.declareLocalVariable(new LocalVariableST(d.token, declaredType))
       }
