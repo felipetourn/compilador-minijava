@@ -18,6 +18,7 @@ class SymbolTable {
   private val errors = mutable.ListBuffer.empty[SemanticException]
   private val localScopes = mutable.Stack.empty[mutable.LinkedHashMap[String, LocalVariableST]]
   private val lambdaScopes = mutable.Stack.empty[mutable.LinkedHashMap[String, LocalVariableST]]
+  private var forwardAttributes: Set[String] = Set.empty[String]
   var currentType: DefinedTypeST = uninitialized
   var currentUnit: UnitST = uninitialized
 
@@ -135,14 +136,33 @@ class SymbolTable {
       })
   }
 
-  // TODO inicializaciones de atributos (logro): hoy no se chequean (tampoco las lambdas que tengan); hay que hacerlo con currentUnit seteado
   def checkStatements(): Unit = {
     types.values.foreach(t =>
       currentType = t
+      currentType match {
+        case c: ClassST => checkInitialization(c)
+        case _ => ()
+      }
       t.declaredUnits.foreach { du =>
         currentUnit = du
         du.body.foreach(b => b.check())
       })
+  }
+
+  private def checkInitialization(c: ClassST): Unit = {
+    try {
+      c.declaredAttributes.tails.foreach {
+        case a :: rest =>
+          a.initialization.foreach { e =>
+            currentUnit = new InitializerST(a.token)
+            forwardAttributes = (a :: rest).map(_.name).toSet
+            attempt(e.checkAgainst(a.attributeType, a.token)(found => s"incompatible types in initialization of attribute ${a.name}: $found does not conform to ${a.attributeType.displayName}"))
+          }
+        case Nil => ()
+      }
+    } finally {
+      forwardAttributes = Set.empty[String]
+    }
   }
 
   def checkType(actualType: Type): Unit = {
@@ -151,7 +171,6 @@ class SymbolTable {
 
   def iteratedType(t: ExpressionType): Option[Type] = {
     t match {
-      // Duda: MiniIterable sin argumento solo puede llegar por herencia sin argumento (implements MiniIterable); se recorre como Object
       case rt: ReferenceType if rt.name == "MiniIterable" => Some(rt.genericArg.getOrElse(ReferenceType.objectType))
       case rt: ReferenceType =>
         findType(rt.name).filter(_.isValid).flatMap { definedType =>
@@ -198,6 +217,8 @@ class SymbolTable {
   def inLambda: Boolean = lambdaScopes.nonEmpty
 
   def isCaptured(name: String): Boolean = inLambda && !lambdaScopes.top.contains(name)
+
+  def isForwardReference(name: String): Boolean = forwardAttributes.contains(name)
 }
 
 object SymbolTable {

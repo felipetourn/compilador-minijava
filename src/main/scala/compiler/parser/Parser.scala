@@ -1180,11 +1180,11 @@ class Parser(private val lexer: Lexer) {
         ArrayCreation(typeToken, baseType, first :: rest)
       case CBRACKET =>
         consumeToken(CBRACKET)
-        restoDimensionesVacias()
+        val dims = restoDimensionesVacias() + 1
         consumeToken(OBRACE)
-        listaInicOpcional(allowThis)
+        val elements = listaInicOpcional(allowThis)
         consumeToken(CBRACE)
-        PendingExpression(typeToken) // TODO inicializacion de arreglos (logro E2 sintactico, sin logro semantico en E4)
+        ArrayInitializer(typeToken, baseType, dims, elements)
       case _ => expect(firstsOf(primerosDeExpresion, allowThis) + CBRACKET)
     }
 
@@ -1197,38 +1197,31 @@ class Parser(private val lexer: Lexer) {
       Nil
     }
 
-  @tailrec
-  private def restoDimensionesVacias(): Unit =
+  private def restoDimensionesVacias(): Int =
     if (matchOpcional(OBRACKET)) {
       consumeToken(CBRACKET)
-      restoDimensionesVacias()
-    } else {
-      ()
-    }
+      restoDimensionesVacias() + 1
+    } else 0
 
-  private def listaInicOpcional(allowThis: Boolean): Unit =
+  private def listaInicOpcional(allowThis: Boolean): List[Expression] =
     if firstsOf(primerosDeElemInic, allowThis).contains(actualToken.tokenType) then listaInic(allowThis)
-    else {
-      ()
-    }
+    else Nil
 
-  private def listaInic(allowThis: Boolean): Unit =
-    elemInic(allowThis)
-    restoListaInic(allowThis)
+  private def listaInic(allowThis: Boolean): List[Expression] =
+    elemInic(allowThis) :: restoListaInic(allowThis)
 
-  private def elemInic(allowThis: Boolean): Unit =
+  private def elemInic(allowThis: Boolean): Expression =
     actualToken.tokenType match {
       case t if firstsOf(primerosDeExpresion, allowThis).contains(t) => expresion(allowThis)
       case OBRACE =>
-        consumeToken(OBRACE)
-        listaInicOpcional(allowThis)
+        val openBraceToken = acceptToken(OBRACE)
+        val elems = listaInicOpcional(allowThis)
         consumeToken(CBRACE)
+        NestedInitializer(openBraceToken, elems)
       case _ => expect(firstsOf(primerosDeElemInic, allowThis))
     }
 
-  private def restoListaInic(allowThis: Boolean): Unit =
+  private def restoListaInic(allowThis: Boolean): List[Expression] =
     if matchOpcional(COMMA) then listaInicOpcional(allowThis)
-    else {
-      ()
-    }
+    else Nil
 }

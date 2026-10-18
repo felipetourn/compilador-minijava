@@ -147,6 +147,8 @@ case class VarAccess(token: Token) extends Primary {
   override protected def checkPrimary(): ExpressionType = {
     SymbolTable.instance.findVariable(token.lexeme) match {
       case None => throw new SemanticException(token, s"variable ${token.lexeme} is not declared")
+      case Some(_: AttributeST) if SymbolTable.instance.isForwardReference(token.lexeme) =>
+        throw new SemanticException(token, s"illegal forward reference to attribute ${token.lexeme}")
       case Some(_: AttributeST) if SymbolTable.instance.currentUnit.isStatic =>
         throw new SemanticException(token, s"attribute ${token.lexeme} cannot be used in a static method")
       case Some(_: AttributeST) if SymbolTable.instance.inLambda =>
@@ -158,6 +160,30 @@ case class VarAccess(token: Token) extends Primary {
   }
 
   override protected def isPrimaryAssignable: Boolean = true
+}
+
+case class ArrayInitializer(token: Token, baseType: Type, dims: Int, elements: List[Expression]) extends Primary with ArrayInitialization {
+
+  override protected def checkPrimary(): ExpressionType = {
+    SymbolTable.instance.checkType(baseType)
+    val arrayType = ArrayType.withDims(baseType, dims)
+    checkElements(arrayType)
+    arrayType
+  }
+}
+
+case class NestedInitializer(token: Token, elements: List[Expression]) extends Expression with ArrayInitialization {
+
+  override def check(): ExpressionType = {
+    throw new IllegalStateException("nested array initializer checked without a target type")
+  }
+
+  override def checkAgainst(target: Type, errorToken: Token)(mismatch: String => String): Unit = {
+    target match {
+      case _: ArrayType => checkElements(target)
+      case _ => throw new SemanticException(errorToken, mismatch("array initializer"))
+    }
+  }
 }
 
 case class ParenthesizedExpression(token: Token, expression: Expression) extends Primary {
@@ -331,12 +357,5 @@ case class Lambda(token: Token, parameters: List[Token], body: Expression) exten
           case _ => throw new SemanticException(token, s"body of lambda must be a method call, an object creation, an assignment or ++/-- because ${m.name} is void")
         }
     }
-  }
-}
-
-case class PendingExpression(token: Token) extends Primary {
-  // TODO inicializador de arreglos (logro E2 sintáctico): reemplazar por un nodo propio o, si no hay logro semántico, por un mensaje claro
-  override protected def checkPrimary(): ExpressionType = {
-    throw new SemanticException(token, "expression not checked yet")
   }
 }
