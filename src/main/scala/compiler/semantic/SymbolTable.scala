@@ -176,7 +176,7 @@ class SymbolTable {
     target match {
       case rt: ReferenceType =>
         findType(rt.name).collect { case i: InterfaceST if i.isValid => i }.flatMap { interfaceST =>
-          interfaceST.allMethods.toList match {
+          interfaceST.allMethods.filterNot(isObjectMethod).toList match {
             case List(m) if m.generics.isEmpty =>
               // Duda: interfaz genérica sin argumento, los tipos del método se borran (Object), siguiendo a Java
               if interfaceST.genericParam.isDefined && rt.genericArg.isEmpty then Some(m.erased)
@@ -187,6 +187,10 @@ class SymbolTable {
       case _ => None
     }
   }
+
+  // Como en Java, un método de interfaz con la misma firma que un método de instancia de Object no cuenta para que sea funcional
+  private def isObjectMethod(method: MethodST): Boolean =
+    findType("Object").flatMap(_.findMethod(method.name, method.arity)).exists(o => !o.isStatic && method.canRedefine(o))
 
   def openLambdaScope(parameters: List[LocalVariableST]): Unit = {
     parameters.foldLeft(Set.empty[String]) { (visited, p) =>
