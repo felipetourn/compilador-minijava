@@ -5,6 +5,7 @@ import compiler.entity.symbolTable.*
 import compiler.entity.symbolTable.Inheritance.*
 import compiler.entity.symbolTable.PrimitiveType.{booleanType, charType, intType}
 import compiler.entity.symbolTable.ReferenceType.stringType
+import compiler.entity.symbolTable.Visibility.Public
 import compiler.entity.symbolTable.VoidType.voidType
 import compiler.entity.{Token, TokenType}
 
@@ -136,6 +137,9 @@ class SymbolTable {
       })
   }
 
+  def isAccessible(owner: DefinedTypeST, visibility: Visibility): Boolean =
+    visibility == Public || owner == currentType
+
   def checkStatements(): Unit = {
     types.values.foreach(t =>
       currentType = t
@@ -200,7 +204,6 @@ class SymbolTable {
     }
   }
 
-  // Como en Java, un método de interfaz con la misma firma que un método de instancia de Object no cuenta para que sea funcional
   private def isObjectMethod(method: MethodST): Boolean =
     findType("Object").flatMap(_.findMethod(method.name, method.arity)).exists(o => !o.isStatic && method.canRedefine(o))
 

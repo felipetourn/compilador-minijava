@@ -29,7 +29,12 @@ case class ChainedVar(token: Token) extends Chained {
     receiverType match {
       case r: ReferenceType => SymbolTable.instance.findType(r.name) match {
         case Some(c: ClassST) => c.findAttribute(token.lexeme) match {
-          case None => throw new SemanticException(token, s"attribute ${token.lexeme} is not declared in ${c.name}")
+          case None => c.findPrivateAttribute(token.lexeme) match {
+            case Some(a) => throw new SemanticException(token, s"attribute ${token.lexeme} has private access in ${a.declaredIn.name}")
+            case None => throw new SemanticException(token, s"attribute ${token.lexeme} is not declared in ${c.name}")
+          }
+          case Some(a) if !SymbolTable.instance.isAccessible(a.declaredIn, a.visibility) =>
+            throw new SemanticException(token, s"attribute ${token.lexeme} has private access in ${a.declaredIn.name}")
           case Some(a) =>
             attribute = Some(a)
             a.instantiateAttribute(c.substitutionFor(c, r)).attributeType
@@ -55,7 +60,12 @@ case class ChainedMethod(token: Token, args: List[Expression]) extends Chained w
     receiverType match {
       case r: ReferenceType => SymbolTable.instance.findType(r.name) match {
         case Some(definedType) => definedType.findMethod(token.lexeme, args.length) match {
-          case None => throw new SemanticException(token, s"method ${token.lexeme} with ${args.length} parameters is not declared in ${definedType.name}")
+          case None => definedType.findPrivateMethod(token.lexeme, args.length) match {
+            case Some(m) => throw new SemanticException(token, s"method ${token.lexeme} with ${args.length} parameters has private access in ${m.declaredIn.name}")
+            case None => throw new SemanticException(token, s"method ${token.lexeme} with ${args.length} parameters is not declared in ${definedType.name}")
+          }
+          case Some(m) if !SymbolTable.instance.isAccessible(m.declaredIn, m.visibility) =>
+            throw new SemanticException(token, s"method ${token.lexeme} with ${args.length} parameters has private access in ${m.declaredIn.name}")
           case Some(m) =>
             checkMethodCall(m.instantiateMethod(definedType.substitutionFor(definedType, r)))
         }

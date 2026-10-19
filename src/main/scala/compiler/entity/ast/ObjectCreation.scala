@@ -16,6 +16,8 @@ trait ObjectCreation extends Call {
   protected def createdConstructor(c: ClassST): ConstructorST = {
     c.findConstructor(args.length) match {
       case None => throw new SemanticException(token, s"constructor ${token.lexeme} with ${args.length} parameters is not declared")
+      case Some(cst) if !SymbolTable.instance.isAccessible(c, cst.visibility) =>
+        throw new SemanticException(token, s"constructor ${token.lexeme} with ${args.length} parameters has private access in ${c.name}")
       case Some(cst) => cst
     }
   }

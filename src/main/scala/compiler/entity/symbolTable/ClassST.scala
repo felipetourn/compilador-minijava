@@ -132,5 +132,10 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
 
   def findAttribute(name: String): Option[AttributeST] = attributes.get(name)
 
+  override def findPrivateAttribute(name: String): Option[AttributeST] =
+    if !isValid then None
+    else parentReferences.view.flatMap(r => SymbolTable.instance.findType(r.name)).collect { case p: ClassST if p.isValid => p }
+      .flatMap(p => p.attributes.get(name).filterNot(_.isInheritable).orElse(p.findPrivateAttribute(name))).headOption
+
   def findConstructor(arity: Int): Option[ConstructorST] = constructors.get(arity)
 }

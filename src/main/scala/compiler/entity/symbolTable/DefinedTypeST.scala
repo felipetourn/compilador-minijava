@@ -282,5 +282,12 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
 
   def findMethod(name: String, arity: Int): Option[MethodST] = methods.get((name, arity))
 
+  def findPrivateAttribute(name: String): Option[AttributeST] = None
+
+  def findPrivateMethod(name: String, arity: Int): Option[MethodST] =
+    if !valid then None
+    else parentTypes().view.filter(_.isValid)
+      .flatMap(p => p.methods.get((name, arity)).filterNot(_.isInheritable).orElse(p.findPrivateMethod(name, arity))).headOption
+
   def allMethods: Iterable[MethodST] = methods.values
 }

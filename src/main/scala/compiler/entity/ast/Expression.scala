@@ -90,7 +90,10 @@ case class MethodCall(token: Token, args: List[Expression]) extends Primary with
         else if SymbolTable.instance.inLambda && !m.isStatic then
           throw new SemanticException(token, s"instance method ${m.name} cannot be called in a lambda")
         else checkMethodCall(m)
-      case None => throw new SemanticException(token, s"method ${token.lexeme} with ${args.length} parameters is not declared in ${SymbolTable.instance.currentType.name}")
+      case None => SymbolTable.instance.currentType.findPrivateMethod(token.lexeme, args.length) match {
+        case Some(pm) => throw new SemanticException(token, s"method ${token.lexeme} with ${args.length} parameters has private access in ${pm.declaredIn.name}")
+        case None => throw new SemanticException(token, s"method ${token.lexeme} with ${args.length} parameters is not declared in ${SymbolTable.instance.currentType.name}")
+      }
     }
   }
 }
@@ -105,7 +108,12 @@ case class StaticMethodCall(token: Token, classToken: Token, args: List[Expressi
       case Some(_: InterfaceST) => throw new SemanticException(classToken, s"${classToken.lexeme} is not a class")
       case Some(t) =>
         t.findMethod(token.lexeme, args.length) match {
-          case None => throw new SemanticException(token, s"method ${token.lexeme} with ${args.length} parameters is not declared in ${t.name}")
+          case None => t.findPrivateMethod(token.lexeme, args.length) match {
+            case Some(pm) => throw new SemanticException(token, s"method ${token.lexeme} with ${args.length} parameters has private access in ${pm.declaredIn.name}")
+            case None => throw new SemanticException(token, s"method ${token.lexeme} with ${args.length} parameters is not declared in ${t.name}")
+          }
+          case Some(m) if !SymbolTable.instance.isAccessible(m.declaredIn, m.visibility) =>
+            throw new SemanticException(token, s"method ${token.lexeme} with ${args.length} parameters has private access in ${m.declaredIn.name}")
           case Some(m) =>
             if !m.isStatic then throw new SemanticException(token, s"instance method ${m.name} cannot be called through class ${classToken.lexeme}")
             else checkMethodCall(m)
@@ -148,7 +156,10 @@ case class NullLiteral(token: Token) extends Literal {
 case class VarAccess(token: Token) extends Primary {
   override protected def checkPrimary(): ExpressionType = {
     SymbolTable.instance.findVariable(token.lexeme) match {
-      case None => throw new SemanticException(token, s"variable ${token.lexeme} is not declared")
+      case None => SymbolTable.instance.currentType.findPrivateAttribute(token.lexeme) match {
+        case Some(a) => throw new SemanticException(token, s"attribute ${token.lexeme} has private access in ${a.declaredIn.name}")
+        case None => throw new SemanticException(token, s"variable ${token.lexeme} is not declared")
+      }
       case Some(_: AttributeST) if SymbolTable.instance.isForwardReference(token.lexeme) =>
         throw new SemanticException(token, s"illegal forward reference to attribute ${token.lexeme}")
       case Some(_: AttributeST) if SymbolTable.instance.currentUnit.isStatic =>
@@ -260,7 +271,6 @@ case class PostfixExpression(token: Token, operand: Primary) extends CompoundExp
     intType
   }
 
-  // Logro Postfijos - Chequeado (E4): "correctamente utilizados y tipados, como en Java", asi que x++; se acepta como sentencia
   override def isCall: Boolean = true
 }
 
