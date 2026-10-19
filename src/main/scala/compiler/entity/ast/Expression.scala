@@ -253,7 +253,7 @@ case class BinaryExpression(token: Token, left: CompoundExpression, right: Compo
 case class InstanceOf(token: Token, left: CompoundExpression, typeToken: Token) extends CompoundExpression {
   override def check(): ExpressionType = {
     val leftType = left.check() match {
-      case t @ (_: PrimitiveType | _: VoidType) =>
+      case t@(_: PrimitiveType | _: VoidType) =>
         throw new SemanticException(token, s"operator instanceof expects a reference, but found ${t.displayName}")
       case t => t
     }
