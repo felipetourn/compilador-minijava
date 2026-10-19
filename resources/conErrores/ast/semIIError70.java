@@ -1,11 +1,11 @@
-///[Error:Caja|8]
-// Provisorio (TODO diamante): el diamante se trata como argumento omitido - ln: 8
-class Caja<T> { }
+///[Error:Simple|8]
+// Diamante sobre una clase que no es generica - ln: 8
+class Simple { }
 
 class A1 {
     void m1()
     {
-        Caja<String> x = new Caja<>();
+        var s = new Simple<>();
     }
 }
 
