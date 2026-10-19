@@ -15,6 +15,12 @@ sealed abstract class Expression extends ASTNode {
 
   def isCall: Boolean = false
 
+  // Expresiones que no tienen tipo sin un destino (lambdas)
+  def needsTarget: Boolean = false
+
+  // Expresiones cuyo tipo depende del destino si lo hay (lambdas y diamantes sin encadenar)
+  def usesTarget: Boolean = needsTarget
+
   protected def checkOperand(operand: Expression, expectedType: Type): Unit = {
     val operandType = operand.check()
     if !operandType.conformsTo(expectedType) then
@@ -194,6 +200,10 @@ case class ParenthesizedExpression(token: Token, expression: Expression) extends
   override def isAssignable: Boolean = false
 
   override def isCall: Boolean = false
+
+  override def needsTarget: Boolean = chain.isEmpty && expression.needsTarget
+
+  override def usesTarget: Boolean = chain.isEmpty && expression.usesTarget
 }
 
 case class BinaryExpression(token: Token, left: CompoundExpression, right: CompoundExpression) extends CompoundExpression {
@@ -282,14 +292,21 @@ case class DiamondCreation(token: Token, args: List[Expression]) extends Primary
 
   override protected def isPrimaryCall: Boolean = true
 
+  override def usesTarget: Boolean = chain.isEmpty
+
   override protected def checkPrimary(): ExpressionType = {
     val c = createdClass()
     val alpha = c.genericParam match {
       case None => throw new SemanticException(token, s"type ${token.lexeme} is not generic and cannot be instantiated with <>")
       case Some(gp) => GenericType(gp.copy(lexeme = s"${gp.lexeme}'"))
     }
-    val createdType = ReferenceType(token, Some(argFromDestination(alpha).getOrElse(ReferenceType.objectType)))
-    checkArgs(createdConstructor(c).instantiateConstructor(c.substitutionFor(c, createdType)))
+    val constructor = createdConstructor(c)
+    val pattern = ReferenceType(token, Some(alpha))
+    val genericArg = argFromDestination(pattern, alpha.token.lexeme)
+      .orElse(argFromArguments(constructor.instantiateConstructor(c.substitutionFor(c, pattern)), alpha.token.lexeme))
+      .getOrElse(ReferenceType.objectType)
+    val createdType = ReferenceType(token, Some(genericArg))
+    checkArgs(constructor.instantiateConstructor(c.substitutionFor(c, createdType)))
     createdType
   }
 
@@ -306,12 +323,42 @@ case class DiamondCreation(token: Token, args: List[Expression]) extends Primary
     }
   }
 
-  private def argFromDestination(alpha: GenericType): Option[Type] = {
+  private def argFromDestination(pattern: ReferenceType, alpha: String): Option[Type] = {
     destinationType match {
       case Some(dt: ReferenceType) =>
-        SymbolTable.instance.findSupertype(ReferenceType(token, Some(alpha)), dt.name)
-          .flatMap(st => unify(st, dt, alpha.token.lexeme).headOption)
+        SymbolTable.instance.findSupertype(pattern, dt.name).flatMap(st => unify(st, dt, alpha).headOption)
       case _ => None
+    }
+  }
+
+  private def argFromArguments(constructor: ConstructorST, alpha: String): Option[Type] = {
+    val bounds = args.zip(constructor.parameters).collect {
+      case (arg, param) if param.paramType.freeGenerics.contains(alpha) && !arg.needsTarget =>
+        arg.check() match {
+          case argType: Type => argumentBounds(param.paramType, argType, alpha)
+          case _ => (Nil, Nil)
+        }
+    }
+    val exacts = bounds.flatMap(_._1)
+    val lowers = bounds.flatMap(_._2)
+    exacts match {
+      case exact :: rest =>
+        if rest.exists(e => !e.sameType(exact)) || lowers.exists(l => !l.conformsTo(exact)) then
+          throw new SemanticException(token, s"cannot infer the type argument of ${token.lexeme} from the arguments of its constructor")
+        Some(exact)
+      case Nil if lowers.isEmpty => None
+      case Nil => lowers.find(l => lowers.forall(_.conformsTo(l))).orElse(Some(ReferenceType.objectType))
+    }
+  }
+
+  private def argumentBounds(paramType: Type, argType: Type, alpha: String): (List[Type], List[Type]) = {
+    (paramType, argType) match {
+      case (gt: GenericType, _: PrimitiveType) if gt.token.lexeme == alpha =>
+        throw new SemanticException(token, s"cannot infer the type argument of ${token.lexeme}: ${argType.displayName} cannot be a type argument")
+      case (gt: GenericType, _) if gt.token.lexeme == alpha => (Nil, List(argType))
+      case (pt: ReferenceType, at: ReferenceType) =>
+        (SymbolTable.instance.findSupertype(at, pt.name).toList.flatMap(st => unify(pt, st, alpha)), Nil)
+      case _ => (unify(paramType, argType, alpha), Nil)
     }
   }
 
@@ -348,21 +395,16 @@ case class TernaryExpression(token: Token, condition: Expression, thenExpression
   }
 
   override def checkAgainst(target: Type, errorToken: Token)(mismatch: String => String): Unit = {
-    if isLambda(thenExpression) || isLambda(elseExpression) then {
+    if usesTarget then {
       checkTernaryCondition()
       thenExpression.checkAgainst(target, errorToken)(mismatch)
       elseExpression.checkAgainst(target, errorToken)(mismatch)
     } else super.checkAgainst(target, errorToken)(mismatch)
   }
 
-  private def isLambda(e: Expression): Boolean = {
-    e match {
-      case _: Lambda => true
-      case pe: ParenthesizedExpression if pe.chain.isEmpty => isLambda(pe.expression)
-      case te: TernaryExpression => isLambda(te.thenExpression) || isLambda(te.elseExpression)
-      case _ => false
-    }
-  }
+  override def needsTarget: Boolean = thenExpression.needsTarget || elseExpression.needsTarget
+
+  override def usesTarget: Boolean = thenExpression.usesTarget || elseExpression.usesTarget
 
   private def checkTernaryCondition(): Unit = {
     val conditionType = condition.check()
@@ -372,6 +414,8 @@ case class TernaryExpression(token: Token, condition: Expression, thenExpression
 }
 
 case class Lambda(token: Token, parameters: List[Token], body: Expression) extends Expression {
+
+  override def needsTarget: Boolean = true
 
   override def check(): ExpressionType = {
     throw new SemanticException(token, "lambda expression requires a functional interface as target type")
