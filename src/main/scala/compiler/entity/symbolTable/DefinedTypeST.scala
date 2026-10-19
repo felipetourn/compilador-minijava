@@ -290,4 +290,30 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
       .flatMap(p => p.methods.get((name, arity)).filterNot(_.isInheritable).orElse(p.findPrivateMethod(name, arity))).headOption
 
   def allMethods: Iterable[MethodST] = methods.values
+
+  def isSubtypeOf(other: DefinedTypeST): Boolean =
+    other.name == "Object" || SymbolTable.instance.findSupertype(ReferenceType(token, None), other.name).isDefined
+
+  def isDisjointFrom(other: DefinedTypeST): Boolean = {
+    if isSubtypeOf(other) || other.isSubtypeOf(this) then false
+    else (this, other) match {
+      case (_: ClassST, _: ClassST) => true
+      case _ => excludes(other) || other.excludes(this)
+    }
+  }
+
+  private def excludes(other: DefinedTypeST): Boolean = {
+    modifier match {
+      case TypeModifier.Final => true
+      case TypeModifier.Sealed => permittedSubtypes.forall(_.isDisjointFrom(other))
+      case _ => false
+    }
+  }
+
+  private def permittedSubtypes: List[DefinedTypeST] = {
+    val subtypes =
+      if permitted.nonEmpty then permitted.flatMap(p => SymbolTable.instance.findType(p.name))
+      else SymbolTable.instance.allTypes.filter(t => t.directSupertypes.exists(_.name == name)).toList
+    subtypes.filter(_.isValid)
+  }
 }

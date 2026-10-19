@@ -252,7 +252,25 @@ case class BinaryExpression(token: Token, left: CompoundExpression, right: Compo
 
 case class InstanceOf(token: Token, left: CompoundExpression, typeToken: Token) extends CompoundExpression {
   override def check(): ExpressionType = {
-    left.check()
+    val leftType = left.check() match {
+      case t @ (_: PrimitiveType | _: VoidType) =>
+        throw new SemanticException(token, s"operator instanceof expects a reference, but found ${t.displayName}")
+      case t => t
+    }
+    val testedType = SymbolTable.instance.findType(typeToken.lexeme) match {
+      case Some(t) =>
+        if t.genericParam.isDefined then
+          throw new SemanticException(typeToken, s"type ${typeToken.lexeme} is generic and cannot be used in instanceof")
+        else t
+      case None => throw new SemanticException(typeToken, s"type ${typeToken.lexeme} used in ${SymbolTable.instance.currentType.name} is not declared")
+    }
+    leftType match {
+      case _: ArrayType if testedType.name != "Object" =>
+        throw new SemanticException(token, s"incompatible types in instanceof: ${leftType.displayName} cannot be converted to ${typeToken.lexeme}")
+      case t: ReferenceType if SymbolTable.instance.findType(t.name).exists(_.isDisjointFrom(testedType)) =>
+        throw new SemanticException(token, s"incompatible types in instanceof: ${leftType.displayName} cannot be converted to ${typeToken.lexeme}")
+      case _ => ()
+    }
     booleanType
   }
 }
