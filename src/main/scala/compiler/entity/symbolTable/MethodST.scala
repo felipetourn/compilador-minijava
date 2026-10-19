@@ -37,6 +37,11 @@ class MethodST(
     }
   }
 
+  def instantiateGenerics(arguments: Map[String, Type]): MethodST = {
+    val instantiated = substitute(arguments)
+    new MethodST(token, instantiated.returnType, instantiated.parameters, declaredIn, visibility, Nil, isStatic, isFinal)
+  }
+
   private def avoiding(names: Set[String]): MethodST = {
     if generics.forall(g => !names.contains(g.token.lexeme)) then this
     else {

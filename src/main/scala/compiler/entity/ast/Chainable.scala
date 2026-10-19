@@ -12,6 +12,13 @@ trait Chainable {
     }
   }
 
+  def lastInChain: Chainable = {
+    chain match {
+      case None => this
+      case Some(c) => c.lastInChain
+    }
+  }
+
   protected def decidedByChain(ownProperty: Boolean, linkProperty: Chained => Boolean): Boolean = {
     chain match {
       case None => ownProperty

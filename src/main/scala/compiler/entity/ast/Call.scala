@@ -1,14 +1,105 @@
 package compiler.entity.ast
 
-import compiler.entity.symbolTable.{UnitST, displayName}
+import compiler.entity.symbolTable.*
+import compiler.semantic.{SemanticException, SymbolTable}
+
+import scala.annotation.tailrec
+
+enum InferenceBound {
+  case Exact(variable: String, boundType: Type)
+  case Lower(variable: String, boundType: Type)
+  case Upper(variable: String, boundType: Type)
+}
 
 trait Call extends ASTNode {
   def args: List[Expression]
 
+  private[ast] var destinationType: Option[Type] = None
+
   protected def checkArgs(unit: UnitST): Unit = {
-    // TODO métodos genéricos (logro E3): instanciar los parámetros de tipo propios del método antes de chequear los argumentos, sin romper MiniJava base; si es ambiguo seguir a Java y marcarlo como duda
     args.zip(unit.parameters).foreach { (arg, param) =>
       arg.checkAgainst(param.paramType, token)(found => s"incompatible types in argument ${param.name} of ${unit.name}: $found does not conform to ${param.paramType.displayName}")
     }
   }
+
+  protected def checkMethodCall(m: MethodST): ReturnType = {
+    val method =
+      if m.generics.isEmpty then m
+      else m.instantiateGenerics(inferTypeArguments(m.generics, m.parameters, m.returnType))
+    checkArgs(method)
+    method.returnType
+  }
+
+  protected def inferTypeArguments(generics: List[GenericType], parameters: List[ParameterST], resultType: ReturnType): Map[String, Type] = {
+    val variables = generics.map(_.token.lexeme).toSet
+    val relevant = args.zip(parameters).filter((arg, param) => !arg.needsTarget && param.paramType.freeGenerics.exists(variables.contains))
+    val (polyArgs, standaloneArgs) = relevant.partition((arg, _) => arg.usesTarget)
+    val bounds = standaloneArgs.flatMap((arg, param) => argumentBounds(arg, param, variables)) ++ targetBounds(resultType, variables)
+    lazy val polyBounds = polyArgs.flatMap((arg, param) => argumentBounds(arg, param, variables))
+    generics.map { g =>
+      val name = g.token.lexeme
+      name -> resolve(name, bounds).orElse(resolve(name, polyBounds)).getOrElse(ReferenceType.objectType)
+    }.toMap
+  }
+
+  private def argumentBounds(arg: Expression, param: ParameterST, variables: Set[String]): List[InferenceBound] = {
+    arg.check() match {
+      case argType: Type =>
+        (param.paramType, argType) match {
+          case (gt: GenericType, _: PrimitiveType) if variables.contains(gt.token.lexeme) => throw primitiveArgument(argType)
+          case (gt: GenericType, _) if variables.contains(gt.token.lexeme) => List(InferenceBound.Lower(gt.token.lexeme, argType))
+          case (pt: ReferenceType, at: ReferenceType) =>
+            SymbolTable.instance.findSupertype(at, pt.name).toList.flatMap(st => unify(pt, st, variables))
+          case (pt, at) => unify(pt, at, variables)
+        }
+      case _ => Nil
+    }
+  }
+
+  private def targetBounds(resultType: ReturnType, variables: Set[String]): List[InferenceBound] = {
+    (resultType, destinationType) match {
+      case (_: GenericType, Some(_: PrimitiveType)) => Nil
+      case (gt: GenericType, Some(dt)) if variables.contains(gt.token.lexeme) => List(InferenceBound.Upper(gt.token.lexeme, dt))
+      case (rt: ReferenceType, Some(dt: ReferenceType)) =>
+        SymbolTable.instance.findSupertype(rt, dt.name).toList.flatMap(st => unify(st, dt, variables))
+      case (rt: Type, Some(dt)) => unify(rt, dt, variables)
+      case _ => Nil
+    }
+  }
+
+  @tailrec
+  private def unify(pattern: Type, actual: Type, variables: Set[String]): List[InferenceBound] = {
+    (pattern, actual) match {
+      case (gt: GenericType, _: PrimitiveType) if variables.contains(gt.token.lexeme) => throw primitiveArgument(actual)
+      case (gt: GenericType, _) if variables.contains(gt.token.lexeme) => List(InferenceBound.Exact(gt.token.lexeme, actual))
+      case (p: ReferenceType, a: ReferenceType) if p.name == a.name =>
+        (p.genericArg, a.genericArg) match {
+          case (Some(pArg), Some(aArg)) => unify(pArg, aArg, variables)
+          case _ => Nil
+        }
+      case (p: ArrayType, a: ArrayType) if p.dims == a.dims => unify(p.base, a.base, variables)
+      case _ => Nil
+    }
+  }
+
+  private def resolve(variable: String, bounds: List[InferenceBound]): Option[Type] = {
+    val exacts = bounds.collect { case InferenceBound.Exact(`variable`, t) => t }
+    val lowers = bounds.collect { case InferenceBound.Lower(`variable`, t) => t }
+    val uppers = bounds.collect { case InferenceBound.Upper(`variable`, t) => t }
+    exacts match {
+      case exact :: rest =>
+        rest.find(e => !e.sameType(exact)).foreach(e => throw incompatibleBounds(exact, e))
+        lowers.find(l => !l.conformsTo(exact)).foreach(l => throw incompatibleBounds(exact, l))
+        Some(exact)
+      case Nil if lowers.nonEmpty => lowers.find(l => lowers.forall(_.conformsTo(l))).orElse(Some(ReferenceType.objectType))
+      case Nil if uppers.nonEmpty => uppers.find(u => uppers.forall(u.conformsTo)).orElse(uppers.headOption)
+      case Nil => None
+    }
+  }
+
+  private def primitiveArgument(t: Type): SemanticException =
+    new SemanticException(token, s"cannot infer the type argument of ${token.lexeme}: ${t.displayName} cannot be a type argument")
+
+  private def incompatibleBounds(t1: Type, t2: Type): SemanticException =
+    new SemanticException(token, s"cannot infer the type argument of ${token.lexeme}: ${t1.displayName} and ${t2.displayName} are incompatible")
 }

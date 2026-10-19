@@ -6,8 +6,6 @@ import compiler.entity.symbolTable.*
 import compiler.entity.symbolTable.PrimitiveType.{booleanType, intType}
 import compiler.semantic.{SemanticException, SymbolTable}
 
-import scala.annotation.tailrec
-
 sealed abstract class Expression extends ASTNode {
   def check(): ExpressionType
 
@@ -15,10 +13,8 @@ sealed abstract class Expression extends ASTNode {
 
   def isCall: Boolean = false
 
-  // Expresiones que no tienen tipo sin un destino (lambdas)
   def needsTarget: Boolean = false
 
-  // Expresiones cuyo tipo depende del destino si lo hay (lambdas y diamantes sin encadenar)
   def usesTarget: Boolean = needsTarget
 
   protected def checkOperand(operand: Expression, expectedType: Type): Unit = {
@@ -54,6 +50,19 @@ sealed abstract class Primary extends Operand, Chainable {
   override def isAssignable: Boolean = decidedByChain(isPrimaryAssignable, _.isAssignable)
 
   override def isCall: Boolean = decidedByChain(isPrimaryCall, _.isCall)
+
+  override def checkAgainst(target: Type, errorToken: Token)(mismatch: String => String): Unit = {
+    lastInChain match {
+      case call: Call =>
+        call.destinationType = Some(target)
+        try {
+          super.checkAgainst(target, errorToken)(mismatch)
+        } finally {
+          call.destinationType = None
+        }
+      case _ => super.checkAgainst(target, errorToken)(mismatch)
+    }
+  }
 }
 
 case class StringLiteral(token: Token) extends Primary {
@@ -80,10 +89,7 @@ case class MethodCall(token: Token, args: List[Expression]) extends Primary with
           throw new SemanticException(token, s"instance method ${m.name} cannot be called from a static method")
         else if SymbolTable.instance.inLambda && !m.isStatic then
           throw new SemanticException(token, s"instance method ${m.name} cannot be called in a lambda")
-        else {
-          checkArgs(m)
-          m.returnType
-        }
+        else checkMethodCall(m)
       case None => throw new SemanticException(token, s"method ${token.lexeme} with ${args.length} parameters is not declared in ${SymbolTable.instance.currentType.name}")
     }
   }
@@ -102,10 +108,7 @@ case class StaticMethodCall(token: Token, classToken: Token, args: List[Expressi
           case None => throw new SemanticException(token, s"method ${token.lexeme} with ${args.length} parameters is not declared in ${t.name}")
           case Some(m) =>
             if !m.isStatic then throw new SemanticException(token, s"instance method ${m.name} cannot be called through class ${classToken.lexeme}")
-            else {
-              checkArgs(m)
-              m.returnType
-            }
+            else checkMethodCall(m)
         }
     }
   }
@@ -288,8 +291,6 @@ case class ArrayCreation(token: Token, baseType: Type, sizes: List[Expression]) 
 
 case class DiamondCreation(token: Token, args: List[Expression]) extends Primary with ObjectCreation {
 
-  private var destinationType: Option[Type] = None
-
   override protected def isPrimaryCall: Boolean = true
 
   override def usesTarget: Boolean = chain.isEmpty
@@ -302,78 +303,10 @@ case class DiamondCreation(token: Token, args: List[Expression]) extends Primary
     }
     val constructor = createdConstructor(c)
     val pattern = ReferenceType(token, Some(alpha))
-    val genericArg = argFromDestination(pattern, alpha.token.lexeme)
-      .orElse(argFromArguments(constructor.instantiateConstructor(c.substitutionFor(c, pattern)), alpha.token.lexeme))
-      .getOrElse(ReferenceType.objectType)
-    val createdType = ReferenceType(token, Some(genericArg))
+    val inferred = inferTypeArguments(List(alpha), constructor.instantiateConstructor(c.substitutionFor(c, pattern)).parameters, pattern)
+    val createdType = ReferenceType(token, Some(inferred(alpha.token.lexeme)))
     checkArgs(constructor.instantiateConstructor(c.substitutionFor(c, createdType)))
     createdType
-  }
-
-  override def checkAgainst(target: Type, errorToken: Token)(mismatch: String => String): Unit = {
-    chain match {
-      case None =>
-        destinationType = Some(target)
-        try {
-          super.checkAgainst(target, errorToken)(mismatch)
-        } finally {
-          destinationType = None
-        }
-      case Some(_) => super.checkAgainst(target, errorToken)(mismatch)
-    }
-  }
-
-  private def argFromDestination(pattern: ReferenceType, alpha: String): Option[Type] = {
-    destinationType match {
-      case Some(dt: ReferenceType) =>
-        SymbolTable.instance.findSupertype(pattern, dt.name).flatMap(st => unify(st, dt, alpha).headOption)
-      case _ => None
-    }
-  }
-
-  private def argFromArguments(constructor: ConstructorST, alpha: String): Option[Type] = {
-    val bounds = args.zip(constructor.parameters).collect {
-      case (arg, param) if param.paramType.freeGenerics.contains(alpha) && !arg.needsTarget =>
-        arg.check() match {
-          case argType: Type => argumentBounds(param.paramType, argType, alpha)
-          case _ => (Nil, Nil)
-        }
-    }
-    val exacts = bounds.flatMap(_._1)
-    val lowers = bounds.flatMap(_._2)
-    exacts match {
-      case exact :: rest =>
-        if rest.exists(e => !e.sameType(exact)) || lowers.exists(l => !l.conformsTo(exact)) then
-          throw new SemanticException(token, s"cannot infer the type argument of ${token.lexeme} from the arguments of its constructor")
-        Some(exact)
-      case Nil if lowers.isEmpty => None
-      case Nil => lowers.find(l => lowers.forall(_.conformsTo(l))).orElse(Some(ReferenceType.objectType))
-    }
-  }
-
-  private def argumentBounds(paramType: Type, argType: Type, alpha: String): (List[Type], List[Type]) = {
-    (paramType, argType) match {
-      case (gt: GenericType, _: PrimitiveType) if gt.token.lexeme == alpha =>
-        throw new SemanticException(token, s"cannot infer the type argument of ${token.lexeme}: ${argType.displayName} cannot be a type argument")
-      case (gt: GenericType, _) if gt.token.lexeme == alpha => (Nil, List(argType))
-      case (pt: ReferenceType, at: ReferenceType) =>
-        (SymbolTable.instance.findSupertype(at, pt.name).toList.flatMap(st => unify(pt, st, alpha)), Nil)
-      case _ => (unify(paramType, argType, alpha), Nil)
-    }
-  }
-
-  @tailrec
-  private def unify(pattern: Type, actual: Type, alpha: String): List[Type] = {
-    (pattern, actual) match {
-      case (gt: GenericType, _) if gt.token.lexeme == alpha => List(actual)
-      case (p: ReferenceType, a: ReferenceType) if p.name == a.name =>
-        (p.genericArg, a.genericArg) match {
-          case (Some(pArg), Some(aArg)) => unify(pArg, aArg, alpha)
-          case _ => Nil
-        }
-      case (p: ArrayType, a: ArrayType) if p.dims == a.dims => unify(p.base, a.base, alpha)
-      case _ => Nil
-    }
   }
 }
 

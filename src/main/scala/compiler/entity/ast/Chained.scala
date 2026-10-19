@@ -57,9 +57,7 @@ case class ChainedMethod(token: Token, args: List[Expression]) extends Chained w
         case Some(definedType) => definedType.findMethod(token.lexeme, args.length) match {
           case None => throw new SemanticException(token, s"method ${token.lexeme} with ${args.length} parameters is not declared in ${definedType.name}")
           case Some(m) =>
-            val instantiatedMethod = m.instantiateMethod(definedType.substitutionFor(definedType, r))
-            checkArgs(instantiatedMethod)
-            instantiatedMethod.returnType
+            checkMethodCall(m.instantiateMethod(definedType.substitutionFor(definedType, r)))
         }
         case _ => throw new IllegalStateException(s"unexpected receiver type ${r.name}")
       }
