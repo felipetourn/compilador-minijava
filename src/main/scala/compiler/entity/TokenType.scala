@@ -36,6 +36,7 @@ enum TokenType(val display: String, val description: String):
   case KW_NULL extends TokenType("kw_null", "\"null\"")
   case KW_TRUE extends TokenType("kw_true", "\"true\"")
   case KW_FALSE extends TokenType("kw_false", "\"false\"")
+  case KW_INSTANCEOF extends TokenType("kw_instanceof", "\"instanceof\"")
 
   case GREATER extends TokenType("op>", "\">\"")
   case LESS extends TokenType("op<", "\"<\"")

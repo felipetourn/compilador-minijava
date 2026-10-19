@@ -828,9 +828,9 @@ class Parser(private val lexer: Lexer) {
       case t if postfijos.contains(t) =>
         val postfixExpression = PostfixExpression(acceptToken(t), VarAccess(idToken))
         restoExpresion(restoExpresionCompuestaOpcional(postfixExpression, allowThis), allowThis)
-      case t if operadoresBinarios.contains(t) =>
-        val binaryExpression = BinaryExpression(operadorBinario(), VarAccess(idToken), expresionBasica(allowThis))
-        restoExpresion(restoExpresionCompuestaOpcional(binaryExpression, allowThis), allowThis)
+      case t if primerosDeOperacionBinaria.contains(t) =>
+        val operation = operacionBinaria(VarAccess(idToken), allowThis)
+        restoExpresion(restoExpresionCompuestaOpcional(operation, allowThis), allowThis)
       case ASSIGN =>
         Assignment(operadorAsignacion(), VarAccess(idToken), expresionValor(allowThis))
       case QUESTION =>
@@ -987,11 +987,19 @@ class Parser(private val lexer: Lexer) {
 
   @tailrec
   private def restoExpresionCompuestaOpcional(left: CompoundExpression, allowThis: Boolean): CompoundExpression =
-    if (operadoresBinarios.contains(actualToken.tokenType)) {
-      val operator = operadorBinario()
-      val right = expresionBasica(allowThis)
-      restoExpresionCompuestaOpcional(BinaryExpression(operator, left, right), allowThis)
+    if (primerosDeOperacionBinaria.contains(actualToken.tokenType)) {
+      restoExpresionCompuestaOpcional(operacionBinaria(left, allowThis), allowThis)
     } else left
+
+  private def operacionBinaria(left: CompoundExpression, allowThis: Boolean): CompoundExpression =
+    actualToken.tokenType match {
+      case KW_INSTANCEOF =>
+        val instanceofToken = acceptToken(KW_INSTANCEOF)
+        InstanceOf(instanceofToken, left, acceptToken(CLASS_IDENTIFIER))
+      case _ =>
+        val operator = operadorBinario()
+        BinaryExpression(operator, left, expresionBasica(allowThis))
+    }
 
   private def operadorBinario(): Token =
     actualToken.tokenType match {

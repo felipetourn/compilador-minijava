@@ -250,6 +250,13 @@ case class BinaryExpression(token: Token, left: CompoundExpression, right: Compo
   }
 }
 
+case class InstanceOf(token: Token, left: CompoundExpression, typeToken: Token) extends CompoundExpression {
+  override def check(): ExpressionType = {
+    left.check()
+    booleanType
+  }
+}
+
 case class UnaryExpression(token: Token, operand: CompoundExpression) extends CompoundExpression {
   override def check(): ExpressionType = {
     token.tokenType match {

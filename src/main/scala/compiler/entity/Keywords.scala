@@ -27,6 +27,7 @@ object Keywords:
     "null" -> TokenType.KW_NULL,
     "true" -> TokenType.KW_TRUE,
     "false" -> TokenType.KW_FALSE,
+    "instanceof" -> TokenType.KW_INSTANCEOF,
   )
 
   def get(lexeme: String): Option[TokenType] =

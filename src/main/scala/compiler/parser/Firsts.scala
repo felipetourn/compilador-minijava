@@ -16,6 +16,9 @@ object Firsts {
     Set(OR, AND, EQUAL_EQUAL, NOT_EQUAL, LESS, GREATER,
       LESS_EQUAL, GREATER_EQUAL, PLUS, MINUS, TIMES, DIVIDE, MODULE)
 
+  val primerosDeOperacionBinaria: Set[TokenType] =
+    operadoresBinarios + KW_INSTANCEOF
+
   val postfijos: Set[TokenType] =
     Set(INCREMENT, DECREMENT)
 
@@ -76,7 +79,7 @@ object Firsts {
     primerosDeExpresion + OBRACE
 
   val primerosDeRestoExpresionIdMetVarNoVacio: Set[TokenType] =
-    Set(ARROW, OPAREN, DOT, OBRACKET, ASSIGN, QUESTION) ++ postfijos ++ operadoresBinarios
+    Set(ARROW, OPAREN, DOT, OBRACKET, ASSIGN, QUESTION) ++ postfijos ++ primerosDeOperacionBinaria
 
   val primerosDeOperandoSinThis: Set[TokenType] =
     primerosDeOperando - KW_THIS
