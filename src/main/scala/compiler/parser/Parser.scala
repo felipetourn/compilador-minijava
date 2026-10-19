@@ -1150,7 +1150,7 @@ class Parser(private val lexer: Lexer) {
       case GREATER =>
         consumeToken(GREATER)
         val args = argsActuales(allowThis)
-        ConstructorCall(ReferenceType(classToken, None), args) // TODO diamante
+        DiamondCreation(classToken, args)
       case CLASS_IDENTIFIER | GEN_IDENTIFIER =>
         val genericArg = instanciadoOParametrico()
         consumeToken(GREATER)

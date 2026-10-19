@@ -6,6 +6,8 @@ import compiler.entity.symbolTable.*
 import compiler.entity.symbolTable.PrimitiveType.{booleanType, intType}
 import compiler.semantic.{SemanticException, SymbolTable}
 
+import scala.annotation.tailrec
+
 sealed abstract class Expression extends ASTNode {
   def check(): ExpressionType
 
@@ -103,26 +105,17 @@ case class StaticMethodCall(token: Token, classToken: Token, args: List[Expressi
   }
 }
 
-case class ConstructorCall(createdType: ReferenceType, args: List[Expression]) extends Primary with Call {
+case class ConstructorCall(createdType: ReferenceType, args: List[Expression]) extends Primary with ObjectCreation {
 
   override def token: Token = createdType.token
 
   override protected def isPrimaryCall: Boolean = true
 
   override protected def checkPrimary(): ExpressionType = {
-    //TODO diamante (logro Genericidad Avanzada E4): hoy new Caja<>() cae en el error de tipo sin argumento de checkType; inferir el argumento siguiendo a Java
     SymbolTable.instance.checkType(createdType)
-    SymbolTable.instance.findType(createdType.name) match {
-      case Some(_: InterfaceST) => throw new SemanticException(token, s"interface ${createdType.name} cannot be instantiated")
-      case Some(c: ClassST) =>
-        c.findConstructor(args.length) match {
-          case Some(const) =>
-            checkArgs(const.instantiateConstructor(c.substitutionFor(c, createdType)))
-            createdType
-          case None => throw new SemanticException(token, s"constructor ${createdType.name} with ${args.length} parameters is not declared")
-        }
-      case _ => throw new IllegalStateException(s"unexpected type ${createdType.name} in object creation")
-    }
+    val c = createdClass()
+    checkArgs(createdConstructor(c).instantiateConstructor(c.substitutionFor(c, createdType)))
+    createdType
   }
 }
 
@@ -280,6 +273,60 @@ case class ArrayCreation(token: Token, baseType: Type, sizes: List[Expression]) 
         throw new SemanticException(token, s"array size must be int, but found ${sizeType.displayName}")
     }
     ArrayType.withDims(baseType, sizes.length)
+  }
+}
+
+case class DiamondCreation(token: Token, args: List[Expression]) extends Primary with ObjectCreation {
+
+  private var destinationType: Option[Type] = None
+
+  override protected def isPrimaryCall: Boolean = true
+
+  override protected def checkPrimary(): ExpressionType = {
+    val c = createdClass()
+    val alpha = c.genericParam match {
+      case None => throw new SemanticException(token, s"type ${token.lexeme} is not generic and cannot be instantiated with <>")
+      case Some(gp) => GenericType(gp.copy(lexeme = s"${gp.lexeme}'"))
+    }
+    val createdType = ReferenceType(token, Some(argFromDestination(alpha).getOrElse(ReferenceType.objectType)))
+    checkArgs(createdConstructor(c).instantiateConstructor(c.substitutionFor(c, createdType)))
+    createdType
+  }
+
+  override def checkAgainst(target: Type, errorToken: Token)(mismatch: String => String): Unit = {
+    chain match {
+      case None =>
+        destinationType = Some(target)
+        try {
+          super.checkAgainst(target, errorToken)(mismatch)
+        } finally {
+          destinationType = None
+        }
+      case Some(_) => super.checkAgainst(target, errorToken)(mismatch)
+    }
+  }
+
+  private def argFromDestination(alpha: GenericType): Option[Type] = {
+    destinationType match {
+      case Some(dt: ReferenceType) =>
+        SymbolTable.instance.findSupertype(ReferenceType(token, Some(alpha)), dt.name)
+          .flatMap(st => unify(st, dt, alpha.token.lexeme).headOption)
+      case _ => None
+    }
+  }
+
+  @tailrec
+  private def unify(pattern: Type, actual: Type, alpha: String): List[Type] = {
+    (pattern, actual) match {
+      case (gt: GenericType, _) if gt.token.lexeme == alpha => List(actual)
+      case (p: ReferenceType, a: ReferenceType) if p.name == a.name =>
+        (p.genericArg, a.genericArg) match {
+          case (Some(pArg), Some(aArg)) => unify(pArg, aArg, alpha)
+          case _ => Nil
+        }
+      case (p: ArrayType, a: ArrayType) if p.dims == a.dims => unify(p.base, a.base, alpha)
+      case _ => Nil
+    }
   }
 }
 

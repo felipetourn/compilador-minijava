@@ -180,6 +180,13 @@ class SymbolTable {
     }
   }
 
+  def findSupertype(rt: ReferenceType, name: String): Option[ReferenceType] = {
+    if rt.name == name then Some(rt)
+    else findType(rt.name).filter(_.isValid).flatMap { definedType =>
+      definedType.instantiatedSupertypes(rt).view.collect { case st: ReferenceType => st }.flatMap(st => findSupertype(st, name)).headOption
+    }
+  }
+
   def functionalMethod(target: Type): Option[MethodST] = {
     target match {
       case rt: ReferenceType =>
