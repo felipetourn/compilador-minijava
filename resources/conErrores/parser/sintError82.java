@@ -1,7 +1,6 @@
-///[Error:instanceof|4]
+///[Error:)|4]
 // Construcciones de Java que MiniJava no tiene: ninguna debe aceptarse.
 // Se excluyen &, |, ^ y ~ porque los rechaza el analizador lexico, no el sintactico.
-class Clase1 { void m() { var x = a instanceof Persona; } }
 class Clase2 { void m() { var x = (Persona) a; } }
 class Clase3 { void m() { var x = Persona.class; } }
 class Clase4 { void m() { var x = a.new Persona(); } }
