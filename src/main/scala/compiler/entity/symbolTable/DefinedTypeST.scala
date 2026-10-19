@@ -291,7 +291,7 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
 
   def allMethods: Iterable[MethodST] = methods.values
 
-  def isSubtypeOf(other: DefinedTypeST): Boolean =
+  private def isSubtypeOf(other: DefinedTypeST): Boolean =
     other.name == "Object" || SymbolTable.instance.findSupertype(ReferenceType(token, None), other.name).isDefined
 
   def isDisjointFrom(other: DefinedTypeST): Boolean = {

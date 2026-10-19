@@ -1,27 +1,25 @@
-// instanceof con null, arreglos, genericos instanciados y variables de tipo (de la clase y de un metodo generico) a la izquierda
-class Alfa { }
+// Clase con constructores, retorno de this y creacion de instancias
 
-class Caja<T> {
-    T dato;
+class Alfa {
+    int x;
 
-    boolean m(T t, Caja<String> c, int[] numeros, Alfa[] alfas)
-    {
-        boolean r = null instanceof Alfa;
-        r = numeros instanceof Object;
-        r = alfas instanceof Object;
-        r = c instanceof Object;
-        r = t instanceof Alfa;
-        r = dato instanceof String;
-        return r;
+    Alfa() {
+        this.x = 0;
     }
 
-    <U> boolean n(U u)
-    {
-        return u instanceof Alfa;
+    Alfa(int x) {
+        this.x = x;
     }
-}
 
-class Init{
-    static void main()
-    { }
+    Alfa duplicar() {
+        return this;
+    }
+
+    Alfa get() {
+        return new Alfa();
+    }
+
+    int getX() {
+        return this.x;
+    }
 }
