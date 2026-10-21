@@ -1,5 +1,5 @@
-///[Error:+|10]
-// El parametro de la lambda toma el tipo de la interfaz instanciada (String) y no se puede sumar - ln: 10
+///[Error:-|10]
+// El parametro de la lambda toma el tipo de la interfaz instanciada (String) y no se puede restar - ln: 10
 interface Fun<T> {
     T apply(T x);
 }
@@ -7,7 +7,7 @@ interface Fun<T> {
 class A1 {
     void m1()
     {
-        Fun<String> f = s -> s + 1;
+        Fun<String> f = s -> s - 1;
     }
 }
 

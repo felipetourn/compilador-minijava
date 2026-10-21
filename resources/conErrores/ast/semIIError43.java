@@ -1,9 +1,9 @@
 ///[Error:+|6]
-// No hay concatenacion de cadenas: + espera operandos int - ln: 6
+// La concatenacion solo admite String, int y char: boolean no se concatena - ln: 6
 class A1 {
     void m1()
     {
-        var x = "hola" + 1;
+        var x = "hola" + true;
     }
 }
 
