@@ -1,9 +1,9 @@
 ///[Error:=|6]
-// Sin conversiones implicitas entre primitivos: int no conforma con char - ln: 6
+// Un int que no es constante no se convierte a char - ln: 6
 class A1 {
-    void m1(char c)
+    void m1(char c, int i)
     {
-        c = 1;
+        c = i;
     }
 }
 

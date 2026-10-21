@@ -3,7 +3,7 @@
 class A1 {
     void m1()
     {
-        int a = true, b = 'c', c = 3;
+        int a = true, b = "c", c = 3;
         c = 4;
         c = false;
     }
