@@ -38,7 +38,7 @@ trait Call extends ASTNode {
     lazy val polyBounds = polyArgs.flatMap((arg, param) => argumentBounds(arg, param, variables))
     generics.map { g =>
       val name = g.token.lexeme
-      name -> resolve(name, bounds).orElse(resolve(name, polyBounds)).getOrElse(ReferenceType.objectType)
+      name -> resolve(name, bounds).orElse(resolve(name, polyBounds)).getOrElse(throw uninferable())
     }.toMap
   }
 
@@ -99,6 +99,9 @@ trait Call extends ASTNode {
 
   private def primitiveArgument(t: Type): SemanticException =
     new SemanticException(token, s"cannot infer the type argument of ${token.lexeme}: ${t.displayName} cannot be a type argument")
+
+  private def uninferable(): SemanticException =
+    new SemanticException(token, s"cannot infer the type argument of ${token.lexeme}: no target type or argument determines it")
 
   private def incompatibleBounds(t1: Type, t2: Type): SemanticException =
     new SemanticException(token, s"cannot infer the type argument of ${token.lexeme}: ${t1.displayName} and ${t2.displayName} are incompatible")
