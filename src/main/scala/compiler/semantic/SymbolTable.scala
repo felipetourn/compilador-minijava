@@ -1,6 +1,7 @@
 package compiler.semantic
 
 import compiler.entity.TokenType.*
+import compiler.entity.ast.Block
 import compiler.entity.symbolTable.*
 import compiler.entity.symbolTable.Inheritance.*
 import compiler.entity.symbolTable.PrimitiveType.{booleanType, charType, intType}
@@ -149,8 +150,21 @@ class SymbolTable {
       }
       t.declaredUnits.foreach { du =>
         currentUnit = du
-        du.body.foreach(b => b.check())
+        du.body.foreach { b =>
+          b.check()
+          attempt(checkReturn(du, b))
+        }
       })
+  }
+
+  private def checkReturn(unit: UnitST, body: Block): Unit = {
+    unit match {
+      case m: MethodST => m.returnType match {
+        case _: Type if body.completesNormally => throw new SemanticException(body.closeToken, s"missing return statement in method ${m.name}")
+        case _ => ()
+      }
+      case _ => ()
+    }
   }
 
   private def checkInitialization(c: ClassST): Unit = {

@@ -17,6 +17,8 @@ sealed abstract class Expression extends ASTNode {
 
   def usesTarget: Boolean = needsTarget
 
+  def constantValue: Option[Int | Boolean] = None
+
   protected def checkOperand(operand: Expression, expectedType: Type): Unit = {
     val operandType = operand.check()
     if !operandType.conformsTo(expectedType) then
@@ -177,6 +179,19 @@ case class PrimitiveLiteral(token: Token) extends Literal {
       case _ => throw new IllegalStateException(s"${token.tokenType}")
     }
   }
+
+  override def constantValue: Option[Int | Boolean] = {
+    token.tokenType match {
+      case INTEGER => token.lexeme.toIntOption
+      case CHAR => token.value.slice(1, token.value.length - 1) match {
+        case c if c.length == 1 => Some(c.head.toInt)
+        case _ => None
+      }
+      case KW_TRUE => Some(true)
+      case KW_FALSE => Some(false)
+      case _ => None
+    }
+  }
 }
 
 case class NullLiteral(token: Token) extends Literal {
@@ -247,6 +262,8 @@ case class ParenthesizedExpression(token: Token, expression: Expression) extends
 
   override def needsTarget: Boolean = chain.isEmpty && expression.needsTarget
 
+  override def constantValue: Option[Int | Boolean] = if chain.isEmpty then expression.constantValue else None
+
   override def usesTarget: Boolean = chain.isEmpty && expression.usesTarget
 }
 
@@ -276,6 +293,33 @@ case class BinaryExpression(token: Token, left: CompoundExpression, right: Compo
             throw new SemanticException(token, s"operator ${token.lexeme} cannot compare ${leftType.displayName} and ${rightType.displayName}")
         }
       case _ => throw new IllegalStateException(s"unexpected binary operator ${token.tokenType}")
+    }
+  }
+
+  override def constantValue: Option[Int | Boolean] = {
+    (left.constantValue, right.constantValue) match {
+      case (Some(l: Int), Some(r: Int)) => token.tokenType match {
+        case PLUS => Some(l + r)
+        case MINUS => Some(l - r)
+        case TIMES => Some(l * r)
+        case DIVIDE if r != 0 => Some(l / r)
+        case MODULE if r != 0 => Some(l % r)
+        case LESS => Some(l < r)
+        case LESS_EQUAL => Some(l <= r)
+        case GREATER => Some(l > r)
+        case GREATER_EQUAL => Some(l >= r)
+        case EQUAL_EQUAL => Some(l == r)
+        case NOT_EQUAL => Some(l != r)
+        case _ => None
+      }
+      case (Some(l: Boolean), Some(r: Boolean)) => token.tokenType match {
+        case AND => Some(l && r)
+        case OR => Some(l || r)
+        case EQUAL_EQUAL => Some(l == r)
+        case NOT_EQUAL => Some(l != r)
+        case _ => None
+      }
+      case _ => None
     }
   }
 }
@@ -315,6 +359,15 @@ case class UnaryExpression(token: Token, operand: CompoundExpression) extends Co
         checkOperand(operand, booleanType)
         booleanType
       case _ => throw new IllegalStateException(s"unexpected unary operator ${token.tokenType}")
+    }
+  }
+
+  override def constantValue: Option[Int | Boolean] = {
+    (token.tokenType, operand.constantValue) match {
+      case (PLUS, Some(n: Int)) => Some(n)
+      case (MINUS, Some(n: Int)) => Some(-n)
+      case (NOT, Some(b: Boolean)) => Some(!b)
+      case _ => None
     }
   }
 }
@@ -403,6 +456,13 @@ case class TernaryExpression(token: Token, condition: Expression, thenExpression
   override def needsTarget: Boolean = thenExpression.needsTarget || elseExpression.needsTarget
 
   override def usesTarget: Boolean = thenExpression.usesTarget || elseExpression.usesTarget
+
+  override def constantValue: Option[Int | Boolean] = {
+    (condition.constantValue, thenExpression.constantValue, elseExpression.constantValue) match {
+      case (Some(c: Boolean), Some(t), Some(e)) => if c then Some(t) else Some(e)
+      case _ => None
+    }
+  }
 
   private def checkTernaryCondition(): Unit = {
     val conditionType = condition.check()

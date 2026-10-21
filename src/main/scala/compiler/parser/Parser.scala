@@ -495,8 +495,8 @@ class Parser(private val lexer: Lexer) {
   private def bloque(): Block = {
     val blockToken = acceptToken(OBRACE)
     val statements = listaSentencias()
-    consumeToken(CBRACE)
-    Block(blockToken, statements)
+    val closeToken = acceptToken(CBRACE)
+    Block(blockToken, statements, closeToken)
   }
 
   private def listaSentencias(): List[Statement] =

@@ -9,6 +9,11 @@ sealed abstract class Statement extends ASTNode {
 
   def checkAsBody(): Unit = check()
 
+  def completesNormally: Boolean = true
+
+  protected def unreachable(statement: Statement): SemanticException =
+    new SemanticException(statement.token, "unreachable statement")
+
   protected def checkCondition(condition: Expression): Unit = {
     val conditionType = condition.check()
     if !conditionType.conformsTo(PrimitiveType.booleanType) then
@@ -16,12 +21,21 @@ sealed abstract class Statement extends ASTNode {
   }
 }
 
-case class Block(token: Token, statements: List[Statement]) extends Statement {
+case class Block(token: Token, statements: List[Statement], closeToken: Token) extends Statement {
   override def check(): Unit = {
     SymbolTable.instance.openScope()
-    statements.foreach(s => SymbolTable.instance.attempt(s.check()))
+    val unreachableStatement = firstUnreachable
+    statements.foreach { s =>
+      if unreachableStatement.exists(_ eq s) then SymbolTable.instance.logError(unreachable(s))
+      SymbolTable.instance.attempt(s.check())
+    }
     SymbolTable.instance.closeScope()
   }
+
+  override def completesNormally: Boolean = statements.forall(_.completesNormally)
+
+  private def firstUnreachable: Option[Statement] =
+    statements.zip(statements.scanLeft(true)(_ && _.completesNormally)).collectFirst { case (s, false) => s }
 }
 
 case class EmptyStatement(token: Token) extends Statement {
@@ -45,6 +59,8 @@ case class ReturnStatement(token: Token, expression: Option[Expression]) extends
       case (other, _) => throw new IllegalStateException(s"unexpected unit ${other.name} in return statement")
     }
   }
+
+  override def completesNormally: Boolean = false
 }
 
 case class AssignmentStatement(token: Token, assignment: Assignment) extends Statement {
@@ -121,13 +137,18 @@ case class IfStatement(token: Token, condition: Expression, thenStatement: State
     SymbolTable.instance.attempt(thenStatement.checkAsBody())
     elseStatement.foreach(s => SymbolTable.instance.attempt(s.checkAsBody()))
   }
+
+  override def completesNormally: Boolean = elseStatement.forall(s => thenStatement.completesNormally || s.completesNormally)
 }
 
 case class WhileStatement(token: Token, condition: Expression, body: Statement) extends Statement {
   override def check(): Unit = {
     SymbolTable.instance.attempt(checkCondition(condition))
+    if condition.constantValue.contains(false) then SymbolTable.instance.logError(unreachable(body))
     SymbolTable.instance.attempt(body.checkAsBody())
   }
+
+  override def completesNormally: Boolean = !condition.constantValue.contains(true)
 }
 
 sealed abstract class ForStatement extends Statement {
@@ -140,9 +161,12 @@ case class ClassicFor(token: Token, initialization: Option[Statement], condition
     initialization.foreach(i => SymbolTable.instance.attempt(checkInitialization(i)))
     condition.foreach(c => SymbolTable.instance.attempt(checkCondition(c)))
     update.foreach(u => SymbolTable.instance.attempt(checkUpdate(u)))
+    if condition.exists(_.constantValue.contains(false)) then SymbolTable.instance.logError(unreachable(body))
     SymbolTable.instance.attempt(body.checkAsBody())
     SymbolTable.instance.closeScope()
   }
+
+  override def completesNormally: Boolean = condition.exists(c => !c.constantValue.contains(true))
 
   private def checkInitialization(initialization: Statement): Unit =
     initialization match {
