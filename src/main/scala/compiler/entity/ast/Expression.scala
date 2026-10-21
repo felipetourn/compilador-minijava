@@ -129,8 +129,7 @@ case class SuperAccess(token: Token, superToken: Token) extends Primary with Sup
   override protected def checkPrimary(): ExpressionType = {
     val parent = superclass()
     superclassType(parent)
-    if SymbolTable.instance.inLambda then throw new SemanticException(token, s"attribute ${token.lexeme} cannot be used in a lambda")
-    else ChainedVar(token).check(parent)
+    ChainedVar(token).check(parent)
   }
 }
 
@@ -148,8 +147,6 @@ case class SuperMethodCall(token: Token, superToken: Token, args: List[Expressio
       }
       case Some(m) if !SymbolTable.instance.isAccessible(m.declaredIn, m.visibility) =>
         throw new SemanticException(token, s"method ${token.lexeme} with ${args.length} parameters has private access in ${m.declaredIn.name}")
-      case Some(m) if SymbolTable.instance.inLambda && !m.isStatic =>
-        throw new SemanticException(token, s"instance method ${m.name} cannot be called in a lambda")
       case Some(m) => checkMethodCall(m.instantiateMethod(parentType.substitutionFor(parentType, parent)))
     }
   }

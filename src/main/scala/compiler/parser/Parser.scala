@@ -758,7 +758,7 @@ class Parser(private val lexer: Lexer) {
   }
 
   private def firstsOf(firsts: Set[TokenType], allowThis: Boolean): Set[TokenType] =
-    if allowThis then firsts else firsts - KW_THIS
+    if allowThis then firsts else firsts -- Set(KW_THIS, KW_SUPER)
 
   private def expressionContext(allowThis: Boolean): String =
     if allowThis then "an expression" else "a lambda body"
@@ -874,7 +874,7 @@ class Parser(private val lexer: Lexer) {
     actualToken.tokenType match {
       case CLASS_IDENTIFIER =>
         colaExpresion(llamadaMetodoEstatico(allowThis), allowThis)
-      case KW_SUPER => colaExpresion(accesoSuper(allowThis), allowThis)
+      case KW_SUPER if allowThis => colaExpresion(accesoSuper(allowThis), allowThis)
       case t if firstsOf(primerosDeExpresionCompuestaSinIdNiParen, allowThis).contains(t) =>
         restoExpresion(expresionCompuestaSinIdNiParen(allowThis), allowThis)
       case _ => expect(firstsOf(primerosDeExpresionSinIdMetVarNiParen, allowThis))
@@ -943,7 +943,7 @@ class Parser(private val lexer: Lexer) {
         restoValorParen(openParenToken, allowThis)
       case CLASS_IDENTIFIER =>
         colaValor(llamadaMetodoEstatico(allowThis), allowThis)
-      case KW_SUPER => colaValor(accesoSuper(allowThis), allowThis)
+      case KW_SUPER if allowThis => colaValor(accesoSuper(allowThis), allowThis)
       case t if firstsOf(primerosDeExpresionCompuestaSinIdNiParen, allowThis).contains(t) =>
         ternarioOpcional(expresionCompuestaSinIdNiParen(allowThis), allowThis)
       case _ => expect(firstsOf(primerosDeExpresion, allowThis))
@@ -1122,7 +1122,7 @@ class Parser(private val lexer: Lexer) {
       case KW_THIS if allowThis =>
         consumeToken(KW_THIS)
         ThisLiteral(primaryToken)
-      case KW_SUPER => accesoSuper(allowThis)
+      case KW_SUPER if allowThis => accesoSuper(allowThis)
       case STRING =>
         consumeToken(STRING)
         StringLiteral(primaryToken)

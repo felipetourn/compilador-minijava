@@ -129,13 +129,13 @@
 <RestoParenIdMetVarSinThis> ::= , <ListaParams> ) -> <ExpresionSinThis> | ) <RestoTrasParenIdSinThis> | <RestoExpresionIdMetVarNoVacioSinThis> ) <ColaExpresionSinThis>
 <RestoTrasParenIdSinThis> ::= -> <ExpresionSinThis> | <ColaExpresionSinThis>
 <RestoExpresionIdMetVarNoVacioSinThis> ::= -> <ExpresionSinThis> | <ArgsActualesSinThis> <ColaExpresionSinThis> | . idMetVar <ArgsActualesOpcionalSinThis> <ColaExpresionSinThis> | <AccesoArregloSinThis> <ColaExpresionSinThis> | ++ <RestoExpresionCompuestaOpcionalSinThis> <RestoExpresionSinThis> | -- <RestoExpresionCompuestaOpcionalSinThis> <RestoExpresionSinThis> | <OperacionBinariaSinThis> <RestoExpresionCompuestaOpcionalSinThis> <RestoExpresionSinThis> | <OperadorAsignacion> <ExpresionValorSinThis> | ? <ExpresionValorSinThis> : <ExpresionValorSinThis>
-<ExpresionSinIdMetVarNiParenSinThis> ::= <LlamadaMetodoEstaticoSinThis> <ColaExpresionSinThis> | <AccesoSuperSinThis> <ColaExpresionSinThis> | <ExpresionCompuestaSinIdNiParenSinThis> <RestoExpresionSinThis>
+<ExpresionSinIdMetVarNiParenSinThis> ::= <LlamadaMetodoEstaticoSinThis> <ColaExpresionSinThis> | <ExpresionCompuestaSinIdNiParenSinThis> <RestoExpresionSinThis>
 <ExpresionCompuestaSinIdNiParenSinThis> ::= stringLiteral <ColaOperandoSinThis> | new <CreacionSinThis> <ColaOperandoSinThis> | <Primitivo> <RestoExpresionCompuestaOpcionalSinThis> | <OperadorUnario> <OperandoSinThis> <RestoExpresionCompuestaOpcionalSinThis>
 <ColaExpresionSinThis> ::= <ColaOperandoSinThis> <RestoExpresionSinThis>
 <ColaOperandoSinThis> ::= <RestoReferenciaSinThis> <PostfijoOpcional> <RestoExpresionCompuestaOpcionalSinThis>
 <RestoExpresionSinThis> ::= <OperadorAsignacion> <ExpresionValorSinThis> | <TernarioOpcionalSinThis>
 <TernarioOpcionalSinThis> ::= ? <ExpresionValorSinThis> : <ExpresionValorSinThis> | ε
-<ExpresionValorSinThis> ::= idMetVar <RestoValorIdMetVarSinThis> | ( <RestoValorParenSinThis> | <LlamadaMetodoEstaticoSinThis> <ColaValorSinThis> | <AccesoSuperSinThis> <ColaValorSinThis> | <ExpresionCompuestaSinIdNiParenSinThis> <TernarioOpcionalSinThis>
+<ExpresionValorSinThis> ::= idMetVar <RestoValorIdMetVarSinThis> | ( <RestoValorParenSinThis> | <LlamadaMetodoEstaticoSinThis> <ColaValorSinThis> | <ExpresionCompuestaSinIdNiParenSinThis> <TernarioOpcionalSinThis>
 <RestoValorIdMetVarSinThis> ::= -> <ExpresionSinThis> | <ArgsActualesOpcionalSinThis> <ColaValorSinThis>
 <RestoValorParenSinThis> ::= ) -> <ExpresionSinThis> | idMetVar <RestoValorParenIdMetVarSinThis> | ( <RestoExpresionParenSinThis> ) <ColaValorSinThis> | <ExpresionSinIdMetVarNiParenSinThis> ) <ColaValorSinThis>
 <RestoValorParenIdMetVarSinThis> ::= , <ListaParams> ) -> <ExpresionSinThis> | ) <RestoValorTrasParenIdSinThis> | <RestoExpresionIdMetVarNoVacioSinThis> ) <ColaValorSinThis>
@@ -153,10 +153,9 @@
 <ListaExpsOpcionalSinThis> ::= <ListaExpsSinThis> | ε
 <ListaExpsSinThis> ::= <ExpresionSinThis> <RestoListaExpsSinThis>
 <RestoListaExpsSinThis> ::= , <ListaExpsSinThis> | ε
-<PrimarioSinThis> ::= <AccesoSuperSinThis> | stringLiteral | idMetVar <ArgsActualesOpcionalSinThis> | new <CreacionSinThis> | <LlamadaMetodoEstaticoSinThis> | <ExpresionParentizadaSinThis>
+<PrimarioSinThis> ::= stringLiteral | idMetVar <ArgsActualesOpcionalSinThis> | new <CreacionSinThis> | <LlamadaMetodoEstaticoSinThis> | <ExpresionParentizadaSinThis>
 <ExpresionParentizadaSinThis> ::= ( <ExpresionSinThis> )
 <LlamadaMetodoEstaticoSinThis> ::= idClase . idMetVar <ArgsActualesSinThis>
-<AccesoSuperSinThis> ::= super . idMetVar <ArgsActualesOpcionalSinThis>
 <CreacionSinThis> ::= <TipoPrimitivoOGenerico> <RestoArregloSinThis> | idClase <RestoCreacionIdClaseSinThis>
 <RestoCreacionIdClaseSinThis> ::= < <RestoDiamanteSinThis> | <RestoCreacionSinThis>
 <RestoDiamanteSinThis> ::= > <ArgsActualesSinThis> | <InstanciadoOParametrico> > <RestoCreacionSinThis>

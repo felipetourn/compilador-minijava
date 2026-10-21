@@ -82,16 +82,16 @@ object Firsts {
     Set(ARROW, OPAREN, DOT, OBRACKET, ASSIGN, QUESTION) ++ postfijos ++ primerosDeOperacionBinaria
 
   val primerosDeOperandoSinThis: Set[TokenType] =
-    primerosDeOperando - KW_THIS
+    primerosDeOperando -- Set(KW_THIS, KW_SUPER)
 
   val primerosDeExpresionSinThis: Set[TokenType] =
-    primerosDeExpresion - KW_THIS
+    primerosDeExpresion -- Set(KW_THIS, KW_SUPER)
 
   val primerosDeExpresionCompuestaSinIdNiParenSinThis: Set[TokenType] =
     primerosDeExpresionCompuestaSinIdNiParen - KW_THIS
 
   val primerosDeExpresionSinIdMetVarNiParenSinThis: Set[TokenType] =
-    primerosDeExpresionSinIdMetVarNiParen - KW_THIS
+    primerosDeExpresionSinIdMetVarNiParen -- Set(KW_THIS, KW_SUPER)
 
   private val nombresDeConjuntos: Map[Set[TokenType], String] = Map(
     primerosDeExpresion -> "an expression",
