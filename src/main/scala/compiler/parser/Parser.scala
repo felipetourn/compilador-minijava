@@ -531,6 +531,11 @@ class Parser(private val lexer: Lexer) {
         val statement = restoSentIdClase(acceptToken(CLASS_IDENTIFIER))
         consumeToken(SEMICOLON)
         statement
+      case KW_SUPER =>
+        val superToken = acceptToken(KW_SUPER)
+        val statement = restoSentSuper(superToken)
+        consumeToken(SEMICOLON)
+        statement
       case t if primerosDeExpresionSinIdClase.contains(t) =>
         val expression = expresionSinIdClase()
         consumeToken(SEMICOLON)
@@ -574,6 +579,13 @@ class Parser(private val lexer: Lexer) {
         val args = argsActuales(allowThis = true)
         sentenciaExpresion(colaExpresion(StaticMethodCall(token, classToken, args), allowThis = true))
       case _ => expect(Set(LESS, OBRACKET, METVAR_IDENTIFIER, DOT))
+    }
+
+  private def restoSentSuper(superToken: Token): Statement =
+    actualToken.tokenType match {
+      case OPAREN => SuperConstructorCall(superToken, argsActuales(allowThis = true))
+      case DOT => sentenciaExpresion(colaExpresion(restoAccesoSuper(superToken, allowThis = true), allowThis = true))
+      case _ => expect(Set(OPAREN, DOT))
     }
 
   private def varLocal(): VarLocalDeclaration = inContext("a local variable declaration") {
@@ -663,6 +675,11 @@ class Parser(private val lexer: Lexer) {
       case CLASS_IDENTIFIER =>
         val classToken = acceptToken(CLASS_IDENTIFIER)
         restoForIdClase(classToken)
+      case KW_SUPER =>
+        val access = accesoSuper(allowThis = true)
+        val expr = colaExpresion(access, allowThis = true)
+        consumeToken(SEMICOLON)
+        restoForClasico(Some(sentenciaExpresion(expr)))
       case t if primerosDeExpresionSinIdClase.contains(t) =>
         val init = sentenciaExpresion(expresionSinIdClase())
         consumeToken(SEMICOLON)
@@ -857,6 +874,7 @@ class Parser(private val lexer: Lexer) {
     actualToken.tokenType match {
       case CLASS_IDENTIFIER =>
         colaExpresion(llamadaMetodoEstatico(allowThis), allowThis)
+      case KW_SUPER => colaExpresion(accesoSuper(allowThis), allowThis)
       case t if firstsOf(primerosDeExpresionCompuestaSinIdNiParen, allowThis).contains(t) =>
         restoExpresion(expresionCompuestaSinIdNiParen(allowThis), allowThis)
       case _ => expect(firstsOf(primerosDeExpresionSinIdMetVarNiParen, allowThis))
@@ -925,6 +943,7 @@ class Parser(private val lexer: Lexer) {
         restoValorParen(openParenToken, allowThis)
       case CLASS_IDENTIFIER =>
         colaValor(llamadaMetodoEstatico(allowThis), allowThis)
+      case KW_SUPER => colaValor(accesoSuper(allowThis), allowThis)
       case t if firstsOf(primerosDeExpresionCompuestaSinIdNiParen, allowThis).contains(t) =>
         ternarioOpcional(expresionCompuestaSinIdNiParen(allowThis), allowThis)
       case _ => expect(firstsOf(primerosDeExpresion, allowThis))
@@ -1103,6 +1122,7 @@ class Parser(private val lexer: Lexer) {
       case KW_THIS if allowThis =>
         consumeToken(KW_THIS)
         ThisLiteral(primaryToken)
+      case KW_SUPER => accesoSuper(allowThis)
       case STRING =>
         consumeToken(STRING)
         StringLiteral(primaryToken)
@@ -1131,6 +1151,18 @@ class Parser(private val lexer: Lexer) {
     val token = acceptToken(METVAR_IDENTIFIER)
     val args = argsActuales(allowThis)
     StaticMethodCall(token, classToken, args)
+
+  private def accesoSuper(allowThis: Boolean): Primary =
+    restoAccesoSuper(acceptToken(KW_SUPER), allowThis)
+
+  private def restoAccesoSuper(superToken: Token, allowThis: Boolean): Primary = {
+    consumeToken(DOT)
+    val idToken = acceptToken(METVAR_IDENTIFIER)
+    argsActualesOpcional(allowThis) match {
+      case Some(args) => SuperMethodCall(idToken, superToken, args)
+      case None => SuperAccess(idToken, superToken)
+    }
+  }
 
   private def creacion(allowThis: Boolean): Primary = inContext("an object or array creation") {
     actualToken.tokenType match {

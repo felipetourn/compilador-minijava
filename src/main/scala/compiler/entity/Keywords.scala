@@ -28,6 +28,7 @@ object Keywords:
     "true" -> TokenType.KW_TRUE,
     "false" -> TokenType.KW_FALSE,
     "instanceof" -> TokenType.KW_INSTANCEOF,
+    "super" -> TokenType.KW_SUPER,
   )
 
   def get(lexeme: String): Option[TokenType] =

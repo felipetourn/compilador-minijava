@@ -46,31 +46,31 @@ object Firsts {
     visibilidades ++ primerosDeMiembroSinVis
 
   val primerosDePrimario: Set[TokenType] =
-    Set(KW_THIS, STRING, METVAR_IDENTIFIER, KW_NEW, CLASS_IDENTIFIER, OPAREN)
+    Set(KW_THIS, KW_SUPER, STRING, METVAR_IDENTIFIER, KW_NEW, CLASS_IDENTIFIER, OPAREN)
 
-  private val primerosDePrimarioSinIdClase: Set[TokenType] =
-    primerosDePrimario - CLASS_IDENTIFIER
+  private val primerosDePrimarioSinIdClaseNiSuper: Set[TokenType] =
+    primerosDePrimario -- Set(CLASS_IDENTIFIER, KW_SUPER)
 
   val primerosDeExpresionCompuestaSinIdNiParen: Set[TokenType] =
     operadoresUnarios ++ literales ++ Set(KW_THIS, STRING, KW_NEW)
 
   val primerosDeExpresionSinIdMetVarNiParen: Set[TokenType] =
-    primerosDeExpresionCompuestaSinIdNiParen + CLASS_IDENTIFIER
+    primerosDeExpresionCompuestaSinIdNiParen ++ Set(CLASS_IDENTIFIER, KW_SUPER)
 
   val primerosDeExpresion: Set[TokenType] =
     operadoresUnarios ++ literales ++ primerosDePrimario
 
   val primerosDeExpresionSinIdClase: Set[TokenType] =
-    operadoresUnarios ++ literales ++ primerosDePrimarioSinIdClase
+    operadoresUnarios ++ literales ++ primerosDePrimarioSinIdClaseNiSuper
 
   val primerosDeSentencia: Set[TokenType] =
-    Set(SEMICOLON, KW_VAR, KW_RETURN, KW_IF, KW_WHILE, OBRACE, KW_FOR) ++
+    Set(SEMICOLON, KW_VAR, KW_RETURN, KW_IF, KW_WHILE, OBRACE, KW_FOR, KW_SUPER) ++
       tiposPrimitivos ++
       Set(GEN_IDENTIFIER, CLASS_IDENTIFIER) ++
       primerosDeExpresionSinIdClase
 
   val primerosDeForCuerpo: Set[TokenType] =
-    Set(SEMICOLON, KW_VAR, GEN_IDENTIFIER, CLASS_IDENTIFIER) ++ tiposPrimitivos ++ primerosDeExpresionSinIdClase
+    Set(SEMICOLON, KW_VAR, GEN_IDENTIFIER, CLASS_IDENTIFIER, KW_SUPER) ++ tiposPrimitivos ++ primerosDeExpresionSinIdClase
 
   val primerosDeOperando: Set[TokenType] =
     literales ++ primerosDePrimario
