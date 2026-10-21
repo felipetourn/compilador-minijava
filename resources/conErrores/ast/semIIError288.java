@@ -1,5 +1,5 @@
-///[Error:s|14]
-// Llamada a metodo generico sin informacion para inferir: queda Object - ln: 14
+///[Error:fabricar|13]
+// Llamada a metodo generico sin informacion para inferir - ln: 13
 class Util {
     static <U> U fabricar()
     {
@@ -11,7 +11,6 @@ class B1 {
     void m1()
     {
         var v = Util.fabricar();
-        String s = v;
     }
 }
 

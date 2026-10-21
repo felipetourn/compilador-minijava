@@ -1,5 +1,5 @@
-///[Error:Simple|21][Error:Nada|22][Error:o|23][Error:Caja|24][Error:s|25]
-// Diamante: clase no generica, clase no declarada, tipo inferido que no conforma, argumento incompatible con el tipo inferido y encadenado que infiere Object
+///[Error:Simple|21][Error:Nada|22][Error:o|23][Error:Caja|24][Error:Caja|25]
+// Diamante: clase no generica, clase no declarada, tipo inferido que no conforma, argumento incompatible con el tipo inferido y encadenado sin informacion para inferir
 class Simple { }
 
 class Caja<T> {

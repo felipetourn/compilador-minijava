@@ -1,5 +1,5 @@
-///[Error:o|10]
-// Diamante cuyo tipo inferido no conforma con el destino de la declaracion - ln: 10
+///[Error:Caja|10]
+// Diamante sin informacion para inferir: el destino no es supertipo de la clase creada - ln: 10
 class Caja<T> { }
 
 class Otra<T> { }

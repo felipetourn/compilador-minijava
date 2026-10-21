@@ -1,5 +1,5 @@
-///[Error:s|31][Error:juntar|32][Error:identidad|33][Error:envolver|34][Error:t|36]
-// Metodos genericos: tipo inferido que no conforma con el destino, igualdades distintas, argumento primitivo, argumento que no conforma con lo fijado por el destino y Object sin informacion
+///[Error:s|31][Error:juntar|32][Error:identidad|33][Error:envolver|34][Error:fabricar|35]
+// Metodos genericos: tipo inferido que no conforma con el destino, igualdades distintas, argumento primitivo, argumento que no conforma con lo fijado por el destino y llamada sin informacion para inferir
 class A1 { }
 
 class Caja<T> { }
@@ -33,7 +33,6 @@ class B1 {
         var x = Util.identidad(5);
         Caja<String> c = Util.envolver(new A1());
         var v = Util.fabricar();
-        String t = v;
         s = Util.identidad("ok");
     }
 }

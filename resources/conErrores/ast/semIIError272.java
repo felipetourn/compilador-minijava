@@ -1,5 +1,5 @@
-///[Error:->|14]
-// Diamante en el cuerpo de una lambda cuyo tipo inferido no conforma con el retorno del metodo funcional - ln: 14
+///[Error:Caja|14]
+// Diamante en el cuerpo de una lambda sin informacion para inferir: el retorno del metodo funcional no es supertipo de la clase creada - ln: 14
 class Caja<T> { }
 
 class Otra<T> { }

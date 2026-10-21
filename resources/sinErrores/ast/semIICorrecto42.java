@@ -1,4 +1,4 @@
-// Diamante: inferencia desde los argumentos del constructor (cota inferior, igualdad dentro de un generico, desde un subtipo y desde un arreglo, la mas general de varias cotas, null y lambdas no aportan, sin informacion queda Object, el destino tiene prioridad, anidados y con el parametro de la clase) y diamantes en ramas de ternarios
+// Diamante: inferencia desde los argumentos del constructor (cota inferior, igualdad dentro de un generico, desde un subtipo y desde un arreglo, la mas general de varias cotas, null y lambdas no aportan, el destino tiene prioridad, anidados y con el parametro de la clase) y diamantes en ramas de ternarios
 interface Funcion<T> {
     T aplicar(T x);
 }
@@ -83,8 +83,6 @@ class Uso {
         String v = new Arreglo<>(new String[2]).primero();
         A1 a = new Par<>(new B1(), new A1()).primero();
         String w = new Par<>(null, "z").primero();
-        var ap = new Aplicador<>(x -> x);
-        Object o = new Caja<>().obtener();
         Caja<Object> co = new Caja<>("texto");
         String n = new Caja<>(new Caja<>("q")).obtener().obtener();
         Caja<String> tc = b ? new Caja<>() : new Caja<String>("r");

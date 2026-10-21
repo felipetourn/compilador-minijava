@@ -1,4 +1,4 @@
-// Diamante: inferencia desde el destino en declaracion, asignacion, return, argumento, atributo, inicializador de arreglo, parentesis y cuerpo de lambda; a traves de interfaces implementadas, con genericos anidados y con el parametro de la clase; sin destino que lo determine se infiere Object (var, sentencia, encadenado y destino Object)
+// Diamante: inferencia desde el destino en declaracion, asignacion, return, argumento, atributo, inicializador de arreglo, parentesis y cuerpo de lambda; a traves de interfaces implementadas, con genericos anidados y con el parametro de la clase
 interface Contenedor<T> {
     T obtener();
 }
@@ -58,11 +58,6 @@ class A1 {
         Caja<String>[] cs = new Caja<String>[]{ new Caja<>(), new Caja<>("z") };
         Caja<String> q = (new Caja<>());
         Fabrica f = () -> new Caja<>();
-        Object o = new Caja<>();
-        var v = new Caja<>();
-        v.dato = "objeto";
-        new Caja<>();
-        Object w = new Caja<>().obtener();
     }
 }
 

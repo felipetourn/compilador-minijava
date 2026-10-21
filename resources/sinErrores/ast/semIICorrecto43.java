@@ -1,4 +1,4 @@
-// Metodos genericos E4: inferencia desde los argumentos (cota inferior, igualdad dentro de genericos y arreglos, desde un subtipo, varios parametros de tipo, la mas general de varias cotas), desde el destino (declaracion, asignacion, return y argumento) y sin informacion (Object); llamadas estaticas, de instancia, encadenadas con sustitucion del receptor y recursivas; lambdas y diamantes como argumento; parametro de tipo del metodo que oculta al de la clase; cuerpos con el parametro de tipo
+// Metodos genericos E4: inferencia desde los argumentos (cota inferior, igualdad dentro de genericos y arreglos, desde un subtipo, varios parametros de tipo, la mas general de varias cotas), desde el destino (declaracion, asignacion, return, argumento y cota superior Object); llamadas estaticas, de instancia, encadenadas con sustitucion del receptor y recursivas; lambdas y diamantes como argumento; parametro de tipo del metodo que oculta al de la clase; cuerpos con el parametro de tipo
 interface Funcion<T> {
     T aplicar(T x);
 }
@@ -123,10 +123,8 @@ class Uso {
         s = Util.segundo(c, "b");
         A1 a = Util.elegir(new B1(), new A1());
         Object o = Util.fabricar();
-        var v = Util.fabricar();
         s = Util.aplicar(x -> x, "c");
-        int n = Util.contar(new Caja<>());
-        n = Util.contar(new Caja<String>());
+        int n = Util.contar(new Caja<String>());
         Caja<String> d = c.mapear(y -> y, "e");
         s = c.ocultar("f");
         s = propio("g");
