@@ -21,6 +21,11 @@ object PrimitiveType {
   val doubleType: PrimitiveType = PrimitiveType(Token(TokenType.KW_DOUBLE, "double", 0))
   val charType: PrimitiveType = PrimitiveType(Token(TokenType.KW_CHAR, "char", 0))
   val booleanType: PrimitiveType = PrimitiveType(Token(TokenType.KW_BOOLEAN, "boolean", 0))
+
+  val numericTypes: List[PrimitiveType] = List(charType, intType, floatType, doubleType)
+
+  def promote(left: PrimitiveType, right: PrimitiveType): PrimitiveType =
+    List(doubleType, floatType).find(p => p.sameType(left) || p.sameType(right)).getOrElse(intType)
 }
 
 case class ArrayType private(base: Type, dims: Int) extends Type
@@ -50,6 +55,13 @@ extension (t: Type)
       case rt: ReferenceType => ReferenceType(rt.token, None)
       case _: GenericType => ReferenceType.objectType
       case at: ArrayType => ArrayType.withDims(at.base.erasure, at.dims)
+    }
+  }
+
+  def isNumeric: Boolean = {
+    t match {
+      case pt: PrimitiveType => PrimitiveType.numericTypes.exists(_.sameType(pt))
+      case _ => false
     }
   }
 
@@ -97,6 +109,15 @@ extension (t: ExpressionType)
           .filter(_.isValid)
           .exists(_.instantiatedSupertypes(source).exists(_.conformsTo(target)))
       case _ => false
+    }
+  }
+
+  def convertsTo(target: Type): Boolean = {
+    (t, target) match {
+      case (source: PrimitiveType, destination: PrimitiveType)
+        if source.isNumeric && destination.isNumeric && !destination.sameType(PrimitiveType.charType) =>
+        PrimitiveType.numericTypes.indexWhere(_.sameType(source)) <= PrimitiveType.numericTypes.indexWhere(_.sameType(destination))
+      case _ => t.conformsTo(target)
     }
   }
 

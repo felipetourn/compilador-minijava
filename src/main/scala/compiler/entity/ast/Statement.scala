@@ -198,7 +198,7 @@ case class ForEach(token: Token, declaredType: Option[Type], id: Token, iterable
       case None => elementType
       case Some(t) =>
         SymbolTable.instance.checkType(t)
-        if !elementType.conformsTo(t) then
+        if !elementType.convertsTo(t) then
           throw new SemanticException(id, s"incompatible types in for: element type ${elementType.displayName} does not conform to ${t.displayName}")
         t
     }

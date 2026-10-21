@@ -3,7 +3,7 @@ package compiler.entity.ast
 import compiler.entity.Token
 import compiler.entity.TokenType.*
 import compiler.entity.symbolTable.*
-import compiler.entity.symbolTable.PrimitiveType.{booleanType, intType}
+import compiler.entity.symbolTable.PrimitiveType.{booleanType, charType, intType}
 import compiler.semantic.{SemanticException, SymbolTable}
 
 sealed abstract class Expression extends ASTNode {
@@ -25,10 +25,17 @@ sealed abstract class Expression extends ASTNode {
       throw new SemanticException(token, s"operator ${token.lexeme} expects ${expectedType.displayName}, but found ${operandType.displayName}")
   }
 
-  def checkAgainst(target: Type, errorToken: Token)(mismatch: String => String): Unit = {
+  def checkAgainst(target: Type, errorToken: Token, narrowing: Boolean = true)(mismatch: String => String): Unit = {
     val expressionType = check()
-    if !expressionType.conformsTo(target) then
+    if !expressionType.convertsTo(target) && !(narrowing && narrowsToChar(expressionType, target)) then
       throw new SemanticException(errorToken, mismatch(expressionType.displayName))
+  }
+
+  private def narrowsToChar(expressionType: ExpressionType, target: Type): Boolean = {
+    target.sameType(charType) && expressionType.conformsTo(intType) && constantValue.exists {
+      case n: Int => n >= 0 && n <= Char.MaxValue
+      case _ => false
+    }
   }
 }
 
@@ -53,16 +60,16 @@ sealed abstract class Primary extends Operand, Chainable {
 
   override def isCall: Boolean = decidedByChain(isPrimaryCall, _.isCall)
 
-  override def checkAgainst(target: Type, errorToken: Token)(mismatch: String => String): Unit = {
+  override def checkAgainst(target: Type, errorToken: Token, narrowing: Boolean)(mismatch: String => String): Unit = {
     lastInChain match {
       case call: Call =>
         call.destinationType = Some(target)
         try {
-          super.checkAgainst(target, errorToken)(mismatch)
+          super.checkAgainst(target, errorToken, narrowing)(mismatch)
         } finally {
           call.destinationType = None
         }
-      case _ => super.checkAgainst(target, errorToken)(mismatch)
+      case _ => super.checkAgainst(target, errorToken, narrowing)(mismatch)
     }
   }
 }
@@ -172,8 +179,12 @@ case class PrimitiveLiteral(token: Token) extends Literal {
   override def check(): ExpressionType = {
     token.tokenType match {
       case INTEGER => PrimitiveType.intType
-      case FLOAT => PrimitiveType.floatType
-      case DOUBLE => PrimitiveType.doubleType
+      case FLOAT =>
+        checkFloatingRange(token.lexeme.toFloat.toDouble)
+        PrimitiveType.floatType
+      case DOUBLE =>
+        checkFloatingRange(token.lexeme.toDouble)
+        PrimitiveType.doubleType
       case CHAR => PrimitiveType.charType
       case KW_TRUE | KW_FALSE => PrimitiveType.booleanType
       case _ => throw new IllegalStateException(s"${token.tokenType}")
@@ -191,6 +202,12 @@ case class PrimitiveLiteral(token: Token) extends Literal {
       case KW_FALSE => Some(false)
       case _ => None
     }
+  }
+
+  private def checkFloatingRange(value: Double): Unit = {
+    if value.isInfinite then throw new SemanticException(token, "floating-point number too large")
+    if value == 0 && token.lexeme.takeWhile(c => c != 'e' && c != 'E').exists(c => c >= '1' && c <= '9') then
+      throw new SemanticException(token, "floating-point number too small")
   }
 }
 
@@ -236,7 +253,7 @@ case class NestedInitializer(token: Token, elements: List[Expression]) extends E
     throw new IllegalStateException("nested array initializer checked without a target type")
   }
 
-  override def checkAgainst(target: Type, errorToken: Token)(mismatch: String => String): Unit = {
+  override def checkAgainst(target: Type, errorToken: Token, narrowing: Boolean)(mismatch: String => String): Unit = {
     target match {
       case _: ArrayType => checkElements(target)
       case _ => throw new SemanticException(errorToken, mismatch("array initializer"))
@@ -249,10 +266,10 @@ case class ParenthesizedExpression(token: Token, expression: Expression) extends
     expression.check()
   }
 
-  override def checkAgainst(target: Type, errorToken: Token)(mismatch: String => String): Unit = {
+  override def checkAgainst(target: Type, errorToken: Token, narrowing: Boolean)(mismatch: String => String): Unit = {
     chain match {
-      case None => expression.checkAgainst(target, errorToken)(mismatch)
-      case Some(_) => super.checkAgainst(target, errorToken)(mismatch)
+      case None => expression.checkAgainst(target, errorToken, narrowing)(mismatch)
+      case Some(_) => super.checkAgainst(target, errorToken, narrowing)(mismatch)
     }
   }
 
@@ -445,12 +462,12 @@ case class TernaryExpression(token: Token, condition: Expression, thenExpression
     }
   }
 
-  override def checkAgainst(target: Type, errorToken: Token)(mismatch: String => String): Unit = {
+  override def checkAgainst(target: Type, errorToken: Token, narrowing: Boolean)(mismatch: String => String): Unit = {
     if usesTarget then {
       checkTernaryCondition()
-      thenExpression.checkAgainst(target, errorToken)(mismatch)
-      elseExpression.checkAgainst(target, errorToken)(mismatch)
-    } else super.checkAgainst(target, errorToken)(mismatch)
+      thenExpression.checkAgainst(target, errorToken, narrowing)(mismatch)
+      elseExpression.checkAgainst(target, errorToken, narrowing)(mismatch)
+    } else super.checkAgainst(target, errorToken, narrowing)(mismatch)
   }
 
   override def needsTarget: Boolean = thenExpression.needsTarget || elseExpression.needsTarget
@@ -479,7 +496,7 @@ case class Lambda(token: Token, parameters: List[Token], body: Expression) exten
     throw new SemanticException(token, "lambda expression requires a functional interface as target type")
   }
 
-  override def checkAgainst(target: Type, errorToken: Token)(mismatch: String => String): Unit = {
+  override def checkAgainst(target: Type, errorToken: Token, narrowing: Boolean)(mismatch: String => String): Unit = {
     SymbolTable.instance.functionalMethod(target) match {
       case Some(m) if m.arity == parameters.length =>
         val lambdaParams = parameters.zip(m.parameters).map((parameterToken, parameterST) =>

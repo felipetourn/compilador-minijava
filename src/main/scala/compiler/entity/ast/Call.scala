@@ -18,7 +18,7 @@ trait Call extends ASTNode {
 
   protected def checkArgs(unit: UnitST): Unit = {
     args.zip(unit.parameters).foreach { (arg, param) =>
-      arg.checkAgainst(param.paramType, token)(found => s"incompatible types in argument ${param.name} of ${unit.name}: $found does not conform to ${param.paramType.displayName}")
+      arg.checkAgainst(param.paramType, token, narrowing = false)(found => s"incompatible types in argument ${param.name} of ${unit.name}: $found does not conform to ${param.paramType.displayName}")
     }
   }
 
