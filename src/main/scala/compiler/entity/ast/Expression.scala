@@ -6,6 +6,8 @@ import compiler.entity.symbolTable.*
 import compiler.entity.symbolTable.PrimitiveType.{booleanType, charType, intType}
 import compiler.semantic.{SemanticException, SymbolTable}
 
+type ConstantValue = Int | Float | Double | Boolean
+
 sealed abstract class Expression extends ASTNode {
   def check(): ExpressionType
 
@@ -17,7 +19,7 @@ sealed abstract class Expression extends ASTNode {
 
   def usesTarget: Boolean = needsTarget
 
-  def constantValue: Option[Int | Boolean] = None
+  def constantValue: Option[ConstantValue] = None
 
   protected def checkOperand(operand: Expression, expectedType: Type): Unit = {
     val operandType = operand.check()
@@ -38,8 +40,11 @@ sealed abstract class Expression extends ASTNode {
       throw new SemanticException(errorToken, mismatch(expressionType.displayName))
   }
 
-  private def narrowsToChar(expressionType: ExpressionType, target: Type): Boolean = {
-    target.sameType(charType) && expressionType.conformsTo(intType) && constantValue.exists {
+  private def narrowsToChar(expressionType: ExpressionType, target: Type): Boolean =
+    target.sameType(charType) && fitsInChar(expressionType)
+
+  private[ast] def fitsInChar(expressionType: ExpressionType): Boolean = {
+    expressionType.conformsTo(intType) && constantValue.exists {
       case n: Int => n >= 0 && n <= Char.MaxValue
       case _ => false
     }
@@ -198,13 +203,15 @@ case class PrimitiveLiteral(token: Token) extends Literal {
     }
   }
 
-  override def constantValue: Option[Int | Boolean] = {
+  override def constantValue: Option[ConstantValue] = {
     token.tokenType match {
       case INTEGER => token.lexeme.toIntOption
       case CHAR => token.value.slice(1, token.value.length - 1) match {
         case c if c.length == 1 => Some(c.head.toInt)
         case _ => None
       }
+      case FLOAT => Some(token.lexeme.toFloat)
+      case DOUBLE => Some(token.lexeme.toDouble)
       case KW_TRUE => Some(true)
       case KW_FALSE => Some(false)
       case _ => None
@@ -286,7 +293,7 @@ case class ParenthesizedExpression(token: Token, expression: Expression) extends
 
   override def needsTarget: Boolean = chain.isEmpty && expression.needsTarget
 
-  override def constantValue: Option[Int | Boolean] = if chain.isEmpty then expression.constantValue else None
+  override def constantValue: Option[ConstantValue] = if chain.isEmpty then expression.constantValue else None
 
   override def usesTarget: Boolean = chain.isEmpty && expression.usesTarget
 }
@@ -334,22 +341,8 @@ case class BinaryExpression(token: Token, left: CompoundExpression, right: Compo
     }
   }
 
-  override def constantValue: Option[Int | Boolean] = {
+  override def constantValue: Option[ConstantValue] = {
     (left.constantValue, right.constantValue) match {
-      case (Some(l: Int), Some(r: Int)) => token.tokenType match {
-        case PLUS => Some(l + r)
-        case MINUS => Some(l - r)
-        case TIMES => Some(l * r)
-        case DIVIDE if r != 0 => Some(l / r)
-        case MODULE if r != 0 => Some(l % r)
-        case LESS => Some(l < r)
-        case LESS_EQUAL => Some(l <= r)
-        case GREATER => Some(l > r)
-        case GREATER_EQUAL => Some(l >= r)
-        case EQUAL_EQUAL => Some(l == r)
-        case NOT_EQUAL => Some(l != r)
-        case _ => None
-      }
       case (Some(l: Boolean), Some(r: Boolean)) => token.tokenType match {
         case AND => Some(l && r)
         case OR => Some(l || r)
@@ -357,6 +350,64 @@ case class BinaryExpression(token: Token, left: CompoundExpression, right: Compo
         case NOT_EQUAL => Some(l != r)
         case _ => None
       }
+      case (Some(l), Some(r)) => (asDouble(l), asDouble(r)) match {
+        case (Some(x), Some(y)) => token.tokenType match {
+          case LESS => Some(x < y)
+          case LESS_EQUAL => Some(x <= y)
+          case GREATER => Some(x > y)
+          case GREATER_EQUAL => Some(x >= y)
+          case EQUAL_EQUAL => Some(x == y)
+          case NOT_EQUAL => Some(x != y)
+          case _ => arithmetic(l, r, x, y)
+        }
+        case _ => None
+      }
+      case _ => None
+    }
+  }
+
+  private def asDouble(value: ConstantValue): Option[Double] = {
+    value match {
+      case n: Int => Some(n.toDouble)
+      case f: Float => Some(f.toDouble)
+      case d: Double => Some(d)
+      case _: Boolean => None
+    }
+  }
+
+  private def arithmetic(l: ConstantValue, r: ConstantValue, x: Double, y: Double): Option[ConstantValue] = {
+    (l, r) match {
+      case (a: Int, b: Int) => token.tokenType match {
+        case PLUS => Some(a + b)
+        case MINUS => Some(a - b)
+        case TIMES => Some(a * b)
+        case DIVIDE if b != 0 => Some(a / b)
+        case MODULE if b != 0 => Some(a % b)
+        case _ => None
+      }
+      case (_: Double, _) | (_, _: Double) => floating(x, y)
+      case _ => floating(x.toFloat, y.toFloat)
+    }
+  }
+
+  private def floating(a: Double, b: Double): Option[ConstantValue] = {
+    token.tokenType match {
+      case PLUS => Some(a + b)
+      case MINUS => Some(a - b)
+      case TIMES => Some(a * b)
+      case DIVIDE => Some(a / b)
+      case MODULE => Some(a % b)
+      case _ => None
+    }
+  }
+
+  private def floating(a: Float, b: Float): Option[ConstantValue] = {
+    token.tokenType match {
+      case PLUS => Some(a + b)
+      case MINUS => Some(a - b)
+      case TIMES => Some(a * b)
+      case DIVIDE => Some(a / b)
+      case MODULE => Some(a % b)
       case _ => None
     }
   }
@@ -398,10 +449,13 @@ case class UnaryExpression(token: Token, operand: CompoundExpression) extends Co
     }
   }
 
-  override def constantValue: Option[Int | Boolean] = {
+  override def constantValue: Option[ConstantValue] = {
     (token.tokenType, operand.constantValue) match {
-      case (PLUS, Some(n: Int)) => Some(n)
+      case (PLUS, Some(_: Boolean)) => None
+      case (PLUS, value) => value
       case (MINUS, Some(n: Int)) => Some(-n)
+      case (MINUS, Some(f: Float)) => Some(-f)
+      case (MINUS, Some(d: Double)) => Some(-d)
       case (NOT, Some(b: Boolean)) => Some(!b)
       case _ => None
     }
@@ -436,7 +490,7 @@ case class ArrayCreation(token: Token, baseType: Type, sizes: List[Expression]) 
     SymbolTable.instance.checkType(baseType)
     sizes.foreach { s =>
       val sizeType = s.check()
-      if !sizeType.conformsTo(intType) then
+      if !sizeType.convertsTo(intType) then
         throw new SemanticException(token, s"array size must be int, but found ${sizeType.displayName}")
     }
     ArrayType.withDims(baseType, sizes.length)
@@ -474,6 +528,7 @@ case class TernaryExpression(token: Token, condition: Expression, thenExpression
       case (_: VoidType, _) | (_, _: VoidType) =>
         throw new SemanticException(token, "branches of ternary operator cannot be void")
       case (_: NullType, _: NullType) => thenType
+      case (t: PrimitiveType, e: PrimitiveType) if t.isNumeric && e.isNumeric => numericBranches(t, e)
       case (_, target: Type) if thenType.conformsTo(target) => target
       case (target: Type, _) if elseType.conformsTo(target) => target
       case _ =>
@@ -491,9 +546,16 @@ case class TernaryExpression(token: Token, condition: Expression, thenExpression
 
   override def needsTarget: Boolean = thenExpression.needsTarget || elseExpression.needsTarget
 
+  private def numericBranches(thenType: PrimitiveType, elseType: PrimitiveType): PrimitiveType = {
+    if thenType.sameType(elseType) then thenType
+    else if thenType.sameType(charType) && elseExpression.fitsInChar(elseType) then charType
+    else if elseType.sameType(charType) && thenExpression.fitsInChar(thenType) then charType
+    else PrimitiveType.promote(thenType, elseType)
+  }
+
   override def usesTarget: Boolean = thenExpression.usesTarget || elseExpression.usesTarget
 
-  override def constantValue: Option[Int | Boolean] = {
+  override def constantValue: Option[ConstantValue] = {
     (condition.constantValue, thenExpression.constantValue, elseExpression.constantValue) match {
       case (Some(c: Boolean), Some(t), Some(e)) => if c then Some(t) else Some(e)
       case _ => None

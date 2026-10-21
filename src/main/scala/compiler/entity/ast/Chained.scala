@@ -87,7 +87,7 @@ case class ArrayAccess(token: Token, index: Expression) extends Chained {
 
   override protected def checkLink(receiverType: ExpressionType): ExpressionType = {
     val indexType = index.check()
-    if !indexType.conformsTo(intType) then
+    if !indexType.convertsTo(intType) then
       throw new SemanticException(token, s"array index must be int, but found ${indexType.displayName}")
     receiverType match {
       case at: ArrayType =>
