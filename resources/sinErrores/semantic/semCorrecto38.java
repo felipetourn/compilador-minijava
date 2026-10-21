@@ -3,12 +3,12 @@
 
 class Padre {
     private int x;
-    private int calcular() { }
+    private int calcular() { return 0; }
     private void mostrar() { }
 }
 
 class Hijo extends Padre {
     boolean x;
-    char calcular() { }
+    char calcular() { return 'a'; }
     static void mostrar() { }
 }

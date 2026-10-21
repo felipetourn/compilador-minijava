@@ -26,5 +26,5 @@ class Caja<T> {
 
     private Caja(T[] varios, int n) { }
 
-    static <U> Caja<U> de(U u) { }
+    static <U> Caja<U> de(U u) { return null; }
 }

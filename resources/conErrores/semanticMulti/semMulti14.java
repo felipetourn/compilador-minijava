@@ -7,7 +7,7 @@ class Primera {
 }
 
 class Segunda {
-    <T> T m(T t) { }
+    <T> T m(T t) { return null; }
     void m(int n) { }
 }
 
@@ -16,7 +16,7 @@ interface Sigma {
 }
 
 class Tercera implements Sigma {
-    int o() { }
+    int o() { return 0; }
 }
 
 class Cuarta {
@@ -24,5 +24,5 @@ class Cuarta {
 }
 
 class Quinta extends Cuarta {
-    int p() { }
+    int p() { return 0; }
 }

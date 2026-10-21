@@ -7,6 +7,6 @@ class Caja<T> {
     T[][] matriz;
 
     Caja(T inicial, T[] resto) { }
-    T obtener() { }
+    T obtener() { return null; }
     void cargar(T valor, T[] valores) { }
 }

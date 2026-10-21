@@ -8,7 +8,7 @@ class System {
 }
 
 class Beta {
-    String toString() { }
+    String toString() { return null; }
 }
 
 class Gama extends Delta {

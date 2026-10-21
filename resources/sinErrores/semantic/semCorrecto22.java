@@ -10,7 +10,7 @@ interface Figura {
 class Cuadrado implements Figura {
     int lado;
 
-    int area() { }
-    int area(int escala) { }
+    int area() { return 0; }
+    int area(int escala) { return 0; }
     void escalar(int factor, boolean redondear) { }
 }

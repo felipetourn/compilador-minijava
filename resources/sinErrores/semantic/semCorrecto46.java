@@ -7,6 +7,6 @@ interface Contrato<T> {
 }
 
 class Alfa implements Contrato<String> {
-    String obtener() { }
+    String obtener() { return null; }
     void cargar(String valor) { }
 }

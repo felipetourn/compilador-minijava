@@ -5,13 +5,13 @@
 class Abuelo {
     void m() { }
     void m(int a) { }
-    int n() { }
+    int n() { return 0; }
     static void s() { }
 }
 
 class Padre extends Abuelo {
     void m() { }
-    int n() { }
+    int n() { return 0; }
     void o() { }
 }
 
@@ -22,7 +22,7 @@ class Nieto extends Padre {
 }
 
 class Bisnieto extends Nieto {
-    int n() { }
+    int n() { return 0; }
     void m() { }
 }
 

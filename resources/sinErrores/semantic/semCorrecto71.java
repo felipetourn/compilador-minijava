@@ -10,7 +10,7 @@ class Caja<T> {
 
     Caja(T inicial) { }
 
-    static <U> Caja<U> de(U u) { }
+    static <U> Caja<U> de(U u) { return null; }
 }
 
 interface Lector<T> {
@@ -26,7 +26,7 @@ interface Doble<T> extends Lector<T>, Escritor<Caja<T>> {
 }
 
 final class Libro implements Doble<String> {
-    String leer() { }
+    String leer() { return null; }
     void leer(int veces) { }
     void escribir(Caja<String> c) { }
 }
@@ -63,5 +63,5 @@ final class Terminal implements Escribible {
 
     void escribir() { }
     void escribir(int n) { }
-    String toString() { }
+    String toString() { return null; }
 }

@@ -6,7 +6,7 @@ class Alfa {
     Gama[] gamas;
 
     Alfa(Beta b) { }
-    Gama obtener(Beta[] bs) { }
+    Gama obtener(Beta[] bs) { return null; }
 }
 
 class Beta {

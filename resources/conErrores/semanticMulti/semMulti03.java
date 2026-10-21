@@ -12,6 +12,6 @@ class Alfa {
 }
 
 class Beta extends Alfa {
-    char m() { }
+    char m() { return 'a'; }
     boolean x;
 }

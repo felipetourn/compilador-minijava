@@ -17,13 +17,13 @@ class Hijo extends Padre {
     public void mostrar(int n) { }
     public void mostrar(String s, char c) { }
     static void crear(int n) { }
-    int valor() { }
+    int valor() { return 0; }
     void fuera() { }
-    String toString() { }
+    String toString() { return null; }
 }
 
 class Nieto extends Hijo {
-    String toString() { }
+    String toString() { return null; }
     void mostrar() { }
 }
 
@@ -32,5 +32,5 @@ interface Rotulo {
 }
 
 class Etiqueta implements Rotulo {
-    String toString() { }
+    String toString() { return null; }
 }

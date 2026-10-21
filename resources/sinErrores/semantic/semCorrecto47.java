@@ -6,5 +6,5 @@ interface Contrato<T> {
 }
 
 class Alfa<T> implements Contrato<T> {
-    T obtener() { }
+    T obtener() { return null; }
 }

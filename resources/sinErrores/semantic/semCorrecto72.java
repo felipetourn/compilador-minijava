@@ -14,11 +14,11 @@ class Alfa implements Iota {
     private int contador;
     private Alfa() { }
 
-    private static <T> T identidad(T t) { }
+    private static <T> T identidad(T t) { return null; }
 }
 
 class Hija extends Alfa {
     void ayuda() { }
-    int contador() { }
+    int contador() { return 0; }
     void m(String texto) { }
 }

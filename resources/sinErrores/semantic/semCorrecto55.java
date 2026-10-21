@@ -9,22 +9,22 @@ class Caja<T> {
 }
 
 class Envase<T> {
-    <T> T ocultar(T x) { }
-    <U> U mixto(U x, T y) { }
-    <U> Caja<T> anidado(Caja<U> c) { }
+    <T> T ocultar(T x) { return null; }
+    <U> U mixto(U x, T y) { return null; }
+    <U> Caja<T> anidado(Caja<U> c) { return null; }
     <E> void captura(E x, T y) { }
 }
 
 class Concreto extends Envase<Beta> {
-    <V> V ocultar(V x) { }
-    <W> W mixto(W x, Beta y) { }
-    <U> Caja<Beta> anidado(Caja<U> c) { }
+    <V> V ocultar(V x) { return null; }
+    <W> W mixto(W x, Beta y) { return null; }
+    <U> Caja<Beta> anidado(Caja<U> c) { return null; }
     <E> void captura(E x, Beta y) { }
 }
 
 class Generico<E> extends Envase<E> {
-    <V> V ocultar(V x) { }
-    <W> W mixto(W x, E y) { }
+    <V> V ocultar(V x) { return null; }
+    <W> W mixto(W x, E y) { return null; }
     <F> void captura(F x, E y) { }
 }
 
@@ -37,9 +37,9 @@ interface Proveedor<T> {
 }
 
 class ProveedorBeta implements Proveedor<Beta> {
-    <X> Beta dar(X u) { }
+    <X> Beta dar(X u) { return null; }
 }
 
 class ProveedorCaja<T> implements Proveedor<Caja<T>> {
-    <U> Caja<T> dar(U u) { }
+    <U> Caja<T> dar(U u) { return null; }
 }

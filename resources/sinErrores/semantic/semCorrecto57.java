@@ -11,8 +11,8 @@ interface Servicio {
 
 final class Hoja implements Servicio {
     final void m() { }
-    static final int s() { }
-    final static <T> T g(T x) { }
+    static final int s() { return 0; }
+    final static <T> T g(T x) { return null; }
     public final void servir() { }
     private final void q() { }
 }
@@ -34,7 +34,7 @@ final class Nieta extends Derivada {
 }
 
 class Caja<T> {
-    final T dar(T x) { }
+    final T dar(T x) { return null; }
 }
 
 final class CajaBeta extends Caja<Beta> {

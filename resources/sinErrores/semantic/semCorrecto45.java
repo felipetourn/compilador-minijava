@@ -6,5 +6,5 @@ class Padre {
 }
 
 class Hijo extends Padre {
-    int valor() { }
+    int valor() { return 0; }
 }

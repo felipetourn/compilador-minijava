@@ -7,7 +7,7 @@ class ExtiendeSistema extends System {
 
 class ExtiendeTexto extends String {
     String nombre;
-    String etiqueta() { }
+    String etiqueta() { return null; }
 }
 
 interface Muestra {
@@ -35,5 +35,5 @@ interface Almacen<T> {
 }
 
 class Deposito implements Almacen<String> {
-    String sacar(Object clave) { }
+    String sacar(Object clave) { return null; }
 }

@@ -10,6 +10,6 @@ class Alfa {
     System sistema;
 
     Alfa(String s, Object[] o) { }
-    String nombre(int a, char b, boolean c) { }
-    Object[] objetos() { }
+    String nombre(int a, char b, boolean c) { return null; }
+    Object[] objetos() { return null; }
 }

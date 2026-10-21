@@ -22,14 +22,14 @@ class Tablas {
 
     Tablas() { }
 
-    int[] devolver(int[] entrada, Alfa[] salida) { }
+    int[] devolver(int[] entrada, Alfa[] salida) { return null; }
 
-    Caja<String>[][] matriz(Caja<String>[] origen) { }
+    Caja<String>[][] matriz(Caja<String>[] origen) { return null; }
 }
 
 class Generica<T> {
     T[] datos;
     T[][] matriz;
-    T[] conTamano(int n) { }
+    T[] conTamano(int n) { return null; }
     Generica(T[] inicial) { }
 }

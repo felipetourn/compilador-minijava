@@ -9,7 +9,7 @@ interface Servicio {
 class Hoja implements Servicio {
     final void m() { }
     static final void s() { }
-    final static <T> T g(T x) { }
+    final static <T> T g(T x) { return null; }
     private final void p() { }
     public final void servir() { }
 }

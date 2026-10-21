@@ -3,7 +3,7 @@
 
 class Caja<T> {
     T contenido;
-    T obtener() { }
+    T obtener() { return null; }
 }
 
 class Hijo extends Caja {

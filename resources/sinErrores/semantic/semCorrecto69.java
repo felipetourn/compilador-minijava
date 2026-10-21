@@ -6,20 +6,20 @@ class Beta {
 }
 
 class Caja<T> {
-    T obtener() { }
-    T[] obtenerTodos() { }
+    T obtener() { return null; }
+    T[] obtenerTodos() { return null; }
     void guardar(T t) { }
 }
 
 class Anidado<T> extends Caja<Caja<T>> {
-    Caja<T> obtener() { }
-    Caja<T>[] obtenerTodos() { }
+    Caja<T> obtener() { return null; }
+    Caja<T>[] obtenerTodos() { return null; }
     void guardar(Caja<T> c) { }
 }
 
 class Concreto extends Anidado<Beta> {
-    Caja<Beta> obtener() { }
-    Caja<Beta>[] obtenerTodos() { }
+    Caja<Beta> obtener() { return null; }
+    Caja<Beta>[] obtenerTodos() { return null; }
     void guardar(Caja<Beta> c) { }
 }
 
@@ -31,5 +31,5 @@ interface LectorDeCaja<T> extends Lector<Caja<T>> {
 }
 
 class LectorBeta implements LectorDeCaja<Beta> {
-    Caja<Beta> leer() { }
+    Caja<Beta> leer() { return null; }
 }

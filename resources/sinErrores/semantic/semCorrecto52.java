@@ -32,18 +32,18 @@ interface Ambos extends Izq, Der {
 }
 
 class Todo implements Ambos {
-    int valor() { }
-    int izq() { }
-    int der() { }
+    int valor() { return 0; }
+    int izq() { return 0; }
+    int der() { return 0; }
 }
 
 interface Canal<T> extends Fuente<T>, Sumidero<Caja<T>> {
 }
 
 class Tubo implements Canal<Beta>, Base {
-    Beta dar() { }
+    Beta dar() { return null; }
     void tomar(Caja<Beta> x) { }
-    int valor() { }
+    int valor() { return 0; }
 }
 
 interface Texto {
@@ -51,7 +51,7 @@ interface Texto {
 }
 
 class Nombre implements Texto, Base {
-    int valor() { }
+    int valor() { return 0; }
 }
 
 interface Mismo {
@@ -59,7 +59,7 @@ interface Mismo {
 }
 
 class Doble implements Base, Mismo {
-    int valor() { }
+    int valor() { return 0; }
 }
 
 interface Generico<T> {
@@ -67,5 +67,5 @@ interface Generico<T> {
 }
 
 class Coincide implements Fuente<Beta>, Generico<Beta> {
-    Beta dar() { }
+    Beta dar() { return null; }
 }

@@ -2,7 +2,7 @@
 // Genericos anidados en todas las posiciones de una declaracion
 
 class Caja<T> {
-    T get() { }
+    T get() { return null; }
 }
 
 class Lista<T> {
@@ -21,8 +21,8 @@ class Deposito<T> {
     Caja<Lista<String>>[] varios;
 
     Deposito(Caja<Lista<T>> inicial) { }
-    Caja<Lista<T>> copiar(Lista<Caja<Lista<T>>>[][] otros) { }
-    static Caja<Lista<Beta>> crear() { }
+    Caja<Lista<T>> copiar(Lista<Caja<Lista<T>>>[][] otros) { return null; }
+    static Caja<Lista<Beta>> crear() { return null; }
 }
 
 interface Almacen<T> {

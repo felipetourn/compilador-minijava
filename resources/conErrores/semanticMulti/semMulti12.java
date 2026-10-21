@@ -23,6 +23,6 @@ class Hija extends Heredera {
 }
 
 class Otra implements Iota {
-    int m() { }
+    int m() { return 0; }
     void n() { }
 }

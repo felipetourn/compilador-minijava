@@ -4,13 +4,13 @@
 
 class Padre {
     void m() { }
-    int n(int x) { }
+    int n(int x) { return 0; }
     static void s() { }
 }
 
 class Hijo extends Padre {
-    int m() { }
-    int n(char x) { }
+    int m() { return 0; }
+    int n(char x) { return 0; }
     void s() { }
 }
 

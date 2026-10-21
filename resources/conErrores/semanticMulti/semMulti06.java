@@ -11,7 +11,7 @@ class Beta extends Alfa {
 }
 
 class Gama extends Alfa {
-    int m(int x) { }
+    int m(int x) { return 0; }
 }
 
 interface Ii extends Jj {

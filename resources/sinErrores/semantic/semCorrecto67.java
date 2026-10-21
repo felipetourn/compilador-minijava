@@ -10,9 +10,9 @@ interface Reloj {
 
 class Calendario implements Reloj {
     int ahora;
-    int ahora() { }
+    int ahora() { return 0; }
     void ahora(int valor) { }
-    <T> T primero(T[] datos) { }
+    <T> T primero(T[] datos) { return null; }
 }
 
 interface Marcable {
@@ -23,7 +23,7 @@ interface Rotulable extends Marcable {
 }
 
 class Hoja implements Rotulable, Marcable {
-    String texto() { }
+    String texto() { return null; }
 }
 
 interface Derechista {
@@ -35,14 +35,14 @@ interface Izquierdista {
 }
 
 class Doble implements Derechista, Izquierdista {
-    int lado() { }
+    int lado() { return 0; }
 }
 
 interface Anidada extends Reloj, Marcable {
 }
 
 class Completa implements Anidada {
-    int ahora() { }
+    int ahora() { return 0; }
     void ahora(int valor) { }
-    <T> T primero(T[] datos) { }
+    <T> T primero(T[] datos) { return null; }
 }

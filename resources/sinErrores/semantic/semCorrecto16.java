@@ -3,7 +3,7 @@
 
 class Alfa {
     void m() { }
-    int m(int a) { }
-    boolean m(int a, char b) { }
+    int m(int a) { return 0; }
+    boolean m(int a, char b) { return false; }
     static void m(int a, char b, boolean c) { }
 }

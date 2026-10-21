@@ -6,5 +6,5 @@ interface Iota {
 }
 
 class Alfa implements Iota {
-    Nada m() { }
+    Nada m() { return null; }
 }

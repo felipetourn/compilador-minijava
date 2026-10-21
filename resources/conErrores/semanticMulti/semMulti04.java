@@ -11,5 +11,5 @@ class Alfa {
 
 class Beta extends Alfa {
     void m(char b, char c) { }
-    int n(int x) { }
+    int n(int x) { return 0; }
 }

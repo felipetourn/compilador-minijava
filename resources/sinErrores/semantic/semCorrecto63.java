@@ -9,7 +9,7 @@ class Caja<T> {
     T contenido;
     Caja() { }
     Caja(T inicial) { }
-    static <U> Caja<U> de(U u) { }
+    static <U> Caja<U> de(U u) { return null; }
 }
 
 class Lista<T> {
@@ -20,12 +20,12 @@ class Bodega extends Caja<Caja<Lista<String>>> {
 }
 
 class Crudo extends Caja {
-    static <U> U crear(U u) { }
+    static <U> U crear(U u) { return null; }
 }
 
 class Concreto extends Caja<Entero> {
     Entero interno;
-    static Entero vacio() { }
+    static Entero vacio() { return null; }
 }
 
 interface Fuente<T> {
@@ -36,12 +36,12 @@ interface Anidada<T> extends Fuente<Caja<T>> {
 }
 
 class Emisor implements Anidada<Entero> {
-    Caja<Entero> obtener() { }
+    Caja<Entero> obtener() { return null; }
 }
 
 class Parametrizada<E> {
     E valor;
-    static <U> U identico(U u) { }
-    <U> U combinar(U u, E e) { }
-    static <U> U[] copiar(U[] datos) { }
+    static <U> U identico(U u) { return null; }
+    <U> U combinar(U u, E e) { return null; }
+    static <U> U[] copiar(U[] datos) { return null; }
 }
