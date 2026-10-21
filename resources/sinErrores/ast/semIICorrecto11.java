@@ -8,7 +8,7 @@ class A1 {
         if (b) ; else ;
         if (activo) { }
         while (c) { }
-        while (false) ;
+        if (false) ;
     }
 }
 

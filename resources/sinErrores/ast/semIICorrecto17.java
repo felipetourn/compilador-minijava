@@ -1,4 +1,4 @@
-// Return: con valor conforme (generico, this, null, String como Object, asignacion), return; en void y constructor, sin retorno total y con codigo inalcanzable
+// Return: con valor conforme (generico, this, null, String como Object, asignacion) y return; en void y constructor
 class Caja<T> {
     T contenido;
 
@@ -24,15 +24,6 @@ class A1 {
         return;
     }
 
-    int m2(boolean b)
-    {
-        if (b) return 1;
-    }
-
-    int m3()
-    {
-    }
-
     Object m4()
     {
         return "hola";
@@ -46,12 +37,6 @@ class A1 {
     int m6(int x)
     {
         return x = 3;
-    }
-
-    int m7()
-    {
-        return 1;
-        var numero = 2;
     }
 }
 

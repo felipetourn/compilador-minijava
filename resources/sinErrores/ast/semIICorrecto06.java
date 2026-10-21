@@ -3,7 +3,7 @@ class A1 {
     void m1(int p)
     {
         if (true) { int x; } else { int x; }
-        while (true) { var y = 1; }
+        while (p > 0) { var y = 1; }
         if (true) return;
         else if (false) ;
         else { A1 a; }
