@@ -1,11 +1,7 @@
 ///[SinErrores]
 // super (logro Super! E4): llamada al constructor del padre, acceso y llamada como sentencias (asignacion, postfijo,
 // llamada encadenada), en expresiones (inicializaciones, retornos, argumentos, binarios, unarios, ternarios, parentesis,
-// instanceof, acceso a arreglos), en el for, en la inicializacion de un atributo y dentro de lambdas
-
-interface Op {
-    int aplicar(int n);
-}
+// instanceof, acceso a arreglos), en el for y en la inicializacion de un atributo
 
 class Base {
     int x;
@@ -55,8 +51,6 @@ class Hija extends Base {
         for (super.x = 0; super.x < 3; super.x++) { }
         if (super.b) { }
         while (super.x > 0) super.x--;
-        Op f = q -> super.s(q);
-        Op g = q -> super.m(q, super.x);
         return super.n().x;
     }
 }

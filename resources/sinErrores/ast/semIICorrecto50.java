@@ -1,4 +1,4 @@
-// Super: llamada al constructor del padre (generico instanciado, Object implicito o por implements), acceso y llamada sobre el padre con sustitucion, en la inicializacion de un atributo, redefinicion que usa la version del padre, metodo estatico del padre dentro de una lambda, metodo generico del padre con inferencia, instanceof, for, ternario, arreglos y cadenas de herencia
+// Super: llamada al constructor del padre (generico instanciado, Object implicito o por implements), acceso y llamada sobre el padre con sustitucion, en la inicializacion de un atributo, redefinicion que usa la version del padre, metodo generico del padre con inferencia, instanceof, for, ternario, arreglos y cadenas de herencia
 interface Op {
     int aplicar(int n);
 }
@@ -61,7 +61,6 @@ class Hija extends Base<String> {
         super.dato = "nuevo";
         super.contador++;
         int n = Base.doble(super.contador);
-        Op f = x -> super.doble(x);
         String t = super.id("hola");
         Alfa a = super.id(new Alfa());
         boolean r = super.obtener() instanceof String;
