@@ -25,6 +25,13 @@ sealed abstract class Expression extends ASTNode {
       throw new SemanticException(token, s"operator ${token.lexeme} expects ${expectedType.displayName}, but found ${operandType.displayName}")
   }
 
+  protected def numericType(operandType: ExpressionType): PrimitiveType = {
+    operandType match {
+      case pt: PrimitiveType if pt.isNumeric => pt
+      case _ => throw new SemanticException(token, s"operator ${token.lexeme} expects a numeric type, but found ${operandType.displayName}")
+    }
+  }
+
   def checkAgainst(target: Type, errorToken: Token, narrowing: Boolean = true)(mismatch: String => String): Unit = {
     val expressionType = check()
     if !expressionType.convertsTo(target) && !(narrowing && narrowsToChar(expressionType, target)) then
@@ -288,12 +295,13 @@ case class BinaryExpression(token: Token, left: CompoundExpression, right: Compo
   override def check(): ExpressionType = {
     token.tokenType match {
       case PLUS | MINUS | TIMES | DIVIDE | MODULE =>
-        checkOperand(left, intType)
-        checkOperand(right, intType)
-        intType
+        val leftType = left.check()
+        val rightType = right.check()
+        if token.tokenType == PLUS && (isString(leftType) || isString(rightType)) then concatenation(leftType, rightType)
+        else PrimitiveType.promote(numericType(leftType), numericType(rightType))
       case LESS | LESS_EQUAL | GREATER | GREATER_EQUAL =>
-        checkOperand(left, intType)
-        checkOperand(right, intType)
+        numericType(left.check())
+        numericType(right.check())
         booleanType
       case AND | OR =>
         checkOperand(left, booleanType)
@@ -304,12 +312,25 @@ case class BinaryExpression(token: Token, left: CompoundExpression, right: Compo
         val rightType = right.check()
         (leftType, rightType) match {
           case (_: NullType, _: NullType) => booleanType
+          case (lt: PrimitiveType, rt: PrimitiveType) if lt.isNumeric && rt.isNumeric => booleanType
           case (lt: Type, rt) if rt.conformsTo(lt) => booleanType
           case (lt, rt: Type) if lt.conformsTo(rt) => booleanType
           case _ =>
             throw new SemanticException(token, s"operator ${token.lexeme} cannot compare ${leftType.displayName} and ${rightType.displayName}")
         }
       case _ => throw new IllegalStateException(s"unexpected binary operator ${token.tokenType}")
+    }
+  }
+
+  private def isString(operandType: ExpressionType): Boolean = operandType match {
+    case t: Type => t.sameType(ReferenceType.stringType)
+    case _ => false
+  }
+
+  private def concatenation(leftType: ExpressionType, rightType: ExpressionType): Type = {
+    List(leftType, rightType).find(t => !t.conformsTo(ReferenceType.stringType) && !t.conformsTo(intType) && !t.conformsTo(charType)) match {
+      case Some(other) => throw new SemanticException(token, s"operator + cannot concatenate a String and ${other.displayName}")
+      case None => ReferenceType.stringType
     }
   }
 
@@ -369,9 +390,7 @@ case class InstanceOf(token: Token, left: CompoundExpression, typeToken: Token) 
 case class UnaryExpression(token: Token, operand: CompoundExpression) extends CompoundExpression {
   override def check(): ExpressionType = {
     token.tokenType match {
-      case PLUS | MINUS =>
-        checkOperand(operand, intType)
-        intType
+      case PLUS | MINUS => PrimitiveType.promote(numericType(operand.check()), intType)
       case NOT =>
         checkOperand(operand, booleanType)
         booleanType
@@ -391,9 +410,9 @@ case class UnaryExpression(token: Token, operand: CompoundExpression) extends Co
 
 case class PostfixExpression(token: Token, operand: Primary) extends CompoundExpression {
   override def check(): ExpressionType = {
-    checkOperand(operand, intType)
+    val operandType = numericType(operand.check())
     if !operand.isAssignable then throw new SemanticException(token, s"operator ${token.lexeme} requires an assignable operand")
-    intType
+    operandType
   }
 
   override def isCall: Boolean = true
