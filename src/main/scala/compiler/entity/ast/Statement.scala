@@ -61,6 +61,25 @@ case class CallStatement(token: Token, expression: Expression) extends Statement
   }
 }
 
+case class SuperConstructorCall(token: Token, args: List[Expression]) extends Statement with Call with SuperReference {
+  override def superToken: Token = token
+
+  override def check(): Unit = {
+    SymbolTable.instance.currentUnit match {
+      case c: ConstructorST if c.body.exists(_.statements.headOption.exists(_ eq this)) =>
+        val parent = superclass()
+        val parentType = superclassType(parent)
+        parentType.findConstructor(args.length) match {
+          case None => throw new SemanticException(token, s"constructor ${parentType.name} with ${args.length} parameters is not declared")
+          case Some(cst) if !SymbolTable.instance.isAccessible(parentType, cst.visibility) =>
+            throw new SemanticException(token, s"constructor ${parentType.name} with ${args.length} parameters has private access in ${parentType.name}")
+          case Some(cst) => checkArgs(cst.instantiateConstructor(parentType.substitutionFor(parentType, parent)))
+        }
+      case _ => throw new SemanticException(token, "call to super must be the first statement in a constructor")
+    }
+  }
+}
+
 case class Declarator(token: Token, initialization: Option[Expression]) extends ASTNode
 
 sealed abstract class LocalDeclaration extends Statement {

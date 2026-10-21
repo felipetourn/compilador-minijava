@@ -138,4 +138,10 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
       .flatMap(p => p.attributes.get(name).filterNot(_.isInheritable).orElse(p.findPrivateAttribute(name))).headOption
 
   def findConstructor(arity: Int): Option[ConstructorST] = constructors.get(arity)
+
+  def superclass: ReferenceType = inheritance match {
+    case Extends(parent) => parent
+    case Implements(_) => ReferenceType.objectType
+    case Root => throw new IllegalStateException(s"class $name has no superclass")
+  }
 }

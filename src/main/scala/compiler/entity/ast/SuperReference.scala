@@ -15,4 +15,11 @@ trait SuperReference extends ASTNode {
       case other => throw new IllegalStateException(s"super used in interface ${other.name}")
     }
   }
+
+  protected def superclassType(parent: ReferenceType): ClassST = {
+    SymbolTable.instance.findType(parent.name) match {
+      case Some(c: ClassST) => c
+      case _ => throw new SemanticException(superToken, s"super cannot be used because ${parent.name} is not a valid superclass of ${SymbolTable.instance.currentType.name}")
+    }
+  }
 }

@@ -122,6 +122,39 @@ case class StaticMethodCall(token: Token, classToken: Token, args: List[Expressi
   }
 }
 
+case class SuperAccess(token: Token, superToken: Token) extends Primary with SuperReference {
+
+  override protected def isPrimaryAssignable: Boolean = true
+
+  override protected def checkPrimary(): ExpressionType = {
+    val parent = superclass()
+    superclassType(parent)
+    if SymbolTable.instance.inLambda then throw new SemanticException(token, s"attribute ${token.lexeme} cannot be used in a lambda")
+    else ChainedVar(token).check(parent)
+  }
+}
+
+case class SuperMethodCall(token: Token, superToken: Token, args: List[Expression]) extends Primary with Call with SuperReference {
+
+  override protected def isPrimaryCall: Boolean = true
+
+  override protected def checkPrimary(): ExpressionType = {
+    val parent = superclass()
+    val parentType = superclassType(parent)
+    parentType.findMethod(token.lexeme, args.length) match {
+      case None => parentType.findPrivateMethod(token.lexeme, args.length) match {
+        case Some(m) => throw new SemanticException(token, s"method ${token.lexeme} with ${args.length} parameters has private access in ${m.declaredIn.name}")
+        case None => throw new SemanticException(token, s"method ${token.lexeme} with ${args.length} parameters is not declared in ${parentType.name}")
+      }
+      case Some(m) if !SymbolTable.instance.isAccessible(m.declaredIn, m.visibility) =>
+        throw new SemanticException(token, s"method ${token.lexeme} with ${args.length} parameters has private access in ${m.declaredIn.name}")
+      case Some(m) if SymbolTable.instance.inLambda && !m.isStatic =>
+        throw new SemanticException(token, s"instance method ${m.name} cannot be called in a lambda")
+      case Some(m) => checkMethodCall(m.instantiateMethod(parentType.substitutionFor(parentType, parent)))
+    }
+  }
+}
+
 case class ConstructorCall(createdType: ReferenceType, args: List[Expression]) extends Primary with ObjectCreation {
 
   override def token: Token = createdType.token
