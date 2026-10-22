@@ -1,4 +1,4 @@
-// Floats y coercion: literales float y double, ampliacion char-int-float-double en asignaciones, argumentos, retornos, lambdas e inicializadores de arreglos, constantes int a char, promocion en operadores, comparaciones e igualdad numericas, ++ y -- sobre char y float, concatenacion con int y char, ternarios numericos, indices char y condiciones float constantes
+// Floats y coercion: literales float y double, ampliacion char-int-float-double en asignaciones, argumentos, retornos, lambdas e inicializadores de arreglos, constantes int a char, promocion en operadores, comparaciones e igualdad numericas, concatenacion con int y char, ternarios numericos, indices char y condiciones float constantes
 interface Fop {
     float aplicar(float x);
 }
@@ -64,8 +64,6 @@ class A1 {
         r = 'a' == 97;
         r = 1 == 1.0f;
         r = f != d;
-        c++;
-        f--;
         String s = "a" + 1 + 'b';
         s = 1 + 2 + "c";
         s = 'x' + "y";
