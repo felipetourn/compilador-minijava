@@ -199,6 +199,8 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
       throw new SemanticException(own.token, s"static method ${own.name} in $name cannot redefine instance method ${own.name} inherited from ${parent.name}")
     else if !own.canRedefine(inherited) then
       throw new SemanticException(own.token, s"method ${own.name} in $name does not match the signature of method ${own.name} inherited from ${parent.name}")
+    else if own.visibility == Visibility.Private then
+      throw new SemanticException(own.token, s"method ${own.name} in $name cannot reduce the visibility of method ${own.name} inherited from ${parent.name}")
   }
 
   private[compiler] def substitutionFor(definedType: DefinedTypeST, reference: ReferenceType): Option[(String, Type)] =

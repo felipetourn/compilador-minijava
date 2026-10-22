@@ -89,7 +89,7 @@ case class SuperConstructorCall(token: Token, args: List[Expression]) extends St
           case None => throw new SemanticException(token, s"constructor ${parentType.name} with ${args.length} parameters is not declared")
           case Some(cst) if !SymbolTable.instance.isAccessible(parentType, cst.visibility) =>
             throw new SemanticException(token, s"constructor ${parentType.name} with ${args.length} parameters has private access in ${parentType.name}")
-          case Some(cst) => checkArgs(cst.instantiateConstructor(parentType.substitutionFor(parentType, parent)))
+          case Some(cst) => SymbolTable.instance.checkSuperArguments(checkArgs(cst.instantiateConstructor(parentType.substitutionFor(parentType, parent))))
         }
       case _ => throw new SemanticException(token, "call to super must be the first statement in a constructor")
     }

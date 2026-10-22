@@ -1,7 +1,7 @@
 package compiler.entity.symbolTable
 
 import compiler.entity.Token
-import compiler.semantic.SemanticException
+import compiler.semantic.{SemanticException, SymbolTable}
 
 class InterfaceST(token: Token) extends DefinedTypeST(token) {
   var ancestors: List[ReferenceType] = List.empty[ReferenceType]
@@ -21,4 +21,9 @@ class InterfaceST(token: Token) extends DefinedTypeST(token) {
     }
     checkNotCircular()
   }
+
+  override def findMethod(name: String, arity: Int): Option[MethodST] =
+    super.findMethod(name, arity).orElse(
+      SymbolTable.instance.findType("Object").flatMap(_.findMethod(name, arity)).filterNot(_.isStatic)
+    )
 }

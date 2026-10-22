@@ -21,6 +21,7 @@ class SymbolTable {
   private val localScopes = mutable.Stack.empty[mutable.LinkedHashMap[String, LocalVariableST]]
   private val lambdaScopes = mutable.Stack.empty[mutable.LinkedHashMap[String, LocalVariableST]]
   private var forwardAttributes: Set[String] = Set.empty[String]
+  private var superArguments: Boolean = false
   var currentType: DefinedTypeST = uninitialized
   var currentUnit: UnitST = uninitialized
 
@@ -189,7 +190,7 @@ class SymbolTable {
 
   def iteratedType(t: ExpressionType): Option[Type] = {
     t match {
-      case rt: ReferenceType if rt.name == "MiniIterable" => Some(rt.genericArg.getOrElse(ReferenceType.objectType))
+      case rt: ReferenceType if rt.name == "MiniIterable" => rt.genericArg.orElse(findType(rt.name).flatMap(_.genericParam).map(GenericType(_)))
       case rt: ReferenceType =>
         findType(rt.name).filter(_.isValid).flatMap { definedType =>
           definedType.instantiatedSupertypes(rt).view.flatMap(iteratedType).headOption
@@ -243,6 +244,17 @@ class SymbolTable {
   def isCaptured(name: String): Boolean = inLambda && !lambdaScopes.top.contains(name)
 
   def isForwardReference(name: String): Boolean = forwardAttributes.contains(name)
+
+  def checkSuperArguments(check: => Unit): Unit = {
+    superArguments = true
+    try {
+      check
+    } finally {
+      superArguments = false
+    }
+  }
+
+  def inSuperArguments: Boolean = superArguments
 }
 
 object SymbolTable {

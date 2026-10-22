@@ -95,6 +95,7 @@ case class StringLiteral(token: Token) extends Primary {
 case class ThisLiteral(token: Token) extends Primary {
   override protected def checkPrimary(): ExpressionType = {
     if SymbolTable.instance.currentUnit.isStatic then throw new SemanticException(token, "this cannot be used in a static method")
+    else if SymbolTable.instance.inSuperArguments then throw new SemanticException(token, "this cannot be used in the arguments of the call to super")
     else ReferenceType(SymbolTable.instance.currentType.token, SymbolTable.instance.currentType.genericParam.map(GenericType(_)))
   }
 }
@@ -110,6 +111,8 @@ case class MethodCall(token: Token, args: List[Expression]) extends Primary with
           throw new SemanticException(token, s"instance method ${m.name} cannot be called from a static method")
         else if SymbolTable.instance.inLambda && !m.isStatic then
           throw new SemanticException(token, s"instance method ${m.name} cannot be called in a lambda")
+        else if SymbolTable.instance.inSuperArguments && !m.isStatic then
+          throw new SemanticException(token, s"instance method ${m.name} cannot be called in the arguments of the call to super")
         else checkMethodCall(m)
       case None => SymbolTable.instance.currentType.findPrivateMethod(token.lexeme, args.length) match {
         case Some(pm) => throw new SemanticException(token, s"method ${token.lexeme} with ${args.length} parameters has private access in ${pm.declaredIn.name}")
@@ -242,6 +245,8 @@ case class VarAccess(token: Token) extends Primary {
         throw new SemanticException(token, s"attribute ${token.lexeme} cannot be used in a static method")
       case Some(_: AttributeST) if SymbolTable.instance.inLambda =>
         throw new SemanticException(token, s"attribute ${token.lexeme} cannot be used in a lambda")
+      case Some(_: AttributeST) if SymbolTable.instance.inSuperArguments =>
+        throw new SemanticException(token, s"attribute ${token.lexeme} cannot be used in the arguments of the call to super")
       case Some(_) if SymbolTable.instance.isCaptured(token.lexeme) =>
         throw new SemanticException(token, s"variable ${token.lexeme} cannot be captured by a lambda")
       case Some(v) => v.variableType
@@ -464,9 +469,9 @@ case class UnaryExpression(token: Token, operand: CompoundExpression) extends Co
 
 case class PostfixExpression(token: Token, operand: Primary) extends CompoundExpression {
   override def check(): ExpressionType = {
-    val operandType = numericType(operand.check())
+    checkOperand(operand, intType)
     if !operand.isAssignable then throw new SemanticException(token, s"operator ${token.lexeme} requires an assignable operand")
-    operandType
+    intType
   }
 
   override def isCall: Boolean = true
