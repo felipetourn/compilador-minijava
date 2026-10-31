@@ -5,7 +5,7 @@ import compiler.entity.TokenType.*
 import compiler.entity.symbolTable.*
 import compiler.entity.symbolTable.PrimitiveType.{booleanType, charType, intType}
 import compiler.generation.Instruction
-import compiler.generation.Instruction.{CALL, PUSH, PUSH_LABEL, RMEM}
+import compiler.generation.Instruction.{LOAD, PUSH}
 import compiler.semantic.{SemanticException, SymbolTable}
 
 type ConstantValue = Int | Float | Double | Boolean
@@ -133,9 +133,10 @@ case class MethodCall(token: Token, args: List[Expression]) extends Primary with
 
   override protected def generatePrimary(): List[Instruction] = {
     calledUnit match {
-      case Some(m: MethodST) if m.isStatic =>
-        (if m.returnsValue then List(RMEM(1)) else List.empty) ++ args.flatMap(_.generate()) ++ List(PUSH_LABEL(m.label), CALL)
-      case _ => throw new IllegalStateException(s"generation of instance call ${token.lexeme} is not implemented")
+      case Some(m: MethodST) =>
+        if m.isStatic then generateStaticCall(m)
+        else LOAD(3) :: generateInstanceCall(m, m.isInheritable)
+      case _ => throw new IllegalStateException(s"call to ${token.lexeme} was not resolved")
     }
   }
 }
@@ -160,6 +161,13 @@ case class StaticMethodCall(token: Token, classToken: Token, args: List[Expressi
             if !m.isStatic then throw new SemanticException(token, s"instance method ${m.name} cannot be called through class ${classToken.lexeme}")
             else checkMethodCall(m)
         }
+    }
+  }
+
+  override protected def generatePrimary(): List[Instruction] = {
+    calledUnit match {
+      case Some(m: MethodST) => generateStaticCall(m)
+      case _ => throw new IllegalStateException(s"call to ${token.lexeme} was not resolved")
     }
   }
 }
@@ -190,6 +198,13 @@ case class SuperMethodCall(token: Token, superToken: Token, args: List[Expressio
       case Some(m) if !SymbolTable.instance.isAccessible(m.declaredIn, m.visibility) =>
         throw new SemanticException(token, s"method ${token.lexeme} with ${args.length} parameters has private access in ${m.declaredIn.name}")
       case Some(m) => checkMethodCall(m.instantiateMethod(parentType.substitutionFor(parentType, parent)))
+    }
+  }
+
+  override protected def generatePrimary(): List[Instruction] = {
+    calledUnit match {
+      case Some(m: MethodST) => LOAD(3) :: generateInstanceCall(m, false)
+      case _ => throw new IllegalStateException(s"call to ${token.lexeme} was not resolved")
     }
   }
 }

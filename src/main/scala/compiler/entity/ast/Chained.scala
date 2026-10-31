@@ -4,6 +4,7 @@ import compiler.entity.Token
 import compiler.entity.symbolTable.*
 import compiler.entity.symbolTable.PrimitiveType.intType
 import compiler.generation.Instruction
+import compiler.generation.Instruction.POP
 import compiler.semantic.{SemanticException, SymbolTable}
 
 sealed abstract class Chained extends ASTNode, Chainable {
@@ -88,6 +89,15 @@ case class ChainedMethod(token: Token, args: List[Expression]) extends Chained w
   override protected def isLinkAssignable: Boolean = false
 
   override protected def isLinkCall: Boolean = true
+
+  override protected def generateLink(): List[Instruction] = {
+    calledUnit match {
+      case Some(m: MethodST) =>
+        if m.isStatic then POP :: generateStaticCall(m)
+        else generateInstanceCall(m, m.isInheritable)
+      case _ => throw new IllegalStateException(s"call to ${token.lexeme} was not resolved")
+    }
+  }
 }
 
 case class ArrayAccess(token: Token, index: Expression) extends Chained {

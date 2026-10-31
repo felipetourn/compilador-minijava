@@ -1,6 +1,8 @@
 package compiler.entity.ast
 
 import compiler.entity.symbolTable.*
+import compiler.generation.Instruction
+import compiler.generation.Instruction.{CALL, DUP, LOADREF, PUSH_LABEL, RMEM, SWAP}
 import compiler.semantic.{SemanticException, SymbolTable}
 
 import scala.annotation.tailrec
@@ -107,4 +109,13 @@ trait Call extends ASTNode {
 
   private def incompatibleBounds(t1: Type, t2: Type): SemanticException =
     new SemanticException(token, s"cannot infer the type argument of ${token.lexeme}: ${t1.displayName} and ${t2.displayName} are incompatible")
+
+  protected def generateStaticCall(m: MethodST): List[Instruction] =
+    (if m.returnsValue then List(RMEM(1)) else List.empty) ++ args.flatMap(_.generate()) ++ List(PUSH_LABEL(m.label), CALL)
+
+  protected def generateInstanceCall(m: MethodST, dynamic: Boolean): List[Instruction] = {
+    val resultCell = if m.returnsValue then List(RMEM(1), SWAP) else List.empty
+    val invocation = if dynamic then List(DUP, LOADREF(0), LOADREF(m.offset), CALL) else List(PUSH_LABEL(m.label), CALL)
+    resultCell ++ args.flatMap(_.generate() :+ SWAP) ++ invocation
+  }
 }
