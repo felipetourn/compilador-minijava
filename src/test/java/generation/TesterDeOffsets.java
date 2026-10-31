@@ -1,13 +1,21 @@
 package generation;
 
 import compiler.Main;
+import compiler.entity.Token;
+import compiler.entity.ast.Chainable;
+import compiler.entity.ast.Declarator;
+import compiler.entity.ast.ForEach;
+import compiler.entity.ast.VarAccess;
+import compiler.entity.ast.VarLocalDeclaration;
 import compiler.entity.symbolTable.AttributeST;
 import compiler.entity.symbolTable.ClassST;
 import compiler.entity.symbolTable.ConstructorST;
 import compiler.entity.symbolTable.DefinedTypeST;
+import compiler.entity.symbolTable.LocalVariableST;
 import compiler.entity.symbolTable.MethodST;
 import compiler.entity.symbolTable.ParameterST;
 import compiler.entity.symbolTable.UnitST;
+import compiler.entity.symbolTable.VariableST;
 import compiler.semantic.SymbolTable;
 import org.hamcrest.CoreMatchers;
 import org.junit.After;
@@ -17,10 +25,12 @@ import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
 import org.junit.runners.Parameterized.Parameters;
 import scala.Option;
+import scala.Product;
 import scala.jdk.javaapi.CollectionConverters;
 
 import java.io.*;
 import java.util.ArrayList;
+import java.util.List;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertEquals;
@@ -88,8 +98,13 @@ public class TesterDeOffsets {
         for(String expected: getExpectedValues(path)){
             String[] parts = expected.split("=");
             String key = parts[0].trim();
-            int expectedValue = Integer.parseInt(parts[1].trim());
-            assertEquals("Valor incorrecto de " + key + " en: " + path, expectedValue, actualValue(key));
+            if(key.contains("@")){
+                assertEquals("Variable incorrecta en " + key + " en: " + path, parts[1].trim(), actualVariable(key));
+            }
+            else{
+                int expectedValue = Integer.parseInt(parts[1].trim());
+                assertEquals("Valor incorrecto de " + key + " en: " + path, expectedValue, actualValue(key));
+            }
         }
     }
 
@@ -124,6 +139,66 @@ public class TesterDeOffsets {
             fail("No existe el atributo " + key);
         }
         return attribute.get().offset();
+    }
+
+    String actualVariable(String key) {
+        String[] parts = key.split("@");
+        String[] unit = parts[0].split("\\.");
+        String[] target = parts[1].split(":");
+        UnitST unitST = findUnit(findClass(unit[0]), unit[1], key);
+        List<String> found = new ArrayList<>();
+        collectVariables(unitST.body().get(), target[0], Integer.parseInt(target[1]), found);
+        if(found.isEmpty()){
+            fail("No hay declaraciones ni usos de " + key);
+        }
+        for(String f: found){
+            if(!f.equals(found.get(0))){
+                fail("Las ocurrencias de " + key + " resuelven a variables distintas: " + found);
+            }
+        }
+        return found.get(0);
+    }
+
+    void collectVariables(Object node, String name, int line, List<String> found) {
+        if(node instanceof VarAccess v && matches(v.token(), name, line)){
+            found.add(describe(v.variable()));
+        }
+        if(node instanceof VarLocalDeclaration v && matches(v.id(), name, line)){
+            found.add(describe(v.localVariable()));
+        }
+        if(node instanceof Declarator d && matches(d.token(), name, line)){
+            found.add(describe(d.localVariable()));
+        }
+        if(node instanceof ForEach f && matches(f.id(), name, line)){
+            found.add(describe(f.localVariable()));
+        }
+        if(node instanceof Chainable c){
+            collectVariables(c.chain(), name, line, found);
+        }
+        if(node instanceof Product p && !(node instanceof Token)){
+            scala.collection.Iterator<Object> children = p.productIterator();
+            while(children.hasNext()){
+                collectVariables(children.next(), name, line, found);
+            }
+        }
+    }
+
+    boolean matches(Token token, String name, int line) {
+        return token.lexeme().equals(name) && token.line() == line;
+    }
+
+    String describe(Option<? extends VariableST> variable) {
+        if(variable.isEmpty()){
+            return "sin resolver";
+        }
+        VariableST v = variable.get();
+        if(v instanceof AttributeST a){
+            return "A" + a.offset();
+        }
+        if(v instanceof ParameterST p){
+            return "P" + p.offset();
+        }
+        return "L" + ((LocalVariableST) v).offset();
     }
 
     UnitST findUnit(ClassST classST, String unit, String key) {
