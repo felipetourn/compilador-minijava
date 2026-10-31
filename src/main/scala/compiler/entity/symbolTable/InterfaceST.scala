@@ -1,6 +1,7 @@
 package compiler.entity.symbolTable
 
 import compiler.entity.Token
+import compiler.generation.Instruction
 import compiler.semantic.{SemanticException, SymbolTable}
 
 class InterfaceST(token: Token) extends DefinedTypeST(token) {
@@ -28,4 +29,6 @@ class InterfaceST(token: Token) extends DefinedTypeST(token) {
     )
 
   override def assignOffsets(): Unit = {}
+
+  override def generate(): List[Instruction] = List.empty
 }

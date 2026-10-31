@@ -268,7 +268,8 @@ class SymbolTable {
   def generate(): List[Instruction] = {
     val main = types.values.view.flatMap(_.findMethod("main", 0)).find(_.isStatic)
       .getOrElse(throw new IllegalStateException("program has no static method main"))
-    List(CODE, PUSH_LABEL(HeapRoutines.initLabel), CALL, PUSH_LABEL(main.label), CALL, HALT) ++ HeapRoutines.instructions
+    List(CODE, PUSH_LABEL(HeapRoutines.initLabel), CALL, PUSH_LABEL(main.label), CALL, HALT) ++ HeapRoutines.instructions ++
+      types.values.flatMap(_.generate())
   }
 }
 

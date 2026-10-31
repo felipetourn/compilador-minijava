@@ -3,6 +3,8 @@ package compiler.entity.symbolTable
 import compiler.entity.Token
 import compiler.entity.symbolTable.Inheritance.*
 import compiler.entity.symbolTable.Visibility.Public
+import compiler.generation.Instruction
+import compiler.generation.Instruction.{CODE, DATA, DW}
 import compiler.semantic.{SemanticException, SymbolTable}
 
 import scala.collection.mutable
@@ -176,5 +178,10 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
       methodCount = parentMethodCount + newMethods.length
       declaredUnits.foreach(_.assignOffsets())
     }
+  }
+
+  override def generate(): List[Instruction] = {
+    val labels = allMethods.filter(m => !m.isStatic && m.isInheritable).toList.sortBy(_.offset).map(_.label)
+    List(DATA, DW(vtLabel, labels), CODE) ++ declaredUnits.flatMap(_.generate())
   }
 }

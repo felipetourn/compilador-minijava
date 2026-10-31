@@ -1,6 +1,7 @@
 package compiler.entity.symbolTable
 
 import compiler.entity.Token
+import compiler.generation.Instruction
 import compiler.semantic.{SemanticException, SymbolTable}
 
 import scala.annotation.tailrec
@@ -321,4 +322,6 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
   }
 
   def assignOffsets(): Unit
+
+  def generate(): List[Instruction]
 }

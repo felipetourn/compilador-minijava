@@ -20,7 +20,7 @@ class MethodST(
 
   def key: (String, Int) = (name, arity)
 
-  def label: String = s"lblMet${name}_$arity@${declaredIn.name}"
+  override def label: String = s"lblMet${name}_$arity@${declaredIn.name}"
 
   override def declaredTypes: List[ReturnType] = returnType :: super.declaredTypes
 

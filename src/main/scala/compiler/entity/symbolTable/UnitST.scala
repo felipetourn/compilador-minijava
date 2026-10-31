@@ -2,6 +2,8 @@ package compiler.entity.symbolTable
 
 import compiler.entity.Token
 import compiler.entity.ast.Block
+import compiler.generation.Instruction
+import compiler.generation.Instruction.{LABEL, LOADFP, LOADSP, RET, STOREFP}
 import compiler.semantic.SemanticException
 
 abstract class UnitST(
@@ -32,4 +34,11 @@ abstract class UnitST(
     val base = if isStatic then 3 else 4
     parameters.zipWithIndex.foreach((p, i) => p.offset = arity + base - (i + 1))
   }
+
+  def label: String
+
+  def returnSequence: List[Instruction] = List(STOREFP, RET(if isStatic then arity else arity + 1))
+
+  def generate(): List[Instruction] =
+    List(LABEL(label), LOADFP, LOADSP, STOREFP) ++ returnSequence
 }
