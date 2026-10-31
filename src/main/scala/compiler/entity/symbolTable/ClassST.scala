@@ -141,6 +141,8 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
 
   def findConstructor(arity: Int): Option[ConstructorST] = constructors.get(arity)
 
+  def vtLabel: String = s"lblVT$name"
+
   def superclass: ReferenceType = inheritance match {
     case Extends(parent) => parent
     case Implements(_) => ReferenceType.objectType

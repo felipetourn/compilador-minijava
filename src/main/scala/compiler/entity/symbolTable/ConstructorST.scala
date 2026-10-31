@@ -7,6 +7,8 @@ class ConstructorST(
                      parameters: List[ParameterST],
                      visibility: Visibility
                    ) extends UnitST(token, parameters, visibility) {
+  def label: String = s"lblConstructor_$arity@$name"
+
   def instantiateConstructor(substitution: Option[(String, Type)]): ConstructorST = {
     substitution match {
       case Some((param, arg)) =>

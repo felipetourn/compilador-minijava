@@ -9,6 +9,7 @@ import sourcemanager.DetailedEfficientSourceManager
 
 import java.io.PrintStream
 import java.nio.charset.StandardCharsets
+import java.nio.file.{Files, Path}
 
 object Main:
   def main(args: Array[String]): Unit =
@@ -18,8 +19,8 @@ object Main:
     val printAST = args.contains("-ast")
     val files = args.filterNot(_.startsWith("-"))
 
-    if files.length != 1 then
-      System.out.println("Use: java -jar Compilador.jar [-l | -ast] <source-file>")
+    if files.length != 1 && files.length != 2 then
+      System.out.println("Use: java -jar Compilador.jar [-l | -ast] <source-file> [<output-file>]")
       return
 
     try
@@ -27,13 +28,13 @@ object Main:
       manager.open(files(0))
       val lexer = Lexer(manager)
       if onlyLexer then callLexer(lexer)
-      else callParser(lexer, printAST)
+      else callParser(lexer, printAST, files.lift(1))
     catch
       case e: LexicalException => reportLexer(e)
       case e: java.io.FileNotFoundException => System.out.println(s"Can't open file: ${files(0)}")
       case e: java.io.IOException => System.out.println(s"Can't read: ${e.getMessage}")
 
-  private def callParser(lexer: Lexer, printAST: Boolean): Unit =
+  private def callParser(lexer: Lexer, printAST: Boolean, outputFile: Option[String]): Unit =
     SymbolTable.reset()
     val parser = Parser(lexer)
     try
@@ -48,6 +49,7 @@ object Main:
       if errors.isEmpty && SymbolTable.instance.detectedErrors.isEmpty then
         if printAST then reportAST()
         SymbolTable.instance.assignOffsets()
+        outputFile.foreach(f => Files.writeString(Path.of(f), SymbolTable.instance.generate().map(_.asm).mkString("\n")))
         System.out.println("Compilacion exitosa")
         System.out.println("[SinErrores]")
     catch case e: SemanticException =>
