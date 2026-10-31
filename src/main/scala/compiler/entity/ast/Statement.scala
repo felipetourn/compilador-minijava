@@ -101,7 +101,9 @@ case class SuperConstructorCall(token: Token, args: List[Expression]) extends St
   }
 }
 
-case class Declarator(token: Token, initialization: Option[Expression]) extends ASTNode
+case class Declarator(token: Token, initialization: Option[Expression]) extends ASTNode {
+  private[ast] var localVariable: Option[LocalVariableST] = None
+}
 
 sealed abstract class LocalDeclaration extends Statement {
   def declarators: List[Declarator]
@@ -111,13 +113,18 @@ sealed abstract class LocalDeclaration extends Statement {
 }
 
 case class VarLocalDeclaration(token: Token, id: Token, initialization: Expression) extends LocalDeclaration {
+  private[ast] var localVariable: Option[LocalVariableST] = None
+
   def declarators: List[Declarator] = List(Declarator(id, Some(initialization)))
 
   override def check(): Unit = {
     initialization.check() match {
       case _: NullType => throw new SemanticException(id, s"cannot infer the type of ${id.lexeme} from null")
       case _: VoidType => throw new SemanticException(id, s"cannot infer the type of ${id.lexeme} from a void expression")
-      case t: Type => SymbolTable.instance.declareLocalVariable(new LocalVariableST(id, t))
+      case t: Type =>
+        val local = new LocalVariableST(id, t)
+        SymbolTable.instance.declareLocalVariable(local)
+        localVariable = Some(local)
     }
   }
 }
@@ -131,7 +138,9 @@ case class TypedLocalDeclaration(token: Token, declaredType: Type, declarators: 
           e.checkAgainst(declaredType, d.token)(found => s"incompatible types in initialization of ${d.token.lexeme}: $found does not conform to ${declaredType.displayName}")
         }
       }
-      SymbolTable.instance.attempt(SymbolTable.instance.declareLocalVariable(new LocalVariableST(d.token, declaredType)))
+      val local = new LocalVariableST(d.token, declaredType)
+      SymbolTable.instance.attempt(SymbolTable.instance.declareLocalVariable(local))
+      d.localVariable = Some(local)
     }
   }
 }
@@ -190,6 +199,7 @@ case class ClassicFor(token: Token, initialization: Option[Statement], condition
 
 case class ForEach(token: Token, declaredType: Option[Type], id: Token, iterable: Expression, body: Statement) extends ForStatement {
   private[ast] var declaredLocals: Int = 0
+  private[ast] var localVariable: Option[LocalVariableST] = None
 
   override def check(): Unit = {
     val iterableType = iterable.check()
@@ -211,6 +221,8 @@ case class ForEach(token: Token, declaredType: Option[Type], id: Token, iterable
           throw new SemanticException(id, s"incompatible types in for: element type ${elementType.displayName} does not conform to ${t.displayName}")
         t
     }
-    SymbolTable.instance.declareLocalVariable(new LocalVariableST(id, variableType))
+    val local = new LocalVariableST(id, variableType)
+    SymbolTable.instance.declareLocalVariable(local)
+    localVariable = Some(local)
   }
 }

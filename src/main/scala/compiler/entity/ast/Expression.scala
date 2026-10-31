@@ -233,6 +233,8 @@ case class NullLiteral(token: Token) extends Literal {
 }
 
 case class VarAccess(token: Token) extends Primary {
+  private[ast] var variable: Option[VariableST] = None
+
   override protected def checkPrimary(): ExpressionType = {
     SymbolTable.instance.findVariable(token.lexeme) match {
       case None => SymbolTable.instance.currentType.findPrivateAttribute(token.lexeme) match {
@@ -249,7 +251,9 @@ case class VarAccess(token: Token) extends Primary {
         throw new SemanticException(token, s"attribute ${token.lexeme} cannot be used in the arguments of the call to super")
       case Some(_) if SymbolTable.instance.isCaptured(token.lexeme) =>
         throw new SemanticException(token, s"variable ${token.lexeme} cannot be captured by a lambda")
-      case Some(v) => v.variableType
+      case Some(v) =>
+        variable = Some(v)
+        v.variableType
     }
   }
 
