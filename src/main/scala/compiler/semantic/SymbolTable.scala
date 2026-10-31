@@ -118,15 +118,20 @@ class SymbolTable {
   def openScope(): Unit =
     localScopes.push(mutable.LinkedHashMap.empty[String, LocalVariableST])
 
-  def closeScope(): Unit =
-    localScopes.pop()
+  def closeScope(): Int =
+    localScopes.pop().size
+
+  def localVariablesAlive: Int = localScopes.map(_.size).sum
 
   def declareLocalVariable(local: LocalVariableST): Unit = {
     if localScopes.exists(scope => scope.contains(local.name))
     then throw new SemanticException(local.token, s"local variable ${local.name} is already declared")
     else if currentUnit.parameters.exists(p => p.name == local.name)
     then throw new SemanticException(local.token, s"local variable ${local.name} is already declared as a parameter")
-    else localScopes.top(local.name) = local
+    else {
+      local.offset = -localVariablesAlive
+      localScopes.top(local.name) = local
+    }
   }
 
   def findVariable(name: String): Option[VariableST] = {

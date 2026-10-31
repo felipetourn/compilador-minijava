@@ -163,8 +163,10 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
       declaredAttributes.zipWithIndex.foreach((a, i) => a.offset = parentAttributeCount + i + 1)
       attributeCount = parentAttributeCount + declaredAttributes.length
       val dynamicMethods = allMethods.filter(m => m.declaredIn == this && !m.isStatic && m.isInheritable).toList
+
       def redefinedMethod(m: MethodST): Option[MethodST] =
         parent.flatMap(_.findMethod(m.name, m.arity)).filter(pm => !pm.isStatic && pm.isInheritable)
+
       val (redefinitions, newMethods) = dynamicMethods.partition(m => redefinedMethod(m).isDefined)
       redefinitions.foreach(m => redefinedMethod(m).foreach(pm => m.offset = pm.offset))
       val parentMethodCount = parent.map(_.methodCount).getOrElse(0)

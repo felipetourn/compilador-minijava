@@ -7,4 +7,5 @@ class LocalVariableST(
                        val variableType: Type
                      ) extends VariableST {
 
+  var offset: Int = 0
 }

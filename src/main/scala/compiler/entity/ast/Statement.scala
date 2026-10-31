@@ -22,6 +22,8 @@ sealed abstract class Statement extends ASTNode {
 }
 
 case class Block(token: Token, statements: List[Statement], closeToken: Token) extends Statement {
+  private[ast] var declaredLocals: Int = 0
+
   override def check(): Unit = {
     SymbolTable.instance.openScope()
     val unreachableStatement = firstUnreachable
@@ -29,7 +31,7 @@ case class Block(token: Token, statements: List[Statement], closeToken: Token) e
       if unreachableStatement.exists(_ eq s) then SymbolTable.instance.logError(unreachable(s))
       SymbolTable.instance.attempt(s.check())
     }
-    SymbolTable.instance.closeScope()
+    declaredLocals = SymbolTable.instance.closeScope()
   }
 
   override def completesNormally: Boolean = statements.forall(_.completesNormally)
@@ -43,7 +45,10 @@ case class EmptyStatement(token: Token) extends Statement {
 }
 
 case class ReturnStatement(token: Token, expression: Option[Expression]) extends Statement {
+  private[ast] var aliveLocals: Int = 0
+
   override def check(): Unit = {
+    aliveLocals = SymbolTable.instance.localVariablesAlive
     (SymbolTable.instance.currentUnit, expression) match {
       case (c: ConstructorST, Some(_)) => throw new SemanticException(token, s"constructor ${c.name} cannot return a value")
       case (_: ConstructorST, None) => ()
@@ -156,6 +161,8 @@ sealed abstract class ForStatement extends Statement {
 }
 
 case class ClassicFor(token: Token, initialization: Option[Statement], condition: Option[Expression], update: Option[Expression], body: Statement) extends ForStatement {
+  private[ast] var declaredLocals: Int = 0
+
   override def check(): Unit = {
     SymbolTable.instance.openScope()
     initialization.foreach(i => SymbolTable.instance.attempt(checkInitialization(i)))
@@ -163,7 +170,7 @@ case class ClassicFor(token: Token, initialization: Option[Statement], condition
     update.foreach(u => SymbolTable.instance.attempt(checkUpdate(u)))
     if condition.exists(_.constantValue.contains(false)) then SymbolTable.instance.logError(unreachable(body))
     SymbolTable.instance.attempt(body.checkAsBody())
-    SymbolTable.instance.closeScope()
+    declaredLocals = SymbolTable.instance.closeScope()
   }
 
   override def completesNormally: Boolean = condition.exists(c => !c.constantValue.contains(true))
@@ -182,6 +189,8 @@ case class ClassicFor(token: Token, initialization: Option[Statement], condition
 }
 
 case class ForEach(token: Token, declaredType: Option[Type], id: Token, iterable: Expression, body: Statement) extends ForStatement {
+  private[ast] var declaredLocals: Int = 0
+
   override def check(): Unit = {
     val iterableType = iterable.check()
     val elementType = SymbolTable.instance.iteratedType(iterableType).getOrElse(
@@ -190,7 +199,7 @@ case class ForEach(token: Token, declaredType: Option[Type], id: Token, iterable
     SymbolTable.instance.openScope()
     SymbolTable.instance.attempt(declareVariable(elementType))
     SymbolTable.instance.attempt(body.checkAsBody())
-    SymbolTable.instance.closeScope()
+    declaredLocals = SymbolTable.instance.closeScope()
   }
 
   private def declareVariable(elementType: Type): Unit = {
