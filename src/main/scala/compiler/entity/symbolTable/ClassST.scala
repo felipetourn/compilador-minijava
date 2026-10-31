@@ -170,6 +170,7 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
       val parentMethodCount = parent.map(_.methodCount).getOrElse(0)
       newMethods.zipWithIndex.foreach((m, i) => m.offset = parentMethodCount + i)
       methodCount = parentMethodCount + newMethods.length
+      declaredUnits.foreach(_.assignOffsets())
     }
   }
 }

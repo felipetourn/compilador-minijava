@@ -27,4 +27,9 @@ abstract class UnitST(
         visited + p.name
     }
   }
+
+  def assignOffsets(): Unit = {
+    val base = if isStatic then 3 else 4
+    parameters.zipWithIndex.foreach((p, i) => p.offset = arity + base - (i + 1))
+  }
 }

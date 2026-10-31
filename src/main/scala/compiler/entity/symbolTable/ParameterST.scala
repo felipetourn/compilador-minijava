@@ -7,5 +7,7 @@ class ParameterST(
                    val paramType: Type
                  ) extends VariableST {
 
+  var offset: Int = 0
+
   override def variableType: Type = paramType
 }
