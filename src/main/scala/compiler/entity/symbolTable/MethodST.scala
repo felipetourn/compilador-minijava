@@ -2,6 +2,7 @@ package compiler.entity.symbolTable
 
 import compiler.entity.Token
 import compiler.entity.symbolTable.Visibility.Public
+import compiler.generation.{Instruction, PredefinedRoutines}
 import compiler.semantic.SemanticException
 
 class MethodST(
@@ -21,6 +22,8 @@ class MethodST(
   def key: (String, Int) = (name, arity)
 
   override def label: String = s"lblMet${name}_$arity@${declaredIn.name}"
+
+  override protected def predefinedBody: List[Instruction] = PredefinedRoutines.bodies.getOrElse((declaredIn.name, name), List.empty)
 
   override def declaredTypes: List[ReturnType] = returnType :: super.declaredTypes
 

@@ -39,6 +39,8 @@ abstract class UnitST(
 
   def returnSequence: List[Instruction] = List(STOREFP, RET(if isStatic then arity else arity + 1))
 
+  protected def predefinedBody: List[Instruction] = List.empty
+
   def generate(): List[Instruction] =
-    List(LABEL(label), LOADFP, LOADSP, STOREFP) ++ returnSequence
+    List(LABEL(label), LOADFP, LOADSP, STOREFP) ++ predefinedBody ++ returnSequence
 }
