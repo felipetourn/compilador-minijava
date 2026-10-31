@@ -3,6 +3,7 @@ package compiler.entity.ast
 import compiler.entity.Token
 import compiler.entity.symbolTable.*
 import compiler.entity.symbolTable.PrimitiveType.intType
+import compiler.generation.Instruction
 import compiler.semantic.{SemanticException, SymbolTable}
 
 sealed abstract class Chained extends ASTNode, Chainable {
@@ -19,6 +20,12 @@ sealed abstract class Chained extends ASTNode, Chainable {
   protected def isLinkCall: Boolean
 
   final def isCall: Boolean = decidedByChain(isLinkCall, _.isCall)
+
+  final def generate(): List[Instruction] =
+    generateLink() ++ chain.toList.flatMap(_.generate())
+
+  protected def generateLink(): List[Instruction] =
+    throw new IllegalStateException(s"generation of ${getClass.getSimpleName} is not implemented")
 }
 
 case class ChainedVar(token: Token) extends Chained {

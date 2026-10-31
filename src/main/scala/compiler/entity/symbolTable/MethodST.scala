@@ -21,6 +21,11 @@ class MethodST(
 
   def key: (String, Int) = (name, arity)
 
+  def returnsValue: Boolean = returnType match {
+    case _: VoidType => false
+    case _: Type => true
+  }
+
   override def label: String = s"lblMet${name}_$arity@${declaredIn.name}"
 
   override protected def predefinedBody: List[Instruction] = PredefinedRoutines.bodies.getOrElse((declaredIn.name, name), List.empty)

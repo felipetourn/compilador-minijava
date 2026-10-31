@@ -42,5 +42,5 @@ abstract class UnitST(
   protected def predefinedBody: List[Instruction] = List.empty
 
   def generate(): List[Instruction] =
-    List(LABEL(label), LOADFP, LOADSP, STOREFP) ++ predefinedBody ++ returnSequence
+    List(LABEL(label), LOADFP, LOADSP, STOREFP) ++ body.map(_.generate()).getOrElse(predefinedBody) ++ returnSequence
 }

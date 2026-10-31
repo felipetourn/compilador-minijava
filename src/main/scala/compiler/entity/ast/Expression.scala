@@ -4,6 +4,8 @@ import compiler.entity.Token
 import compiler.entity.TokenType.*
 import compiler.entity.symbolTable.*
 import compiler.entity.symbolTable.PrimitiveType.{booleanType, charType, intType}
+import compiler.generation.Instruction
+import compiler.generation.Instruction.{CALL, PUSH, PUSH_LABEL, RMEM}
 import compiler.semantic.{SemanticException, SymbolTable}
 
 type ConstantValue = Int | Float | Double | Boolean
@@ -49,6 +51,8 @@ sealed abstract class Expression extends ASTNode {
       case _ => false
     }
   }
+
+  def generate(): List[Instruction] = throw new IllegalStateException(s"generation of ${getClass.getSimpleName} is not implemented")
 }
 
 sealed abstract class CompoundExpression extends Expression
@@ -67,6 +71,12 @@ sealed abstract class Primary extends Operand, Chainable {
   protected def isPrimaryAssignable: Boolean = false
 
   protected def isPrimaryCall: Boolean = false
+
+  final override def generate(): List[Instruction] =
+    generatePrimary() ++ chain.toList.flatMap(_.generate())
+
+  protected def generatePrimary(): List[Instruction] =
+    throw new IllegalStateException(s"generation of ${getClass.getSimpleName} is not implemented")
 
   override def isAssignable: Boolean = decidedByChain(isPrimaryAssignable, _.isAssignable)
 
@@ -118,6 +128,14 @@ case class MethodCall(token: Token, args: List[Expression]) extends Primary with
         case Some(pm) => throw new SemanticException(token, s"method ${token.lexeme} with ${args.length} parameters has private access in ${pm.declaredIn.name}")
         case None => throw new SemanticException(token, s"method ${token.lexeme} with ${args.length} parameters is not declared in ${SymbolTable.instance.currentType.name}")
       }
+    }
+  }
+
+  override protected def generatePrimary(): List[Instruction] = {
+    calledUnit match {
+      case Some(m: MethodST) if m.isStatic =>
+        (if m.returnsValue then List(RMEM(1)) else List.empty) ++ args.flatMap(_.generate()) ++ List(PUSH_LABEL(m.label), CALL)
+      case _ => throw new IllegalStateException(s"generation of instance call ${token.lexeme} is not implemented")
     }
   }
 }
@@ -225,6 +243,14 @@ case class PrimitiveLiteral(token: Token) extends Literal {
     if value.isInfinite then throw new SemanticException(token, "floating-point number too large")
     if value == 0 && token.lexeme.takeWhile(c => c != 'e' && c != 'E').exists(c => c >= '1' && c <= '9') then
       throw new SemanticException(token, "floating-point number too small")
+  }
+
+  override def generate(): List[Instruction] = {
+    constantValue match {
+      case Some(n: Int) => List(PUSH(n))
+      case Some(b: Boolean) => List(PUSH(if b then 1 else 0))
+      case _ => throw new IllegalStateException(s"generation of literal ${token.lexeme} is not implemented")
+    }
   }
 }
 

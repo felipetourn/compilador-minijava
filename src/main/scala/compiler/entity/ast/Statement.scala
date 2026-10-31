@@ -2,6 +2,8 @@ package compiler.entity.ast
 
 import compiler.entity.Token
 import compiler.entity.symbolTable.*
+import compiler.generation.Instruction
+import compiler.generation.Instruction.{FMEM, POP}
 import compiler.semantic.{SemanticException, SymbolTable}
 
 sealed abstract class Statement extends ASTNode {
@@ -19,6 +21,8 @@ sealed abstract class Statement extends ASTNode {
     if !conditionType.conformsTo(PrimitiveType.booleanType) then
       throw new SemanticException(token, s"condition of ${token.lexeme} must be boolean, but found ${conditionType.displayName}")
   }
+
+  def generate(): List[Instruction] = throw new IllegalStateException(s"generation of ${getClass.getSimpleName} is not implemented")
 }
 
 case class Block(token: Token, statements: List[Statement], closeToken: Token) extends Statement {
@@ -38,6 +42,9 @@ case class Block(token: Token, statements: List[Statement], closeToken: Token) e
 
   private def firstUnreachable: Option[Statement] =
     statements.zip(statements.scanLeft(true)(_ && _.completesNormally)).collectFirst { case (s, false) => s }
+
+  override def generate(): List[Instruction] =
+    statements.flatMap(_.generate()) :+ FMEM(declaredLocals)
 }
 
 case class EmptyStatement(token: Token) extends Statement {
@@ -79,6 +86,23 @@ case class CallStatement(token: Token, expression: Expression) extends Statement
     expression.check()
     if !expression.isCall then
       throw new SemanticException(token, "only method calls, object creations and ++/-- can be used as statements")
+  }
+
+  private def leavesValue: Boolean =
+    expression match {
+      case p: Primary => p.lastInChain match {
+        case c: Call => c.calledUnit match {
+          case Some(m: MethodST) => m.returnsValue
+          case _ => true
+        }
+        case _ => true
+      }
+      case _ => true
+    }
+
+  override def generate(): List[Instruction] = {
+    val code = expression.generate()
+    if leavesValue then code :+ POP else code
   }
 }
 
