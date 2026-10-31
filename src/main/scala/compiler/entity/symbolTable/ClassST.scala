@@ -16,6 +16,7 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
   private val discardedAttributes = mutable.Set.empty[String]
   private var declaresConstructor: Boolean = false
   var attributeCount: Int = 0
+  var methodCount: Int = 0
 
   override def directSupertypes: List[ReferenceType] = inheritance match {
     case Extends(parent) => List(parent)
@@ -149,17 +150,26 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
   override def assignOffsets(): Unit = {
     if !declaredOffsets then {
       declaredOffsets = true
-      val parentCount = inheritance match {
-        case Root => 0
+      val parent = inheritance match {
+        case Root => None
         case _ => SymbolTable.instance.findType(superclass.name) match {
-          case Some(parent: ClassST) =>
-            parent.assignOffsets()
-            parent.attributeCount
+          case Some(p: ClassST) =>
+            p.assignOffsets()
+            Some(p)
           case _ => throw new IllegalStateException(s"superclass ${superclass.name} of class $name is not a class")
         }
       }
-      declaredAttributes.zipWithIndex.foreach((a, i) => a.offset = parentCount + i + 1)
-      attributeCount = parentCount + declaredAttributes.length
+      val parentAttributeCount = parent.map(_.attributeCount).getOrElse(0)
+      declaredAttributes.zipWithIndex.foreach((a, i) => a.offset = parentAttributeCount + i + 1)
+      attributeCount = parentAttributeCount + declaredAttributes.length
+      val dynamicMethods = allMethods.filter(m => m.declaredIn == this && !m.isStatic && m.isInheritable).toList
+      def redefinedMethod(m: MethodST): Option[MethodST] =
+        parent.flatMap(_.findMethod(m.name, m.arity)).filter(pm => !pm.isStatic && pm.isInheritable)
+      val (redefinitions, newMethods) = dynamicMethods.partition(m => redefinedMethod(m).isDefined)
+      redefinitions.foreach(m => redefinedMethod(m).foreach(pm => m.offset = pm.offset))
+      val parentMethodCount = parent.map(_.methodCount).getOrElse(0)
+      newMethods.zipWithIndex.foreach((m, i) => m.offset = parentMethodCount + i)
+      methodCount = parentMethodCount + newMethods.length
     }
   }
 }
