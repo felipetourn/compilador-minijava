@@ -255,6 +255,8 @@ class SymbolTable {
   }
 
   def inSuperArguments: Boolean = superArguments
+
+  def assignOffsets(): Unit = types.values.foreach(t => t.assignOffsets())
 }
 
 object SymbolTable {

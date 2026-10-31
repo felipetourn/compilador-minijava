@@ -15,6 +15,7 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
   private val rejectedConstructors = mutable.Set.empty[Int]
   private val discardedAttributes = mutable.Set.empty[String]
   private var declaresConstructor: Boolean = false
+  var attributeCount: Int = 0
 
   override def directSupertypes: List[ReferenceType] = inheritance match {
     case Extends(parent) => List(parent)
@@ -143,5 +144,22 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
     case Extends(parent) => parent
     case Implements(_) => ReferenceType.objectType
     case Root => throw new IllegalStateException(s"class $name has no superclass")
+  }
+
+  override def assignOffsets(): Unit = {
+    if !declaredOffsets then {
+      declaredOffsets = true
+      val parentCount = inheritance match {
+        case Root => 0
+        case _ => SymbolTable.instance.findType(superclass.name) match {
+          case Some(parent: ClassST) =>
+            parent.assignOffsets()
+            parent.attributeCount
+          case _ => throw new IllegalStateException(s"superclass ${superclass.name} of class $name is not a class")
+        }
+      }
+      declaredAttributes.zipWithIndex.foreach((a, i) => a.offset = parentCount + i + 1)
+      attributeCount = parentCount + declaredAttributes.length
+    }
   }
 }

@@ -16,6 +16,7 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
   private var consolidated: Boolean = false
   private var valid: Boolean = true
   private var inCycle: Boolean = false
+  protected var declaredOffsets: Boolean = false
 
   def parentReferences: List[ReferenceType]
 
@@ -318,4 +319,6 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
       else SymbolTable.instance.allTypes.filter(t => t.directSupertypes.exists(_.name == name)).toList
     subtypes.filter(_.isValid)
   }
+
+  def assignOffsets(): Unit
 }

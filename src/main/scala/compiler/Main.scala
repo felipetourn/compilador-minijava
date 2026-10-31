@@ -47,6 +47,7 @@ object Main:
       reportSemantic(SymbolTable.instance.detectedErrors)
       if errors.isEmpty && SymbolTable.instance.detectedErrors.isEmpty then
         if printAST then reportAST()
+        SymbolTable.instance.assignOffsets()
         System.out.println("Compilacion exitosa")
         System.out.println("[SinErrores]")
     catch case e: SemanticException =>
