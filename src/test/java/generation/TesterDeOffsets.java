@@ -4,6 +4,7 @@ import compiler.Main;
 import compiler.entity.symbolTable.AttributeST;
 import compiler.entity.symbolTable.ClassST;
 import compiler.entity.symbolTable.DefinedTypeST;
+import compiler.entity.symbolTable.MethodST;
 import compiler.semantic.SymbolTable;
 import org.hamcrest.CoreMatchers;
 import org.junit.After;
@@ -89,10 +90,21 @@ public class TesterDeOffsets {
     }
 
     int actualValue(String key) {
+        if(key.endsWith("#")){
+            return findClass(key.substring(0, key.length() - 1)).methodCount();
+        }
         String[] parts = key.split("\\.");
         ClassST classST = findClass(parts[0]);
         if(parts.length == 1){
             return classST.attributeCount();
+        }
+        if(parts[1].contains("/")){
+            String[] method = parts[1].split("/");
+            Option<MethodST> methodST = classST.findMethod(method[0], Integer.parseInt(method[1]));
+            if(methodST.isEmpty()){
+                fail("No existe el metodo " + key);
+            }
+            return methodST.get().offset();
         }
         Option<AttributeST> attribute = classST.findAttribute(parts[1]);
         if(attribute.isEmpty()){
