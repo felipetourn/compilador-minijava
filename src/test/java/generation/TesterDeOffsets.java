@@ -3,8 +3,11 @@ package generation;
 import compiler.Main;
 import compiler.entity.symbolTable.AttributeST;
 import compiler.entity.symbolTable.ClassST;
+import compiler.entity.symbolTable.ConstructorST;
 import compiler.entity.symbolTable.DefinedTypeST;
 import compiler.entity.symbolTable.MethodST;
+import compiler.entity.symbolTable.ParameterST;
+import compiler.entity.symbolTable.UnitST;
 import compiler.semantic.SymbolTable;
 import org.hamcrest.CoreMatchers;
 import org.junit.After;
@@ -14,6 +17,7 @@ import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
 import org.junit.runners.Parameterized.Parameters;
 import scala.Option;
+import scala.jdk.javaapi.CollectionConverters;
 
 import java.io.*;
 import java.util.ArrayList;
@@ -98,6 +102,15 @@ public class TesterDeOffsets {
         if(parts.length == 1){
             return classST.attributeCount();
         }
+        if(parts.length == 3){
+            UnitST unitST = findUnit(classST, parts[1], key);
+            for(ParameterST p: CollectionConverters.asJava(unitST.parameters())){
+                if(p.name().equals(parts[2])){
+                    return p.offset();
+                }
+            }
+            fail("No existe el parametro " + key);
+        }
         if(parts[1].contains("/")){
             String[] method = parts[1].split("/");
             Option<MethodST> methodST = classST.findMethod(method[0], Integer.parseInt(method[1]));
@@ -111,6 +124,23 @@ public class TesterDeOffsets {
             fail("No existe el atributo " + key);
         }
         return attribute.get().offset();
+    }
+
+    UnitST findUnit(ClassST classST, String unit, String key) {
+        String[] parts = unit.split("/");
+        int arity = Integer.parseInt(parts[1]);
+        if(parts[0].equals(classST.name())){
+            Option<ConstructorST> constructor = classST.findConstructor(arity);
+            if(constructor.isEmpty()){
+                fail("No existe el constructor " + key);
+            }
+            return constructor.get();
+        }
+        Option<MethodST> method = classST.findMethod(parts[0], arity);
+        if(method.isEmpty()){
+            fail("No existe el metodo " + key);
+        }
+        return method.get();
     }
 
     ClassST findClass(String name) {
