@@ -15,8 +15,10 @@ trait Call extends ASTNode {
   def args: List[Expression]
 
   private[ast] var destinationType: Option[Type] = None
+  private[ast] var calledUnit: Option[UnitST] = None
 
   protected def checkArgs(unit: UnitST): Unit = {
+    calledUnit = Some(unit)
     args.zip(unit.parameters).foreach { (arg, param) =>
       arg.checkAgainst(param.paramType, token, narrowing = false)(found => s"incompatible types in argument ${param.name} of ${unit.name}: $found does not conform to ${param.paramType.displayName}")
     }
