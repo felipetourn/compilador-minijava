@@ -1,0 +1,125 @@
+package generation;
+
+import compiler.Main;
+import compiler.entity.symbolTable.AttributeST;
+import compiler.entity.symbolTable.ClassST;
+import compiler.entity.symbolTable.DefinedTypeST;
+import compiler.semantic.SymbolTable;
+import org.hamcrest.CoreMatchers;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.junit.runners.Parameterized;
+import org.junit.runners.Parameterized.Parameters;
+import scala.Option;
+
+import java.io.*;
+import java.util.ArrayList;
+
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.fail;
+
+
+@RunWith(Parameterized.class)
+public class TesterDeOffsets {
+
+    private static final String msgExito = "[SinErrores]";
+    private static final String testFilesDirectoryPath = "resources/sinErrores/offsets/";
+
+    private static final Main init = null;
+
+    private final ByteArrayOutputStream outContent = new ByteArrayOutputStream();
+    private final PrintStream originalOut = System.out;
+
+
+    @Before
+    public  void setUpClass() {
+        System.setOut(new PrintStream(outContent));
+    }
+
+    @After
+    public  void tearDownClass() {
+        System.setOut(originalOut);
+    }
+
+    @Parameters(name = "{0}")
+    public static Iterable<? extends Object> data() {
+        File folder = new File(testFilesDirectoryPath);
+        ArrayList<String> names = new ArrayList();
+        for(File f: folder.listFiles()){
+            names.add(f.getName());
+        }
+        names.sort(String::compareTo);
+        return names;
+
+    }
+
+    private String input;
+
+    public TesterDeOffsets(String input){
+        this.input = input;
+    }
+
+
+
+    @Test
+    public void testIterado() {
+        probarOffsets(input);
+    }
+
+
+    void probarOffsets(String name){
+        String path = testFilesDirectoryPath+name;
+        String[] args = {path};
+        init.main(args);
+
+        System.setOut(originalOut);
+        System.out.println(outContent.toString());
+
+        assertThat("Mensaje Incorrecto en: " + path,  outContent.toString(), CoreMatchers.containsString(msgExito));
+
+        for(String expected: getExpectedValues(path)){
+            String[] parts = expected.split("=");
+            String key = parts[0].trim();
+            int expectedValue = Integer.parseInt(parts[1].trim());
+            assertEquals("Valor incorrecto de " + key + " en: " + path, expectedValue, actualValue(key));
+        }
+    }
+
+    int actualValue(String key) {
+        String[] parts = key.split("\\.");
+        ClassST classST = findClass(parts[0]);
+        if(parts.length == 1){
+            return classST.attributeCount();
+        }
+        Option<AttributeST> attribute = classST.findAttribute(parts[1]);
+        if(attribute.isEmpty()){
+            fail("No existe el atributo " + key);
+        }
+        return attribute.get().offset();
+    }
+
+    ClassST findClass(String name) {
+        Option<DefinedTypeST> definedType = SymbolTable.instance().findType(name);
+        if(definedType.isEmpty() || !(definedType.get() instanceof ClassST)){
+            fail("No existe la clase " + name);
+        }
+        return (ClassST) definedType.get();
+    }
+
+    String[] getExpectedValues(String path)  {
+        String lineWithTheCode = null;
+        try {
+            lineWithTheCode = (new BufferedReader(new FileReader(path))).readLine();
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+
+        lineWithTheCode = lineWithTheCode.substring(3);
+        String[] codeAlternatives = lineWithTheCode.split("&");
+        return codeAlternatives;
+    }
+
+}
