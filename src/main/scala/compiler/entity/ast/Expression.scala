@@ -4,8 +4,8 @@ import compiler.entity.Token
 import compiler.entity.TokenType.*
 import compiler.entity.symbolTable.*
 import compiler.entity.symbolTable.PrimitiveType.{booleanType, charType, intType}
-import compiler.generation.{Instruction, StringRoutines}
 import compiler.generation.Instruction.{ADD, DIV, DUP, EQ, GE, GT, LE, LOAD, LOADREF, LT, MOD, MUL, NE, PUSH, STORE, STOREREF, SUB, SWAP}
+import compiler.generation.{Instruction, StringRoutines}
 import compiler.semantic.{SemanticException, SymbolTable}
 
 type ConstantValue = Int | Float | Double | Boolean
