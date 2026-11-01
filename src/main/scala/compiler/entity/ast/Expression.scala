@@ -5,7 +5,7 @@ import compiler.entity.TokenType.*
 import compiler.entity.symbolTable.*
 import compiler.entity.symbolTable.PrimitiveType.{booleanType, charType, intType}
 import compiler.generation.Instruction
-import compiler.generation.Instruction.{AND, NOT, OR, *}
+import compiler.generation.Instruction.{DUP, LOAD, LOADREF, PUSH, STORE, STOREREF, SWAP}
 import compiler.semantic.{SemanticException, SymbolTable}
 
 type ConstantValue = Int | Float | Double | Boolean
