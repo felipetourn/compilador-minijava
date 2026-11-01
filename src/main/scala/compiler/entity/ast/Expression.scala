@@ -4,7 +4,7 @@ import compiler.entity.Token
 import compiler.entity.TokenType.*
 import compiler.entity.symbolTable.*
 import compiler.entity.symbolTable.PrimitiveType.{booleanType, charType, intType}
-import compiler.generation.Instruction
+import compiler.generation.{Instruction, StringRoutines}
 import compiler.generation.Instruction.{DUP, LOAD, LOADREF, PUSH, STORE, STOREREF, SWAP}
 import compiler.semantic.{SemanticException, SymbolTable}
 
@@ -112,6 +112,9 @@ case class StringLiteral(token: Token) extends Primary {
   override protected def checkPrimary(): ExpressionType = {
     ReferenceType.stringType
   }
+
+  override protected def generatePrimary(): List[Instruction] =
+    StringRoutines.creation(token.value.slice(1, token.value.length - 1))
 }
 
 case class ThisLiteral(token: Token) extends Primary {

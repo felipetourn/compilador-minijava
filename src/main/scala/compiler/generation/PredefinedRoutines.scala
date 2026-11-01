@@ -7,6 +7,7 @@ object PredefinedRoutines:
 
   val bodies: Map[(String, String), List[Instruction]] = Map(
     ("Object", "debugPrint") -> List(LOAD(3), IPRINT, PRNLN),
+    ("Object", "toString") -> (StringRoutines.creation("") :+ STORE(4)),
     ("System", "read") -> List(READ, STORE(3)),
     ("System", "printB") -> List(LOAD(3), BPRINT),
     ("System", "printC") -> List(LOAD(3), CPRINT),

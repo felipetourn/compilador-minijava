@@ -143,7 +143,7 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
 
   def findConstructor(arity: Int): Option[ConstructorST] = constructors.get(arity)
 
-  def vtLabel: String = s"lblVT$name"
+  def vtLabel: String = ClassST.vtLabel(name)
 
   def superclass: ReferenceType = inheritance match {
     case Extends(parent) => parent
@@ -184,4 +184,8 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
     val labels = allMethods.filter(m => !m.isStatic && m.isInheritable).toList.sortBy(_.offset).map(_.label)
     List(DATA, DW(vtLabel, labels), CODE) ++ declaredUnits.flatMap(_.generate())
   }
+}
+
+object ClassST {
+  def vtLabel(name: String): String = s"lblVT$name"
 }
