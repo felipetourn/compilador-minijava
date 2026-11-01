@@ -5,7 +5,7 @@ import compiler.entity.TokenType.*
 import compiler.entity.symbolTable.*
 import compiler.entity.symbolTable.PrimitiveType.{booleanType, charType, intType}
 import compiler.generation.{Instruction, StringRoutines}
-import compiler.generation.Instruction.{DUP, LOAD, LOADREF, PUSH, STORE, STOREREF, SWAP}
+import compiler.generation.Instruction.{ADD, DIV, DUP, EQ, GE, GT, LE, LOAD, LOADREF, LT, MOD, MUL, NE, PUSH, STORE, STOREREF, SUB, SWAP}
 import compiler.semantic.{SemanticException, SymbolTable}
 
 type ConstantValue = Int | Float | Double | Boolean
@@ -123,6 +123,8 @@ case class ThisLiteral(token: Token) extends Primary {
     else if SymbolTable.instance.inSuperArguments then throw new SemanticException(token, "this cannot be used in the arguments of the call to super")
     else ReferenceType(SymbolTable.instance.currentType.token, SymbolTable.instance.currentType.genericParam.map(GenericType(_)))
   }
+
+  override protected def generatePrimary(): List[Instruction] = List(LOAD(3))
 }
 
 case class MethodCall(token: Token, args: List[Expression]) extends Primary with Call {
@@ -288,6 +290,8 @@ case class PrimitiveLiteral(token: Token) extends Literal {
 
 case class NullLiteral(token: Token) extends Literal {
   override def check(): ExpressionType = NullType(token)
+
+  override def generate(): List[Instruction] = List(PUSH(0))
 }
 
 case class VarAccess(token: Token) extends Primary {
@@ -381,16 +385,22 @@ case class ParenthesizedExpression(token: Token, expression: Expression) extends
   override def constantValue: Option[ConstantValue] = if chain.isEmpty then expression.constantValue else None
 
   override def usesTarget: Boolean = chain.isEmpty && expression.usesTarget
+
+  override protected def generatePrimary(): List[Instruction] = expression.generate()
 }
 
 case class BinaryExpression(token: Token, left: CompoundExpression, right: CompoundExpression) extends CompoundExpression {
+  private[ast] var isConcatenation: Boolean = false
+
   override def check(): ExpressionType = {
     token.tokenType match {
       case PLUS | MINUS | TIMES | DIVIDE | MODULE =>
         val leftType = left.check()
         val rightType = right.check()
-        if token.tokenType == PLUS && (isString(leftType) || isString(rightType)) then concatenation(leftType, rightType)
-        else PrimitiveType.promote(numericType(leftType), numericType(rightType))
+        if token.tokenType == PLUS && (isString(leftType) || isString(rightType)) then {
+          isConcatenation = true
+          concatenation(leftType, rightType)
+        } else PrimitiveType.promote(numericType(leftType), numericType(rightType))
       case LESS | LESS_EQUAL | GREATER | GREATER_EQUAL =>
         numericType(left.check())
         numericType(right.check())
@@ -412,6 +422,24 @@ case class BinaryExpression(token: Token, left: CompoundExpression, right: Compo
         }
       case _ => throw new IllegalStateException(s"unexpected binary operator ${token.tokenType}")
     }
+  }
+
+  override def generate(): List[Instruction] = {
+    val operation = token.tokenType match {
+      case PLUS if !isConcatenation => ADD
+      case MINUS => SUB
+      case TIMES => MUL
+      case DIVIDE => DIV
+      case MODULE => MOD
+      case LESS => LT
+      case LESS_EQUAL => LE
+      case GREATER => GT
+      case GREATER_EQUAL => GE
+      case EQUAL_EQUAL => EQ
+      case NOT_EQUAL => NE
+      case _ => throw new IllegalStateException(s"generation of operator ${token.lexeme} is not implemented")
+    }
+    left.generate() ++ right.generate() :+ operation
   }
 
   private def isString(operandType: ExpressionType): Boolean = operandType match {
