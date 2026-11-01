@@ -4,8 +4,8 @@ import compiler.entity.Token
 import compiler.entity.TokenType.*
 import compiler.entity.symbolTable.*
 import compiler.entity.symbolTable.PrimitiveType.{booleanType, charType, intType}
-import compiler.generation.Instruction.{ADD, DIV, DUP, EQ, GE, GT, LE, LOAD, LOADREF, LT, MOD, MUL, NE, PUSH, STORE, STOREREF, SUB, SWAP}
-import compiler.generation.{Instruction, StringRoutines}
+import compiler.generation.Instruction.{ADD, BF, BT, DIV, DUP, EQ, GE, GT, LABEL, LE, LOAD, LOADREF, LT, MOD, MUL, NE, POP, PUSH, STORE, STOREREF, SUB, SWAP}
+import compiler.generation.{Instruction, LabelGenerator, StringRoutines}
 import compiler.semantic.{SemanticException, SymbolTable}
 
 type ConstantValue = Int | Float | Double | Boolean
@@ -424,8 +424,8 @@ case class BinaryExpression(token: Token, left: CompoundExpression, right: Compo
     }
   }
 
-  override def generate(): List[Instruction] = {
-    val operation = token.tokenType match {
+  private def operation: Instruction =
+    token.tokenType match {
       case PLUS if !isConcatenation => ADD
       case MINUS => SUB
       case TIMES => MUL
@@ -439,7 +439,18 @@ case class BinaryExpression(token: Token, left: CompoundExpression, right: Compo
       case NOT_EQUAL => NE
       case _ => throw new IllegalStateException(s"generation of operator ${token.lexeme} is not implemented")
     }
-    left.generate() ++ right.generate() :+ operation
+
+  private def shortCircuit(jump: String => Instruction): List[Instruction] = {
+    val end = LabelGenerator.newLabel("endlogic")
+    left.generate() ++ List(DUP, jump(end), POP) ++ right.generate() ++ List(LABEL(end))
+  }
+
+  override def generate(): List[Instruction] = {
+    token.tokenType match {
+      case AND => shortCircuit(BF(_))
+      case OR => shortCircuit(BT(_))
+      case _ => left.generate() ++ right.generate() :+ operation
+    }
   }
 
   private def isString(operandType: ExpressionType): Boolean = operandType match {
