@@ -3,8 +3,10 @@ package compiler.entity.ast
 import compiler.entity.Token
 import compiler.entity.symbolTable.*
 import compiler.generation.Instruction
-import compiler.generation.Instruction.{FMEM, POP, PUSH}
+import compiler.generation.Instruction.{FMEM, POP, PUSH, STORE}
 import compiler.semantic.{SemanticException, SymbolTable}
+
+import scala.compiletime.uninitialized
 
 sealed abstract class Statement extends ASTNode {
   def check(): Unit
@@ -53,10 +55,12 @@ case class EmptyStatement(token: Token) extends Statement {
 
 case class ReturnStatement(token: Token, expression: Option[Expression]) extends Statement {
   private[ast] var aliveLocals: Int = 0
+  private[ast] var unit: UnitST = uninitialized
 
   override def check(): Unit = {
     aliveLocals = SymbolTable.instance.localVariablesAlive
-    (SymbolTable.instance.currentUnit, expression) match {
+    unit = SymbolTable.instance.currentUnit
+    (unit, expression) match {
       case (c: ConstructorST, Some(_)) => throw new SemanticException(token, s"constructor ${c.name} cannot return a value")
       case (_: ConstructorST, None) => ()
       case (m: MethodST, None) => m.returnType match {
@@ -73,6 +77,14 @@ case class ReturnStatement(token: Token, expression: Option[Expression]) extends
   }
 
   override def completesNormally: Boolean = false
+
+  override def generate(): List[Instruction] = {
+    val value = expression match {
+      case Some(e) => e.generate() :+ STORE(unit.returnCellOffset)
+      case None => List.empty
+    }
+    value ++ (FMEM(aliveLocals) :: unit.returnSequence)
+  }
 }
 
 case class AssignmentStatement(token: Token, assignment: Assignment) extends Statement {

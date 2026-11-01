@@ -30,9 +30,10 @@ abstract class UnitST(
     }
   }
 
+  def returnCellOffset: Int = arity + (if isStatic then 3 else 4)
+
   def assignOffsets(): Unit = {
-    val base = if isStatic then 3 else 4
-    parameters.zipWithIndex.foreach((p, i) => p.offset = arity + base - (i + 1))
+    parameters.zipWithIndex.foreach((p, i) => p.offset = returnCellOffset - (i + 1))
   }
 
   def label: String
