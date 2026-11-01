@@ -3,7 +3,7 @@ package compiler.entity.ast
 import compiler.entity.Token
 import compiler.entity.symbolTable.*
 import compiler.generation.Instruction
-import compiler.generation.Instruction.{FMEM, POP}
+import compiler.generation.Instruction.{FMEM, POP, PUSH}
 import compiler.semantic.{SemanticException, SymbolTable}
 
 sealed abstract class Statement extends ASTNode {
@@ -79,6 +79,8 @@ case class AssignmentStatement(token: Token, assignment: Assignment) extends Sta
   override def check(): Unit = {
     assignment.check()
   }
+
+  override def generate(): List[Instruction] = assignment.generate() :+ POP
 }
 
 case class CallStatement(token: Token, expression: Expression) extends Statement {
@@ -151,6 +153,8 @@ case class VarLocalDeclaration(token: Token, id: Token, initialization: Expressi
         localVariable = Some(local)
     }
   }
+
+  override def generate(): List[Instruction] = initialization.generate()
 }
 
 case class TypedLocalDeclaration(token: Token, declaredType: Type, declarators: List[Declarator]) extends LocalDeclaration {
@@ -167,6 +171,8 @@ case class TypedLocalDeclaration(token: Token, declaredType: Type, declarators: 
       d.localVariable = Some(local)
     }
   }
+
+  override def generate(): List[Instruction] = declarators.flatMap(d => d.initialization.map(_.generate()).getOrElse(List(PUSH(0))))
 }
 
 case class IfStatement(token: Token, condition: Expression, thenStatement: Statement, elseStatement: Option[Statement]) extends Statement {

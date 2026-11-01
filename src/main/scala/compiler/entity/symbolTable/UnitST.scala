@@ -3,7 +3,7 @@ package compiler.entity.symbolTable
 import compiler.entity.Token
 import compiler.entity.ast.Block
 import compiler.generation.Instruction
-import compiler.generation.Instruction.{LABEL, LOADFP, LOADSP, RET, STOREFP}
+import compiler.generation.Instruction.*
 import compiler.semantic.SemanticException
 
 abstract class UnitST(

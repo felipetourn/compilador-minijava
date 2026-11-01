@@ -9,8 +9,8 @@ import compiler.entity.symbolTable.ReferenceType.stringType
 import compiler.entity.symbolTable.Visibility.Public
 import compiler.entity.symbolTable.VoidType.voidType
 import compiler.entity.{Token, TokenType}
-import compiler.generation.{HeapRoutines, Instruction}
 import compiler.generation.Instruction.{CALL, CODE, HALT, PUSH_LABEL}
+import compiler.generation.{HeapRoutines, Instruction}
 
 import scala.collection.mutable
 import scala.compiletime.uninitialized

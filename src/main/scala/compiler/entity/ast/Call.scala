@@ -2,7 +2,7 @@ package compiler.entity.ast
 
 import compiler.entity.symbolTable.*
 import compiler.generation.Instruction
-import compiler.generation.Instruction.{CALL, DUP, LOADREF, PUSH_LABEL, RMEM, SWAP}
+import compiler.generation.Instruction.*
 import compiler.semantic.{SemanticException, SymbolTable}
 
 import scala.annotation.tailrec
@@ -116,6 +116,8 @@ trait Call extends ASTNode {
   protected def generateInstanceCall(m: MethodST, dynamic: Boolean): List[Instruction] = {
     val resultCell = if m.returnsValue then List(RMEM(1), SWAP) else List.empty
     val invocation = if dynamic then List(DUP, LOADREF(0), LOADREF(m.offset), CALL) else List(PUSH_LABEL(m.label), CALL)
-    resultCell ++ args.flatMap(_.generate() :+ SWAP) ++ invocation
+    resultCell ++ swapArguments ++ invocation
   }
+
+  protected def swapArguments: List[Instruction] = args.flatMap(_.generate() :+ SWAP)
 }

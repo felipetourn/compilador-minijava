@@ -4,7 +4,7 @@ import compiler.entity.Token
 import compiler.entity.symbolTable.*
 import compiler.entity.symbolTable.PrimitiveType.intType
 import compiler.generation.Instruction
-import compiler.generation.Instruction.POP
+import compiler.generation.Instruction.{LOADREF, POP, STOREREF, SWAP}
 import compiler.semantic.{SemanticException, SymbolTable}
 
 sealed abstract class Chained extends ASTNode, Chainable {
@@ -26,6 +26,16 @@ sealed abstract class Chained extends ASTNode, Chainable {
     generateLink() ++ chain.toList.flatMap(_.generate())
 
   protected def generateLink(): List[Instruction] =
+    throw new IllegalStateException(s"generation of ${getClass.getSimpleName} is not implemented")
+
+  final def generateStore(): List[Instruction] = {
+    chain match {
+      case None => generateLinkStore()
+      case Some(c) => generateLink() ++ c.generateStore()
+    }
+  }
+
+  protected def generateLinkStore(): List[Instruction] =
     throw new IllegalStateException(s"generation of ${getClass.getSimpleName} is not implemented")
 }
 
@@ -60,6 +70,20 @@ case class ChainedVar(token: Token) extends Chained {
   override protected def isLinkAssignable: Boolean = attribute.isDefined
 
   override protected def isLinkCall: Boolean = false
+
+  override protected def generateLink(): List[Instruction] = {
+    attribute match {
+      case Some(a) => List(LOADREF(a.offset))
+      case None => List(LOADREF(1))
+    }
+  }
+
+  override protected def generateLinkStore(): List[Instruction] = {
+    attribute match {
+      case Some(a) => List(SWAP, STOREREF(a.offset))
+      case None => throw new IllegalStateException(s"attribute ${token.lexeme} was not resolved")
+    }
+  }
 }
 
 case class ChainedMethod(token: Token, args: List[Expression]) extends Chained with Call {

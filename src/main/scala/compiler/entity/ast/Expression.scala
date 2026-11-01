@@ -5,7 +5,7 @@ import compiler.entity.TokenType.*
 import compiler.entity.symbolTable.*
 import compiler.entity.symbolTable.PrimitiveType.{booleanType, charType, intType}
 import compiler.generation.Instruction
-import compiler.generation.Instruction.{LOAD, PUSH}
+import compiler.generation.Instruction.{AND, NOT, OR, *}
 import compiler.semantic.{SemanticException, SymbolTable}
 
 type ConstantValue = Int | Float | Double | Boolean
@@ -53,6 +53,8 @@ sealed abstract class Expression extends ASTNode {
   }
 
   def generate(): List[Instruction] = throw new IllegalStateException(s"generation of ${getClass.getSimpleName} is not implemented")
+
+  def generateStore(): List[Instruction] = throw new IllegalStateException(s"generation of ${getClass.getSimpleName} is not implemented")
 }
 
 sealed abstract class CompoundExpression extends Expression
@@ -94,6 +96,16 @@ sealed abstract class Primary extends Operand, Chainable {
       case _ => super.checkAgainst(target, errorToken, narrowing)(mismatch)
     }
   }
+
+  final override def generateStore(): List[Instruction] = {
+    chain match {
+      case None => generatePrimaryStore()
+      case Some(c) => generatePrimary() ++ c.generateStore()
+    }
+  }
+
+  protected def generatePrimaryStore(): List[Instruction] =
+    throw new IllegalStateException(s"generation of ${getClass.getSimpleName} is not implemented")
 }
 
 case class StringLiteral(token: Token) extends Primary {
@@ -221,6 +233,8 @@ case class ConstructorCall(createdType: ReferenceType, args: List[Expression]) e
     checkArgs(createdConstructor(c).instantiateConstructor(c.substitutionFor(c, createdType)))
     createdType
   }
+
+  override protected def generatePrimary(): List[Instruction] = generateCreation()
 }
 
 case class PrimitiveLiteral(token: Token) extends Literal {
@@ -299,6 +313,24 @@ case class VarAccess(token: Token) extends Primary {
   }
 
   override protected def isPrimaryAssignable: Boolean = true
+
+  override protected def generatePrimary(): List[Instruction] = {
+    variable match {
+      case Some(a: AttributeST) => List(LOAD(3), LOADREF(a.offset))
+      case Some(p: ParameterST) => List(LOAD(p.offset))
+      case Some(l: LocalVariableST) => List(LOAD(l.offset))
+      case _ => throw new IllegalStateException(s"variable ${token.lexeme} was not resolved")
+    }
+  }
+
+  override protected def generatePrimaryStore(): List[Instruction] = {
+    variable match {
+      case Some(a: AttributeST) => List(LOAD(3), SWAP, STOREREF(a.offset))
+      case Some(p: ParameterST) => List(STORE(p.offset))
+      case Some(l: LocalVariableST) => List(STORE(l.offset))
+      case _ => throw new IllegalStateException(s"variable ${token.lexeme} was not resolved")
+    }
+  }
 }
 
 case class ArrayInitializer(token: Token, baseType: Type, dims: Int, elements: List[Expression]) extends Primary with ArrayInitialization {
@@ -533,6 +565,8 @@ case class Assignment(token: Token, left: CompoundExpression, right: Expression)
       case other => throw new IllegalStateException(s"assignable expression of type $other")
     }
   }
+
+  override def generate(): List[Instruction] = (right.generate() :+ DUP) ++ left.generateStore()
 }
 
 case class ArrayCreation(token: Token, baseType: Type, sizes: List[Expression]) extends Primary {
@@ -566,6 +600,8 @@ case class DiamondCreation(token: Token, args: List[Expression]) extends Primary
     checkArgs(constructor.instantiateConstructor(c.substitutionFor(c, createdType)))
     createdType
   }
+
+  override protected def generatePrimary(): List[Instruction] = generateCreation()
 }
 
 case class TernaryExpression(token: Token, condition: Expression, thenExpression: Expression, elseExpression: Expression) extends Expression {
