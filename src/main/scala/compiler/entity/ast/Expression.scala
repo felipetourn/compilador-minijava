@@ -4,7 +4,7 @@ import compiler.entity.Token
 import compiler.entity.TokenType.*
 import compiler.entity.symbolTable.*
 import compiler.entity.symbolTable.PrimitiveType.{booleanType, charType, intType}
-import compiler.generation.Instruction.{ADD, BF, BT, DIV, DUP, EQ, GE, GT, LABEL, LE, LOAD, LOADREF, LT, MOD, MUL, NE, POP, PUSH, STORE, STOREREF, SUB, SWAP}
+import compiler.generation.Instruction.{ADD, BF, BT, DIV, DUP, EQ, GE, GT, LABEL, LE, LOAD, LOADREF, LT, MOD, MUL, NE, NEG, POP, PUSH, STORE, STOREREF, SUB, SWAP}
 import compiler.generation.{Instruction, LabelGenerator, StringRoutines}
 import compiler.semantic.{SemanticException, SymbolTable}
 
@@ -584,6 +584,16 @@ case class UnaryExpression(token: Token, operand: CompoundExpression) extends Co
       case _ => None
     }
   }
+
+  override def generate(): List[Instruction] = {
+    val operation = token.tokenType match {
+      case PLUS => List.empty
+      case MINUS => List(NEG)
+      case NOT => List(Instruction.NOT)
+      case _ => throw new IllegalStateException(s"generation of unary operator ${token.lexeme} is not implemented")
+    }
+    operand.generate() ++ operation
+  }
 }
 
 case class PostfixExpression(token: Token, operand: Primary) extends CompoundExpression {
@@ -594,6 +604,15 @@ case class PostfixExpression(token: Token, operand: Primary) extends CompoundExp
   }
 
   override def isCall: Boolean = true
+
+  override def generate(): List[Instruction] = {
+    val operation = token.tokenType match {
+      case INCREMENT => ADD
+      case DECREMENT => SUB
+      case _ => throw new IllegalStateException(s"generation of postfix operator ${token.lexeme} is not implemented")
+    }
+    operand.generate() ++ List(DUP, PUSH(1), operation) ++ operand.generateStore()
+  }
 }
 
 case class Assignment(token: Token, left: CompoundExpression, right: Expression) extends Expression {
