@@ -10,7 +10,7 @@ import compiler.entity.symbolTable.Visibility.Public
 import compiler.entity.symbolTable.VoidType.voidType
 import compiler.entity.{Token, TokenType}
 import compiler.generation.Instruction.{CALL, CODE, HALT, PUSH_LABEL}
-import compiler.generation.{HeapRoutines, Instruction}
+import compiler.generation.{HeapRoutines, Instruction, LabelGenerator}
 
 import scala.collection.mutable
 import scala.compiletime.uninitialized
@@ -266,6 +266,7 @@ class SymbolTable {
   def assignOffsets(): Unit = types.values.foreach(t => t.assignOffsets())
 
   def generate(): List[Instruction] = {
+    LabelGenerator.reset()
     val main = types.values.view.flatMap(_.findMethod("main", 0)).find(_.isStatic)
       .getOrElse(throw new IllegalStateException("program has no static method main"))
     List(CODE, PUSH_LABEL(HeapRoutines.initLabel), CALL, PUSH_LABEL(main.label), CALL, HALT) ++ HeapRoutines.instructions ++

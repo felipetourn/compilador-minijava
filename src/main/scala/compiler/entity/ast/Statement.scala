@@ -2,8 +2,8 @@ package compiler.entity.ast
 
 import compiler.entity.Token
 import compiler.entity.symbolTable.*
-import compiler.generation.Instruction
-import compiler.generation.Instruction.{FMEM, POP, PUSH, STORE}
+import compiler.generation.{Instruction, LabelGenerator}
+import compiler.generation.Instruction.{BF, FMEM, JUMP, LABEL, POP, PUSH, STORE}
 import compiler.semantic.{SemanticException, SymbolTable}
 
 import scala.compiletime.uninitialized
@@ -195,6 +195,19 @@ case class IfStatement(token: Token, condition: Expression, thenStatement: State
   }
 
   override def completesNormally: Boolean = elseStatement.forall(s => thenStatement.completesNormally || s.completesNormally)
+
+  override def generate(): List[Instruction] = {
+    elseStatement match {
+      case None =>
+        val end = LabelGenerator.newLabel("endif")
+        condition.generate() ++ List(BF(end)) ++ thenStatement.generate() ++ List(LABEL(end))
+      case Some(s) =>
+        val elseStart = LabelGenerator.newLabel("else")
+        val end = LabelGenerator.newLabel("endif")
+        condition.generate() ++ List(BF(elseStart)) ++ thenStatement.generate() ++ List(JUMP(end), LABEL(elseStart)) ++
+          s.generate() ++ List(LABEL(end))
+    }
+  }
 }
 
 case class WhileStatement(token: Token, condition: Expression, body: Statement) extends Statement {
@@ -205,6 +218,12 @@ case class WhileStatement(token: Token, condition: Expression, body: Statement) 
   }
 
   override def completesNormally: Boolean = !condition.constantValue.contains(true)
+
+  override def generate(): List[Instruction] = {
+    val start = LabelGenerator.newLabel("while")
+    val end = LabelGenerator.newLabel("endwhile")
+    List(LABEL(start)) ++ condition.generate() ++ List(BF(end)) ++ body.generate() ++ List(JUMP(start), LABEL(end))
+  }
 }
 
 sealed abstract class ForStatement extends Statement {
