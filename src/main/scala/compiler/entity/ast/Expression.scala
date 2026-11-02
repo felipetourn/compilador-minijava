@@ -4,8 +4,8 @@ import compiler.entity.Token
 import compiler.entity.TokenType.*
 import compiler.entity.symbolTable.*
 import compiler.entity.symbolTable.PrimitiveType.{booleanType, charType, intType}
-import compiler.generation.Instruction.{ADD, BF, BT, DIV, DUP, EQ, GE, GT, LABEL, LE, LOAD, LOADREF, LT, MOD, MUL, NE, NEG, POP, PUSH, STORE, STOREREF, SUB, SWAP}
-import compiler.generation.{Instruction, LabelGenerator, StringRoutines}
+import compiler.generation.Instruction.{ADD, BF, BT, CALL, DIV, DUP, EQ, GE, GT, LABEL, LE, LOAD, LOADREF, LT, MOD, MUL, NE, NEG, POP, PUSH, PUSH_LABEL, RMEM, STORE, STOREREF, SUB, SWAP}
+import compiler.generation.{ArrayRoutines, Instruction, LabelGenerator, StringRoutines}
 import compiler.semantic.{SemanticException, SymbolTable}
 
 type ConstantValue = Int | Float | Double | Boolean
@@ -639,6 +639,13 @@ case class ArrayCreation(token: Token, baseType: Type, sizes: List[Expression]) 
         throw new SemanticException(token, s"array size must be int, but found ${sizeType.displayName}")
     }
     ArrayType.withDims(baseType, sizes.length)
+  }
+
+  override protected def generatePrimary(): List[Instruction] = {
+    sizes match {
+      case List(size) => (RMEM(1) :: size.generate()) ++ List(PUSH_LABEL(ArrayRoutines.createLabel), CALL)
+      case _ => throw new IllegalStateException("generation of multidimensional arrays is not implemented")
+    }
   }
 }
 

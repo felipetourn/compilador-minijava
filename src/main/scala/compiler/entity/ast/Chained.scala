@@ -3,8 +3,8 @@ package compiler.entity.ast
 import compiler.entity.Token
 import compiler.entity.symbolTable.*
 import compiler.entity.symbolTable.PrimitiveType.intType
-import compiler.generation.Instruction
-import compiler.generation.Instruction.{LOADREF, POP, STOREREF, SWAP}
+import compiler.generation.{ArrayRoutines, Instruction}
+import compiler.generation.Instruction.{CALL, LOADREF, POP, PUSH_LABEL, RMEM, STOREREF, SWAP}
 import compiler.semantic.{SemanticException, SymbolTable}
 
 sealed abstract class Chained extends ASTNode, Chainable {
@@ -140,4 +140,11 @@ case class ArrayAccess(token: Token, index: Expression) extends Chained {
   override protected def isLinkAssignable: Boolean = true
 
   override protected def isLinkCall: Boolean = false
+
+  override protected def generateLink(): List[Instruction] = componentAddress :+ LOADREF(0)
+
+  override protected def generateLinkStore(): List[Instruction] = componentAddress ++ List(SWAP, STOREREF(0))
+
+  private def componentAddress: List[Instruction] =
+    List(RMEM(1), SWAP) ++ index.generate() ++ List(PUSH_LABEL(ArrayRoutines.componentLabel), CALL)
 }
