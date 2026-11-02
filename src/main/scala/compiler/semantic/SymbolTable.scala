@@ -26,6 +26,7 @@ class SymbolTable {
   private var superArguments: Boolean = false
   var currentType: DefinedTypeST = uninitialized
   var currentUnit: UnitST = uninitialized
+  var endToken: Token = uninitialized
 
   loadPredefined()
 
@@ -271,6 +272,19 @@ class SymbolTable {
       .getOrElse(throw new IllegalStateException("program has no static method main"))
     List(CODE, PUSH_LABEL(HeapRoutines.initLabel), CALL, PUSH_LABEL(main.label), CALL, HALT) ++ HeapRoutines.instructions ++
       types.values.flatMap(_.generate())
+  }
+
+  def checkMain(): Unit = {
+    val mainMethods = types.values.toList.flatMap(_.declaredUnits.collect { case m: MethodST if m.name == "main" => m })
+    val entryPoints = mainMethods.filter(m => m.isStatic && !m.returnsValue && m.arity == 0)
+    entryPoints match {
+      case Nil => mainMethods.headOption match {
+        case Some(m) => logError(new SemanticException(m.token, "method main must be declared as static void main()"))
+        case None => logError(new SemanticException(endToken, "program has no static void main() method"))
+      }
+      case first :: repeated =>
+        repeated.foreach(m => logError(new SemanticException(m.token, s"method main is already declared in class ${first.declaredIn.name}")))
+    }
   }
 }
 

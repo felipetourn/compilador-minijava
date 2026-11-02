@@ -22,7 +22,7 @@ class Parser(private val lexer: Lexer) {
 
   def inicial(): Unit = {
     listaClases()
-    consumeToken(EOF)
+    SymbolTable.instance.endToken = acceptToken(EOF)
   }
 
   private def logError(e: SyntacticException): Unit = errors += e

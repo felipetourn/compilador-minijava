@@ -44,6 +44,7 @@ object Main:
         SymbolTable.instance.checkDeclarations()
         SymbolTable.instance.consolidate()
         SymbolTable.instance.checkStatements()
+        if outputFile.isDefined then SymbolTable.instance.checkMain()
       reportParser(errors)
       reportSemantic(SymbolTable.instance.detectedErrors)
       if errors.isEmpty && SymbolTable.instance.detectedErrors.isEmpty then
