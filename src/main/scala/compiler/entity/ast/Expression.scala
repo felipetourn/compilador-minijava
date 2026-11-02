@@ -644,7 +644,10 @@ case class ArrayCreation(token: Token, baseType: Type, sizes: List[Expression]) 
   override protected def generatePrimary(): List[Instruction] = {
     sizes match {
       case List(size) => (RMEM(1) :: size.generate()) ++ List(PUSH_LABEL(ArrayRoutines.createLabel), CALL)
-      case _ => throw new IllegalStateException("generation of multidimensional arrays is not implemented")
+      case _ =>
+        val sizesArray = List(RMEM(1), RMEM(1), PUSH(sizes.length), PUSH_LABEL(ArrayRoutines.createLabel), CALL)
+        val sizesStore = sizes.zipWithIndex.flatMap((s, i) => (DUP :: s.generate()) :+ STOREREF(i + 2))
+        sizesArray ++ sizesStore ++ List(PUSH_LABEL(ArrayRoutines.createWithDims), CALL)
     }
   }
 }
