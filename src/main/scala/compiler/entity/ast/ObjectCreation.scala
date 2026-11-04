@@ -32,7 +32,7 @@ trait ObjectCreation extends Call {
     }
     val allocation = List(RMEM(1), PUSH(c.attributeCount + 1), PUSH_LABEL(HeapRoutines.mallocLabel), CALL)
     val virtualTable = List(DUP, PUSH_LABEL(c.vtLabel), STOREREF(0))
-    val construction = (DUP :: swapArguments) ++ List(PUSH_LABEL(constructor.label), CALL)
+    val construction = generateConstructorCall(constructor)
     allocation ++ virtualTable ++ construction
   }
 }

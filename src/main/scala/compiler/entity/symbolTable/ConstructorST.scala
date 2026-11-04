@@ -1,8 +1,10 @@
 package compiler.entity.symbolTable
 
 import compiler.entity.Token
+import compiler.entity.ast.SuperConstructorCall
 import compiler.generation.Instruction
 import compiler.generation.Instruction.{LOAD, STORE}
+import compiler.semantic.SymbolTable
 
 class ConstructorST(
                      token: Token,
@@ -21,4 +23,14 @@ class ConstructorST(
       case None => this
     }
   }
+
+  override protected def prologue: List[Instruction] = {
+    if callsSuper then List.empty
+    else SymbolTable.instance.findType(name) match {
+      case Some(c: ClassST) => c.initializeChainAttributes()
+      case _ => throw new IllegalStateException(s"constructor $name does not belong to a class")
+    }
+  }
+
+  private def callsSuper: Boolean = body.exists(_.statements.headOption.exists(_.isInstanceOf[SuperConstructorCall]))
 }

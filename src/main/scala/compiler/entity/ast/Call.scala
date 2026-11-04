@@ -120,4 +120,7 @@ trait Call extends ASTNode {
   }
 
   protected def swapArguments: List[Instruction] = args.flatMap(_.generate() :+ SWAP)
+
+  protected def generateConstructorCall(cst: ConstructorST): List[Instruction] =
+    (DUP :: swapArguments) ++ List(PUSH_LABEL(cst.label), CALL)
 }

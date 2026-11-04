@@ -4,7 +4,7 @@ import compiler.entity.Token
 import compiler.entity.symbolTable.Inheritance.*
 import compiler.entity.symbolTable.Visibility.Public
 import compiler.generation.Instruction
-import compiler.generation.Instruction.{CODE, DATA, DW}
+import compiler.generation.Instruction.{CODE, DATA, DW, LOAD, STOREREF}
 import compiler.semantic.{SemanticException, SymbolTable}
 
 import scala.collection.mutable
@@ -151,18 +151,19 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
     case Root => throw new IllegalStateException(s"class $name has no superclass")
   }
 
+  private def parentClass: Option[ClassST] = inheritance match {
+    case Root => None
+    case _ => SymbolTable.instance.findType(superclass.name) match {
+      case Some(p: ClassST) => Some(p)
+      case _ => throw new IllegalStateException(s"superclass ${superclass.name} of class $name is not a class")
+    }
+  }
+
   override def assignOffsets(): Unit = {
     if !declaredOffsets then {
       declaredOffsets = true
-      val parent = inheritance match {
-        case Root => None
-        case _ => SymbolTable.instance.findType(superclass.name) match {
-          case Some(p: ClassST) =>
-            p.assignOffsets()
-            Some(p)
-          case _ => throw new IllegalStateException(s"superclass ${superclass.name} of class $name is not a class")
-        }
-      }
+      val parent = parentClass
+      parent.foreach(_.assignOffsets())
       val parentAttributeCount = parent.map(_.attributeCount).getOrElse(0)
       declaredAttributes.zipWithIndex.foreach((a, i) => a.offset = parentAttributeCount + i + 1)
       attributeCount = parentAttributeCount + declaredAttributes.length
@@ -183,6 +184,22 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
   override def generate(): List[Instruction] = {
     val labels = allMethods.filter(m => !m.isStatic && m.isInheritable).toList.sortBy(_.offset).map(_.label)
     List(DATA, DW(vtLabel, labels), CODE) ++ declaredUnits.flatMap(_.generate())
+  }
+
+  def initializeAttributes(): List[Instruction] = {
+    declaredAttributes.flatMap { a =>
+      a.initialization.toList.flatMap { init =>
+        (LOAD(3) :: init.generate()) :+ STOREREF(a.offset)
+      }
+    }
+  }
+
+  def initializeChainAttributes(): List[Instruction] = {
+    val parentAttributes = parentClass match {
+      case None => Nil
+      case Some(p) => p.initializeChainAttributes()
+    }
+    parentAttributes ++ initializeAttributes()
   }
 }
 

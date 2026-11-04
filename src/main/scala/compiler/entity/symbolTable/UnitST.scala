@@ -40,8 +40,10 @@ abstract class UnitST(
 
   def returnSequence: List[Instruction] = List(STOREFP, RET(if isStatic then arity else arity + 1))
 
+  protected def prologue: List[Instruction] = List.empty
+
   protected def predefinedBody: List[Instruction] = List.empty
 
   def generate(): List[Instruction] =
-    List(LABEL(label), LOADFP, LOADSP, STOREFP) ++ body.map(_.generate()).getOrElse(predefinedBody) ++ returnSequence
+    List(LABEL(label), LOADFP, LOADSP, STOREFP) ++ prologue ++ body.map(_.generate()).getOrElse(predefinedBody) ++ returnSequence
 }

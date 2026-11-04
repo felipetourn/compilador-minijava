@@ -2,8 +2,8 @@ package compiler.entity.ast
 
 import compiler.entity.Token
 import compiler.entity.symbolTable.*
+import compiler.generation.Instruction.{BF, FMEM, JUMP, LABEL, LOAD, POP, PUSH, STORE}
 import compiler.generation.{Instruction, LabelGenerator}
-import compiler.generation.Instruction.{BF, FMEM, JUMP, LABEL, POP, PUSH, STORE}
 import compiler.semantic.{SemanticException, SymbolTable}
 
 import scala.compiletime.uninitialized
@@ -121,6 +121,8 @@ case class CallStatement(token: Token, expression: Expression) extends Statement
 }
 
 case class SuperConstructorCall(token: Token, args: List[Expression]) extends Statement with Call with SuperReference {
+  private[ast] var currentClass: Option[ClassST] = None
+
   override def superToken: Token = token
 
   override def check(): Unit = {
@@ -132,10 +134,20 @@ case class SuperConstructorCall(token: Token, args: List[Expression]) extends St
           case None => throw new SemanticException(token, s"constructor ${parentType.name} with ${args.length} parameters is not declared")
           case Some(cst) if !SymbolTable.instance.isAccessible(parentType, cst.visibility) =>
             throw new SemanticException(token, s"constructor ${parentType.name} with ${args.length} parameters has private access in ${parentType.name}")
-          case Some(cst) => SymbolTable.instance.checkSuperArguments(checkArgs(cst.instantiateConstructor(parentType.substitutionFor(parentType, parent))))
+          case Some(cst) =>
+            currentClass = Some(SymbolTable.instance.currentType).collect { case c: ClassST => c }
+            SymbolTable.instance.checkSuperArguments(checkArgs(cst.instantiateConstructor(parentType.substitutionFor(parentType, parent))))
         }
       case _ => throw new SemanticException(token, "call to super must be the first statement in a constructor")
     }
+  }
+
+  override def generate(): List[Instruction] = {
+    val (constructor, actualClass) = (calledUnit, currentClass) match {
+      case (Some(cst: ConstructorST), Some(c)) => (cst, c)
+      case _ => throw new IllegalStateException("call to super was not resolved")
+    }
+    (LOAD(3) :: generateConstructorCall(constructor)) ++ (POP :: actualClass.initializeAttributes())
   }
 }
 
