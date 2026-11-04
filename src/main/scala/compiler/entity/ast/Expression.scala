@@ -4,7 +4,7 @@ import compiler.entity.Token
 import compiler.entity.TokenType.*
 import compiler.entity.symbolTable.*
 import compiler.entity.symbolTable.PrimitiveType.{booleanType, charType, intType}
-import compiler.generation.Instruction.{ADD, BF, BT, CALL, DIV, DUP, EQ, GE, GT, LABEL, LE, LOAD, LOADREF, LT, MOD, MUL, NE, NEG, POP, PUSH, PUSH_LABEL, RMEM, STORE, STOREREF, SUB, SWAP}
+import compiler.generation.Instruction.{ADD, BF, BT, CALL, DIV, DUP, EQ, GE, GT, JUMP, LABEL, LE, LOAD, LOADREF, LT, MOD, MUL, NE, NEG, POP, PUSH, PUSH_LABEL, RMEM, STORE, STOREREF, SUB, SWAP}
 import compiler.generation.{ArrayRoutines, Instruction, LabelGenerator, StringRoutines}
 import compiler.semantic.{SemanticException, SymbolTable}
 
@@ -723,6 +723,13 @@ case class TernaryExpression(token: Token, condition: Expression, thenExpression
     val conditionType = condition.check()
     if !conditionType.conformsTo(booleanType) then
       throw new SemanticException(token, s"condition of ternary operator must be boolean, but found ${conditionType.displayName}")
+  }
+
+  override def generate(): List[Instruction] = {
+    val elseStart = LabelGenerator.newLabel("ternaryelse")
+    val end = LabelGenerator.newLabel("endternary")
+    condition.generate() ++ List(BF(elseStart)) ++ thenExpression.generate() ++ List(JUMP(end), LABEL(elseStart)) ++
+      elseExpression.generate() ++ List(LABEL(end))
   }
 }
 
