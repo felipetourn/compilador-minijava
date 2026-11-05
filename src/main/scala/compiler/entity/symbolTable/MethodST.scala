@@ -19,7 +19,7 @@ class MethodST(
 
   private var assignedOffset: Int = 0
 
-  def key: (String, Int) = (name, arity)
+  def key: Selector = (name, arity)
 
   def returnsValue: Boolean = returnType match {
     case _: VoidType => false

@@ -24,6 +24,7 @@ class SymbolTable {
   private val lambdaScopes = mutable.Stack.empty[mutable.LinkedHashMap[String, LocalVariableST]]
   private var forwardAttributes: Set[String] = Set.empty[String]
   private var superArguments: Boolean = false
+  private var interfaceColors: Map[Selector, Int] = Map.empty
   var currentType: DefinedTypeST = uninitialized
   var currentUnit: UnitST = uninitialized
   var endToken: Token = uninitialized
@@ -264,7 +265,10 @@ class SymbolTable {
 
   def inSuperArguments: Boolean = superArguments
 
-  def assignOffsets(): Unit = types.values.foreach(t => t.assignOffsets())
+  def assignOffsets(): Unit = {
+    assignInterfaceColors()
+    types.values.foreach(t => t.assignOffsets())
+  }
 
   def generate(): List[Instruction] = {
     LabelGenerator.reset()
@@ -284,6 +288,26 @@ class SymbolTable {
       }
       case first :: repeated =>
         repeated.foreach(m => logError(new SemanticException(m.token, s"method main is already declared in class ${first.declaredIn.name}")))
+    }
+  }
+
+  def interfaceSelectors(interface: InterfaceST): List[Selector] =
+    interface.allMethods.filter(m => !m.isStatic && !isObjectMethod(m)).map(_.key).toList
+
+  def implementedSelectors(c: ClassST): List[Selector] = c.inheritance match {
+    case Implements(refs) => refs.flatMap(r => findType(r.name)).collect { case i: InterfaceST => i }.flatMap(interfaceSelectors).distinct
+    case _ => List.empty
+  }
+
+  def interfaceOffset(selector: Selector): Option[Int] = interfaceColors.get(selector)
+
+  private def assignInterfaceColors(): Unit = {
+    val conflictGroups = types.values.toList.collect { case i: InterfaceST => interfaceSelectors(i) } ++
+      types.values.toList.collect { case c: ClassST => implementedSelectors(c) }
+    val neighbors = conflictGroups.flatMap(g => g.map(s => s -> g.filterNot(_ == s).toSet)).groupMapReduce(_._1)(_._2)(_ ++ _)
+    interfaceColors = conflictGroups.flatten.distinct.foldLeft(Map.empty[Selector, Int]) { (colors, s) =>
+      val used = neighbors(s).flatMap(colors.get)
+      colors + (s -> Iterator.from(1).dropWhile(used.contains).next())
     }
   }
 }

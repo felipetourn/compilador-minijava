@@ -11,9 +11,9 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
   var genericParam: Option[Token] = None
   var modifier: TypeModifier = TypeModifier.NoModifier
   var permitted: List[ReferenceType] = List.empty[ReferenceType]
-  private val methods = mutable.LinkedHashMap.empty[(String, Int), MethodST]
-  private val discardedMethods = mutable.Set.empty[(String, Int)]
-  private val rejectedMethods = mutable.Set.empty[(String, Int)]
+  private val methods = mutable.LinkedHashMap.empty[Selector, MethodST]
+  private val discardedMethods = mutable.Set.empty[Selector]
+  private val rejectedMethods = mutable.Set.empty[Selector]
   private var consolidated: Boolean = false
   private var valid: Boolean = true
   private var inCycle: Boolean = false
@@ -156,9 +156,9 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
   }
 
   protected def inheritFrom(parents: List[(DefinedTypeST, Option[(String, Type)])]): Unit = {
-    val consolidatedMethods = mutable.LinkedHashMap.empty[(String, Int), MethodST]
-    val origins = mutable.Map.empty[(String, Int), DefinedTypeST]
-    val rejected = mutable.Set.empty[(String, Int)]
+    val consolidatedMethods = mutable.LinkedHashMap.empty[Selector, MethodST]
+    val origins = mutable.Map.empty[Selector, DefinedTypeST]
+    val rejected = mutable.Set.empty[Selector]
     parents.foreach { (parent, substitution) =>
       parent.methods.values.foreach { pm =>
         if pm.isInheritable then {
@@ -218,9 +218,9 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
 
   protected def checkInterfaceImplementation(): Unit = {}
 
-  protected def checkCompatibleInterfaces(interfaces: List[(DefinedTypeST, Option[(String, Type)])]): mutable.Set[(String, Int)] = {
-    val required = mutable.LinkedHashMap.empty[(String, Int), (MethodST, DefinedTypeST)]
-    val conflicts = mutable.Set.empty[(String, Int)]
+  protected def checkCompatibleInterfaces(interfaces: List[(DefinedTypeST, Option[(String, Type)])]): mutable.Set[Selector] = {
+    val required = mutable.LinkedHashMap.empty[Selector, (MethodST, DefinedTypeST)]
+    val conflicts = mutable.Set.empty[Selector]
     interfaces.foreach { (interface, substitution) =>
       interface.methods.values.foreach { im =>
         val method = im.instantiateMethod(substitution)
@@ -237,7 +237,7 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
   }
 
   protected def checkImplements(interface: DefinedTypeST, substitution: Option[(String, Type)],
-                                skipped: mutable.Set[(String, Int)]): Unit = {
+                                skipped: mutable.Set[Selector]): Unit = {
     interface.methods.values.foreach { im =>
       val required = im.instantiateMethod(substitution)
       if !skipped.contains(required.key) && !SymbolTable.instance.attempt(checkImplementation(required, interface)) then

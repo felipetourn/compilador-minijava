@@ -172,18 +172,25 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
       def redefinedMethod(m: MethodST): Option[MethodST] =
         parent.flatMap(_.findMethod(m.name, m.arity)).filter(pm => !pm.isStatic && pm.isInheritable)
 
-      val (redefinitions, newMethods) = dynamicMethods.partition(m => redefinedMethod(m).isDefined)
+      def interfaceOffset(m: MethodST): Int =
+        SymbolTable.instance.interfaceOffset(m.key).getOrElse(throw new IllegalStateException(s"method ${m.name} of class $name implements an interface method without offset"))
+
+      val implementedSelectors = SymbolTable.instance.implementedSelectors(this).toSet
+      val (redefinitions, ownMethods) = dynamicMethods.partition(m => redefinedMethod(m).isDefined)
+      val (implementations, newMethods) = ownMethods.partition(m => implementedSelectors.contains(m.key))
       redefinitions.foreach(m => redefinedMethod(m).foreach(pm => m.offset = pm.offset))
-      val parentMethodCount = parent.map(_.methodCount).getOrElse(0)
-      newMethods.zipWithIndex.foreach((m, i) => m.offset = parentMethodCount + i)
-      methodCount = parentMethodCount + newMethods.length
+      implementations.foreach(m => m.offset = interfaceOffset(m))
+      val firstNewOffset = (parent.map(_.methodCount).getOrElse(0) :: implementations.map(_.offset + 1)).max
+      newMethods.zipWithIndex.foreach((m, i) => m.offset = firstNewOffset + i)
+      methodCount = firstNewOffset + newMethods.length
       declaredUnits.foreach(_.assignOffsets())
     }
   }
 
   override def generate(): List[Instruction] = {
-    val labels = allMethods.filter(m => !m.isStatic && m.isInheritable).toList.sortBy(_.offset).map(_.label)
-    List(DATA, DW(vtLabel, labels), CODE) ++ declaredUnits.flatMap(_.generate())
+    val labels = allMethods.filter(m => !m.isStatic && m.isInheritable).map(m => m.offset -> m.label).toMap
+    val virtualTable = List.tabulate(methodCount)(i => labels.getOrElse(i, "0"))
+    List(DATA, DW(vtLabel, virtualTable), CODE) ++ declaredUnits.flatMap(_.generate())
   }
 
   def initializeAttributes(): List[Instruction] = {

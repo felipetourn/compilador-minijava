@@ -28,7 +28,8 @@ class InterfaceST(token: Token) extends DefinedTypeST(token) {
       SymbolTable.instance.findType("Object").flatMap(_.findMethod(name, arity)).filterNot(_.isStatic)
     )
 
-  override def assignOffsets(): Unit = {}
+  override def assignOffsets(): Unit =
+    allMethods.filter(m => m.declaredIn == this && !m.isStatic).foreach(m => m.offset = SymbolTable.instance.interfaceOffset(m.key).getOrElse(0))
 
   override def generate(): List[Instruction] = List.empty
 }
