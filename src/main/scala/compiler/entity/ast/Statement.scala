@@ -268,6 +268,15 @@ case class ClassicFor(token: Token, initialization: Option[Statement], condition
       case u: (Assignment | PostfixExpression) => u.check()
       case _ => throw new SemanticException(token, "update of for must be an assignment or ++/--")
     }
+
+  override def generate(): List[Instruction] = {
+    val start = LabelGenerator.newLabel("for")
+    val end = LabelGenerator.newLabel("endfor")
+    val initializationCode = initialization.toList.flatMap(_.generate())
+    val conditionCode = condition.toList.flatMap(c => c.generate() :+ BF(end))
+    val updateCode = update.toList.flatMap(u => u.generate() :+ POP)
+    initializationCode ++ List(LABEL(start)) ++ conditionCode ++ body.generate() ++ updateCode ++ List(JUMP(start), LABEL(end), FMEM(declaredLocals))
+  }
 }
 
 case class ForEach(token: Token, declaredType: Option[Type], id: Token, iterable: Expression, body: Statement) extends ForStatement {
