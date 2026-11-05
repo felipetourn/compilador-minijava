@@ -121,8 +121,10 @@ case class ChainedMethod(token: Token, args: List[Expression]) extends Chained w
         case _ => throw new IllegalStateException(s"unexpected receiver type ${r.name}")
       }
       case array: ArrayType =>
-        if token.lexeme == "toString" && args.isEmpty then ReferenceType.stringType
-        else throw new SemanticException(token, s"method ${token.lexeme} with ${args.length} parameters is not declared in ${array.displayName}")
+        SymbolTable.instance.findType("Object").flatMap(_.findMethod(token.lexeme, args.length)).filterNot(_.isStatic) match {
+          case Some(m) => checkMethodCall(m)
+          case None => throw new SemanticException(token, s"method ${token.lexeme} with ${args.length} parameters is not declared in ${array.displayName}")
+        }
       case _ => throw new SemanticException(token, s"method ${token.lexeme} cannot be called on a value of type ${receiverType.displayName}")
     }
   }

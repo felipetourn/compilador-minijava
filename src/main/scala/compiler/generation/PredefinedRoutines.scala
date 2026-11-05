@@ -7,7 +7,7 @@ object PredefinedRoutines:
 
   val bodies: Map[(String, String), List[Instruction]] = Map(
     ("Object", "debugPrint") -> List(LOAD(3), IPRINT, PRNLN), // imprime el entero recibido y un salto de línea
-    ("Object", "toString") -> (StringRoutines.creation("") :+ STORE(4)), // crea un String vacío y lo deja en la celda de retorno
+    ("Object", "toString") -> List(RMEM(1), LOAD(3), LOADREF(0), LOADREF(-1), PUSH_LABEL(StringRoutines.fromNameLabel), CALL, STORE(4)), // copia al heap el nombre de la clase del receptor (VT - 1) y lo deja en la celda de retorno
     ("System", "read") -> List(READ, STORE(3)), // lee de la entrada y lo deja en la celda de retorno
     ("System", "printB") -> List(LOAD(3), BPRINT), // imprime el boolean recibido
     ("System", "printC") -> List(LOAD(3), CPRINT), // imprime el char recibido
