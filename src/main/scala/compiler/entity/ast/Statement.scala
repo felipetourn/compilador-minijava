@@ -2,7 +2,7 @@ package compiler.entity.ast
 
 import compiler.entity.Token
 import compiler.entity.symbolTable.*
-import compiler.generation.Instruction.{BF, FMEM, JUMP, LABEL, LOAD, POP, PUSH, STORE}
+import compiler.generation.Instruction.{BF, CALL, DUP, FMEM, JUMP, LABEL, LOAD, LOADREF, POP, PUSH, RMEM, STORE}
 import compiler.generation.{Instruction, LabelGenerator}
 import compiler.semantic.{SemanticException, SymbolTable}
 
@@ -282,6 +282,7 @@ case class ClassicFor(token: Token, initialization: Option[Statement], condition
 case class ForEach(token: Token, declaredType: Option[Type], id: Token, iterable: Expression, body: Statement) extends ForStatement {
   private[ast] var declaredLocals: Int = 0
   private[ast] var localVariable: Option[LocalVariableST] = None
+  private[ast] var iteratorVariable: Option[LocalVariableST] = None
 
   override def check(): Unit = {
     val iterableType = iterable.check()
@@ -289,9 +290,20 @@ case class ForEach(token: Token, declaredType: Option[Type], id: Token, iterable
       throw new SemanticException(token, s"a value of type ${iterableType.displayName} cannot be iterated, it must conform to MiniIterable")
     )
     SymbolTable.instance.openScope()
+    declareIterator(iterableType)
     SymbolTable.instance.attempt(declareVariable(elementType))
     SymbolTable.instance.attempt(body.checkAsBody())
     declaredLocals = SymbolTable.instance.closeScope()
+  }
+
+  private def declareIterator(iterableType: ExpressionType): Unit = {
+    iterableType match {
+      case t: Type =>
+        val iterator = new LocalVariableST(id.copy(lexeme = s"$$iterator${SymbolTable.instance.localVariablesAlive}"), t)
+        SymbolTable.instance.declareLocalVariable(iterator)
+        iteratorVariable = Some(iterator)
+      case other => throw new IllegalStateException(s"iterable of type ${other.displayName} has no runtime value")
+    }
   }
 
   private def declareVariable(elementType: Type): Unit = {
@@ -306,5 +318,26 @@ case class ForEach(token: Token, declaredType: Option[Type], id: Token, iterable
     val local = new LocalVariableST(id, variableType)
     SymbolTable.instance.declareLocalVariable(local)
     localVariable = Some(local)
+  }
+
+  private def iterableMethod(name: String): MethodST =
+    SymbolTable.instance.findType("MiniIterable").flatMap(_.findMethod(name, 0))
+      .getOrElse(throw new IllegalStateException(s"method $name of MiniIterable is not declared"))
+
+  private def iterableCall(iterator: LocalVariableST, name: String): List[Instruction] = {
+    val m = iterableMethod(name)
+    val resultCell = if m.returnsValue then List(RMEM(1)) else List.empty
+    resultCell ++ List(LOAD(iterator.offset), DUP, LOADREF(0), LOADREF(m.offset), CALL)
+  }
+
+  override def generate(): List[Instruction] = {
+    val (iterator, variable) = (iteratorVariable, localVariable) match {
+      case (Some(i), Some(v)) => (i, v)
+      case _ => throw new IllegalStateException("variables of for were not resolved")
+    }
+    val start = LabelGenerator.newLabel("foreach")
+    val end = LabelGenerator.newLabel("endforeach")
+    (iterable.generate() :+ PUSH(0)) ++ iterableCall(iterator, "start") ++ List(LABEL(start)) ++ iterableCall(iterator, "hasNext") ++
+      List(BF(end)) ++ iterableCall(iterator, "next") ++ List(STORE(variable.offset)) ++ body.generate() ++ List(JUMP(start), LABEL(end), FMEM(declaredLocals))
   }
 }
