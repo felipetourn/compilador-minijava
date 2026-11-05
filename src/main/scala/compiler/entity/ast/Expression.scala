@@ -190,14 +190,19 @@ case class StaticMethodCall(token: Token, classToken: Token, args: List[Expressi
 }
 
 case class SuperAccess(token: Token, superToken: Token) extends Primary with SuperReference {
+  private val attributeLink = ChainedVar(token)
 
   override protected def isPrimaryAssignable: Boolean = true
 
   override protected def checkPrimary(): ExpressionType = {
     val parent = superclass()
     superclassType(parent)
-    ChainedVar(token).check(parent)
+    attributeLink.check(parent)
   }
+
+  override protected def generatePrimary(): List[Instruction] = LOAD(3) :: attributeLink.generate()
+
+  override protected def generatePrimaryStore(): List[Instruction] = LOAD(3) :: attributeLink.generateStore()
 }
 
 case class SuperMethodCall(token: Token, superToken: Token, args: List[Expression]) extends Primary with Call with SuperReference {
@@ -220,7 +225,9 @@ case class SuperMethodCall(token: Token, superToken: Token, args: List[Expressio
 
   override protected def generatePrimary(): List[Instruction] = {
     calledUnit match {
-      case Some(m: MethodST) => LOAD(3) :: generateInstanceCall(m, false)
+      case Some(m: MethodST) =>
+        if m.isStatic then generateStaticCall(m)
+        else LOAD(3) :: generateInstanceCall(m, false)
       case _ => throw new IllegalStateException(s"call to ${token.lexeme} was not resolved")
     }
   }
