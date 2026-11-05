@@ -37,6 +37,16 @@ sealed abstract class Chained extends ASTNode, Chainable {
 
   protected def generateLinkStore(): List[Instruction] =
     throw new IllegalStateException(s"generation of ${getClass.getSimpleName} is not implemented")
+
+  final def generateIncrement(operation: Instruction): List[Instruction] = {
+    chain match {
+      case None => generateLinkIncrement(operation)
+      case Some(c) => generateLink() ++ c.generateIncrement(operation)
+    }
+  }
+
+  protected def generateLinkIncrement(operation: Instruction): List[Instruction] =
+    throw new IllegalStateException(s"generation of ${getClass.getSimpleName} is not implemented")
 }
 
 case class ChainedVar(token: Token) extends Chained {
@@ -81,6 +91,13 @@ case class ChainedVar(token: Token) extends Chained {
   override protected def generateLinkStore(): List[Instruction] = {
     attribute match {
       case Some(a) => List(SWAP, STOREREF(a.offset))
+      case None => throw new IllegalStateException(s"attribute ${token.lexeme} was not resolved")
+    }
+  }
+
+  override protected def generateLinkIncrement(operation: Instruction): List[Instruction] = {
+    attribute match {
+      case Some(a) => PostfixIncrement.onReference(a.offset, operation)
       case None => throw new IllegalStateException(s"attribute ${token.lexeme} was not resolved")
     }
   }
@@ -144,6 +161,9 @@ case class ArrayAccess(token: Token, index: Expression) extends Chained {
   override protected def generateLink(): List[Instruction] = componentAddress :+ LOADREF(0)
 
   override protected def generateLinkStore(): List[Instruction] = componentAddress ++ List(SWAP, STOREREF(0))
+
+  override protected def generateLinkIncrement(operation: Instruction): List[Instruction] =
+    componentAddress ++ PostfixIncrement.onReference(0, operation)
 
   private def componentAddress: List[Instruction] =
     List(RMEM(1), SWAP) ++ index.generate() ++ List(PUSH_LABEL(ArrayRoutines.componentLabel), CALL)

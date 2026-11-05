@@ -106,6 +106,16 @@ sealed abstract class Primary extends Operand, Chainable {
 
   protected def generatePrimaryStore(): List[Instruction] =
     throw new IllegalStateException(s"generation of ${getClass.getSimpleName} is not implemented")
+
+  final def generateIncrement(operation: Instruction): List[Instruction] = {
+    chain match {
+      case None => generatePrimaryIncrement(operation)
+      case Some(c) => generatePrimary() ++ c.generateIncrement(operation)
+    }
+  }
+
+  protected def generatePrimaryIncrement(operation: Instruction): List[Instruction] =
+    throw new IllegalStateException(s"generation of ${getClass.getSimpleName} is not implemented")
 }
 
 case class StringLiteral(token: Token) extends Primary {
@@ -203,6 +213,8 @@ case class SuperAccess(token: Token, superToken: Token) extends Primary with Sup
   override protected def generatePrimary(): List[Instruction] = LOAD(3) :: attributeLink.generate()
 
   override protected def generatePrimaryStore(): List[Instruction] = LOAD(3) :: attributeLink.generateStore()
+
+  override protected def generatePrimaryIncrement(operation: Instruction): List[Instruction] = LOAD(3) :: attributeLink.generateIncrement(operation)
 }
 
 case class SuperMethodCall(token: Token, superToken: Token, args: List[Expression]) extends Primary with Call with SuperReference {
@@ -342,6 +354,15 @@ case class VarAccess(token: Token) extends Primary {
       case Some(a: AttributeST) => List(LOAD(3), SWAP, STOREREF(a.offset))
       case Some(p: ParameterST) => List(STORE(p.offset))
       case Some(l: LocalVariableST) => List(STORE(l.offset))
+      case _ => throw new IllegalStateException(s"variable ${token.lexeme} was not resolved")
+    }
+  }
+
+  override protected def generatePrimaryIncrement(operation: Instruction): List[Instruction] = {
+    variable match {
+      case Some(a: AttributeST) => LOAD(3) :: PostfixIncrement.onReference(a.offset, operation)
+      case Some(p: ParameterST) => List(LOAD(p.offset), DUP, PUSH(1), operation, STORE(p.offset))
+      case Some(l: LocalVariableST) => List(LOAD(l.offset), DUP, PUSH(1), operation, STORE(l.offset))
       case _ => throw new IllegalStateException(s"variable ${token.lexeme} was not resolved")
     }
   }
@@ -618,7 +639,7 @@ case class PostfixExpression(token: Token, operand: Primary) extends CompoundExp
       case DECREMENT => SUB
       case _ => throw new IllegalStateException(s"generation of postfix operator ${token.lexeme} is not implemented")
     }
-    operand.generate() ++ List(DUP, PUSH(1), operation) ++ operand.generateStore()
+    operand.generateIncrement(operation)
   }
 }
 
