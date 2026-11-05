@@ -1,5 +1,5 @@
-///izqder&5005&exitosamente
-// Referencias: null, this devuelto, accesos encadenados a atributos de otro objeto y toString de Object que devuelve un String vacio
+///izqCajader&5005&exitosamente
+// Referencias: null, this devuelto, accesos encadenados a atributos de otro objeto y toString de Object que devuelve el nombre de la clase (logro toString REAL, siempre activo)
 class Caja {
     Caja otra;
     int v;
