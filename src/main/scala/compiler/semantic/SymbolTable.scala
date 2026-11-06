@@ -4,13 +4,13 @@ import compiler.entity.TokenType.*
 import compiler.entity.ast.Block
 import compiler.entity.symbolTable.*
 import compiler.entity.symbolTable.Inheritance.*
-import compiler.entity.symbolTable.PrimitiveType.{booleanType, charType, intType}
+import compiler.entity.symbolTable.PrimitiveType.{booleanType, charType, doubleType, floatType, intType}
 import compiler.entity.symbolTable.ReferenceType.stringType
 import compiler.entity.symbolTable.Visibility.Public
 import compiler.entity.symbolTable.VoidType.voidType
 import compiler.entity.{Token, TokenType}
 import compiler.generation.Instruction.{CALL, CODE, HALT, PUSH_LABEL}
-import compiler.generation.{ArrayRoutines, HeapRoutines, Instruction, LabelGenerator, LambdaRoutines, StringRoutines}
+import compiler.generation.{ArrayRoutines, FloatRoutines, HeapRoutines, Instruction, LabelGenerator, LambdaRoutines, StringRoutines}
 
 import scala.collection.mutable
 import scala.compiletime.uninitialized
@@ -44,11 +44,15 @@ class SymbolTable {
     predefinedMethod(systemST, "printC", voidType, true, param("c", charType))
     predefinedMethod(systemST, "printI", voidType, true, param("i", intType))
     predefinedMethod(systemST, "printS", voidType, true, param("s", stringType))
+    predefinedMethod(systemST, "printF", voidType, true, param("f", floatType))
+    predefinedMethod(systemST, "printD", voidType, true, param("d", doubleType))
     predefinedMethod(systemST, "println", voidType, true)
     predefinedMethod(systemST, "printBln", voidType, true, param("b", booleanType))
     predefinedMethod(systemST, "printCln", voidType, true, param("c", charType))
     predefinedMethod(systemST, "printIln", voidType, true, param("i", intType))
     predefinedMethod(systemST, "printSln", voidType, true, param("s", stringType))
+    predefinedMethod(systemST, "printFln", voidType, true, param("f", floatType))
+    predefinedMethod(systemST, "printDln", voidType, true, param("d", doubleType))
 
     val elementType = GenericType(syntheticToken(GEN_IDENTIFIER, "T"))
     val miniIterableST = predefinedInterface("MiniIterable", elementType)
@@ -277,7 +281,7 @@ class SymbolTable {
       .getOrElse(throw new IllegalStateException("program has no static method main"))
     val units = types.values.toList.flatMap(_.generate())
     List(CODE, PUSH_LABEL(HeapRoutines.initLabel), CALL, PUSH_LABEL(main.label), CALL, HALT) ++ HeapRoutines.instructions ++ ArrayRoutines.instructions ++ StringRoutines.instructions ++
-      units ++ LambdaRoutines.instructions
+      FloatRoutines.instructions ++ units ++ LambdaRoutines.instructions
   }
 
   def checkMain(): Unit = {

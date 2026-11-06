@@ -5,7 +5,7 @@ import compiler.entity.TokenType.*
 import compiler.entity.symbolTable.*
 import compiler.entity.symbolTable.PrimitiveType.{booleanType, charType, intType}
 import compiler.generation.Instruction.{ADD, BF, BT, CALL, CODE, DATA, DIV, DUP, DW, EQ, GE, GT, JUMP, LABEL, LE, LOAD, LOADFP, LOADREF, LOADSP, LT, MOD, MUL, NE, NEG, POP, PUSH, PUSH_LABEL, RET, RMEM, STORE, STOREFP, STOREREF, SUB, SWAP}
-import compiler.generation.{ArrayRoutines, Instruction, LabelGenerator, LambdaRoutines, StringRoutines}
+import compiler.generation.{ArrayRoutines, FloatRoutines, Instruction, LabelGenerator, LambdaRoutines, StringRoutines}
 import compiler.semantic.{SemanticException, SymbolTable}
 
 type ConstantValue = Int | Float | Double | Boolean
@@ -312,6 +312,8 @@ case class PrimitiveLiteral(token: Token) extends Literal {
   override def generate(): List[Instruction] = {
     constantValue match {
       case Some(n: Int) => List(PUSH(n))
+      case Some(f: Float) => List(PUSH(java.lang.Float.floatToIntBits(f)))
+      case Some(_: Double) => List(PUSH(java.lang.Float.floatToIntBits(token.lexeme.toFloat)))
       case Some(b: Boolean) => List(PUSH(if b then 1 else 0))
       case _ => throw new IllegalStateException(s"generation of literal ${token.lexeme} is not implemented")
     }
@@ -616,9 +618,14 @@ case class InstanceOf(token: Token, left: CompoundExpression, typeToken: Token) 
 }
 
 case class UnaryExpression(token: Token, operand: CompoundExpression) extends CompoundExpression {
+  private[ast] var isFloating: Boolean = false
+
   override def check(): ExpressionType = {
     token.tokenType match {
-      case PLUS | MINUS => PrimitiveType.promote(numericType(operand.check()), intType)
+      case PLUS | MINUS =>
+        val operandType = PrimitiveType.promote(numericType(operand.check()), intType)
+        isFloating = !operandType.sameType(intType)
+        operandType
       case NOT =>
         checkOperand(operand, booleanType)
         booleanType
@@ -641,6 +648,7 @@ case class UnaryExpression(token: Token, operand: CompoundExpression) extends Co
   override def generate(): List[Instruction] = {
     val operation = token.tokenType match {
       case PLUS => List.empty
+      case MINUS if isFloating => FloatRoutines.negation
       case MINUS => List(NEG)
       case NOT => List(Instruction.NOT)
       case _ => throw new IllegalStateException(s"generation of unary operator ${token.lexeme} is not implemented")
