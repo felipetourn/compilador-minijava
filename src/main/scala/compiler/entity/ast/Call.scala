@@ -126,7 +126,7 @@ trait Call extends ASTNode {
     new SemanticException(token, s"cannot infer the type argument of ${token.lexeme}: ${t1.displayName} and ${t2.displayName} are incompatible")
 
   protected def generateStaticCall(m: MethodST): List[Instruction] =
-    (if m.returnsValue then List(RMEM(1)) else List.empty) ++ args.flatMap(_.generate()) ++ List(PUSH_LABEL(m.label), CALL)
+    (if m.returnsValue then List(RMEM(1)) else List.empty) ++ args.flatMap(_.generateCoerced()) ++ List(PUSH_LABEL(m.label), CALL)
 
   protected def generateInstanceCall(m: MethodST, dynamic: Boolean): List[Instruction] = {
     val resultCell = if m.returnsValue then List(RMEM(1), SWAP) else List.empty
@@ -134,7 +134,7 @@ trait Call extends ASTNode {
     resultCell ++ swapArguments ++ invocation
   }
 
-  protected def swapArguments: List[Instruction] = args.flatMap(_.generate() :+ SWAP)
+  protected def swapArguments: List[Instruction] = args.flatMap(_.generateCoerced() :+ SWAP)
 
   protected def generateConstructorCall(cst: ConstructorST): List[Instruction] =
     (DUP :: swapArguments) ++ List(PUSH_LABEL(cst.label), CALL)

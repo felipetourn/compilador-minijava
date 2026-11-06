@@ -11,6 +11,8 @@ import compiler.semantic.{SemanticException, SymbolTable}
 type ConstantValue = Int | Float | Double | Boolean
 
 sealed abstract class Expression extends ASTNode {
+  private[ast] var isCoercedToFloat: Boolean = false
+
   def check(): ExpressionType
 
   def isAssignable: Boolean = false
@@ -51,6 +53,7 @@ sealed abstract class Expression extends ASTNode {
     val expressionType = check()
     if !expressionType.convertsTo(target) && !(narrowing && narrowsToChar(expressionType, target)) then
       throw new SemanticException(errorToken, mismatch(expressionType.displayName))
+    isCoercedToFloat = target.isFloating && expressionType.convertsTo(intType)
   }
 
   private def narrowsToChar(expressionType: ExpressionType, target: Type): Boolean =
@@ -64,6 +67,9 @@ sealed abstract class Expression extends ASTNode {
   }
 
   def generate(): List[Instruction] = throw new IllegalStateException(s"generation of ${getClass.getSimpleName} is not implemented")
+
+  final def generateCoerced(): List[Instruction] =
+    if isCoercedToFloat then generate() ++ FloatRoutines.fromInt else generate()
 
   def generateStore(): List[Instruction] = throw new IllegalStateException(s"generation of ${getClass.getSimpleName} is not implemented")
 }
@@ -427,7 +433,7 @@ case class ParenthesizedExpression(token: Token, expression: Expression) extends
 
   override def usesTarget: Boolean = chain.isEmpty && expression.usesTarget
 
-  override protected def generatePrimary(): List[Instruction] = expression.generate()
+  override protected def generatePrimary(): List[Instruction] = expression.generateCoerced()
 }
 
 case class BinaryExpression(token: Token, left: CompoundExpression, right: CompoundExpression) extends CompoundExpression {
@@ -624,7 +630,7 @@ case class UnaryExpression(token: Token, operand: CompoundExpression) extends Co
     token.tokenType match {
       case PLUS | MINUS =>
         val operandType = PrimitiveType.promote(numericType(operand.check()), intType)
-        isFloating = !operandType.sameType(intType)
+        isFloating = operandType.isFloating
         operandType
       case NOT =>
         checkOperand(operand, booleanType)
@@ -688,7 +694,7 @@ case class Assignment(token: Token, left: CompoundExpression, right: Expression)
     }
   }
 
-  override def generate(): List[Instruction] = (right.generate() :+ DUP) ++ left.generateStore()
+  override def generate(): List[Instruction] = (right.generateCoerced() :+ DUP) ++ left.generateStore()
 }
 
 case class ArrayCreation(token: Token, baseType: Type, sizes: List[Expression]) extends Primary {
@@ -765,10 +771,14 @@ case class TernaryExpression(token: Token, condition: Expression, thenExpression
   override def needsTarget: Boolean = thenExpression.needsTarget || elseExpression.needsTarget
 
   private def numericBranches(thenType: PrimitiveType, elseType: PrimitiveType): PrimitiveType = {
-    if thenType.sameType(elseType) then thenType
-    else if thenType.sameType(charType) && elseExpression.fitsInChar(elseType) then charType
-    else if elseType.sameType(charType) && thenExpression.fitsInChar(thenType) then charType
-    else PrimitiveType.promote(thenType, elseType)
+    val resultType =
+      if thenType.sameType(elseType) then thenType
+      else if thenType.sameType(charType) && elseExpression.fitsInChar(elseType) then charType
+      else if elseType.sameType(charType) && thenExpression.fitsInChar(thenType) then charType
+      else PrimitiveType.promote(thenType, elseType)
+    thenExpression.isCoercedToFloat = resultType.isFloating && thenType.convertsTo(intType)
+    elseExpression.isCoercedToFloat = resultType.isFloating && elseType.convertsTo(intType)
+    resultType
   }
 
   override def usesTarget: Boolean = thenExpression.usesTarget || elseExpression.usesTarget
@@ -789,8 +799,8 @@ case class TernaryExpression(token: Token, condition: Expression, thenExpression
   override def generate(): List[Instruction] = {
     val elseStart = LabelGenerator.newLabel("ternaryelse")
     val end = LabelGenerator.newLabel("endternary")
-    condition.generate() ++ List(BF(elseStart)) ++ thenExpression.generate() ++ List(JUMP(end), LABEL(elseStart)) ++
-      elseExpression.generate() ++ List(LABEL(end))
+    condition.generate() ++ List(BF(elseStart)) ++ thenExpression.generateCoerced() ++ List(JUMP(end), LABEL(elseStart)) ++
+      elseExpression.generateCoerced() ++ List(LABEL(end))
   }
 }
 
@@ -843,7 +853,7 @@ case class Lambda(token: Token, parameters: List[Token], body: Expression) exten
     val routineLabel = s"lblMet$base"
     val objectLabel = s"lblObj$base"
     val bodyCode =
-      if m.returnsValue then body.generate() :+ STORE(m.arity + 4)
+      if m.returnsValue then body.generateCoerced() :+ STORE(m.arity + 4)
       else if body.leavesValue then body.generate() :+ POP
       else body.generate()
     val routine = List(LABEL(routineLabel), LOADFP, LOADSP, STOREFP) ++ bodyCode ++ List(STOREFP, RET(m.arity + 1))

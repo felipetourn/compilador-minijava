@@ -80,7 +80,7 @@ case class ReturnStatement(token: Token, expression: Option[Expression]) extends
 
   override def generate(): List[Instruction] = {
     val value = expression match {
-      case Some(e) => e.generate() :+ STORE(unit.returnCellOffset)
+      case Some(e) => e.generateCoerced() :+ STORE(unit.returnCellOffset)
       case None => List.empty
     }
     value ++ (FMEM(aliveLocals) :: unit.returnSequence)
@@ -184,7 +184,7 @@ case class TypedLocalDeclaration(token: Token, declaredType: Type, declarators: 
     }
   }
 
-  override def generate(): List[Instruction] = declarators.flatMap(d => d.initialization.map(_.generate()).getOrElse(List(PUSH(0))))
+  override def generate(): List[Instruction] = declarators.flatMap(d => d.initialization.map(_.generateCoerced()).getOrElse(List(PUSH(0))))
 }
 
 case class IfStatement(token: Token, condition: Expression, thenStatement: Statement, elseStatement: Option[Statement]) extends Statement {

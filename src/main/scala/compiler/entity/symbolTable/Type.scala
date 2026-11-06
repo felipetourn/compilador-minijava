@@ -65,6 +65,13 @@ extension (t: Type)
     }
   }
 
+  def isFloating: Boolean = {
+    t match {
+      case pt: PrimitiveType => pt.sameType(PrimitiveType.floatType) || pt.sameType(PrimitiveType.doubleType)
+      case _ => false
+    }
+  }
+
 case class VoidType(token: Token)
 
 object VoidType {

@@ -198,7 +198,7 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
   def initializeAttributes(): List[Instruction] = {
     declaredAttributes.flatMap { a =>
       a.initialization.toList.flatMap { init =>
-        (LOAD(3) :: init.generate()) :+ STOREREF(a.offset)
+        (LOAD(3) :: init.generateCoerced()) :+ STOREREF(a.offset)
       }
     }
   }

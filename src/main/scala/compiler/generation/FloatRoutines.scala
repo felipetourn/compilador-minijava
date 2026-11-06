@@ -7,6 +7,7 @@ object FloatRoutines:
   val unpackLabel: String = "float_unpack"
   val packLabel: String = "float_pack"
   val toStringLabel: String = "float_to_string"
+  val fromIntLabel: String = "int_to_float"
   private val unpackPositive: String = "float_unpack_positive"
   private val packFinite: String = "float_pack_finite"
   private val packShift: String = "float_pack_shift"
@@ -15,6 +16,9 @@ object FloatRoutines:
   private val packRounded: String = "float_pack_rounded"
   private val packSigned: String = "float_pack_signed"
   private val packEnd: String = "float_pack_end"
+  private val fromIntNotMinimum: String = "int_to_float_not_minimum"
+  private val fromIntPositive: String = "int_to_float_positive"
+  private val fromIntEnd: String = "int_to_float_end"
   private val toStringInfinite: String = "float_to_string_infinite"
   private val toStringPositiveInfinite: String = "float_to_string_positive_infinite"
   private val toStringFinite: String = "float_to_string_finite"
@@ -59,6 +63,7 @@ object FloatRoutines:
   private val signBit: Int = Int.MinValue
   private val hiddenBit: Int = 8388608
   private val infinityBits: Int = 2139095040
+  private val minimumIntBits: Int = -822083584
 
   private val sign: Int = 0
   private val exponent: Int = -1
@@ -112,6 +117,21 @@ object FloatRoutines:
     LABEL(packSigned), LOAD(5), BF(packEnd), LOAD(3), PUSH(signBit), ADD, STORE(3), // si es negativo prende el bit de signo
     LABEL(packEnd), LOAD(3), STORE(5), // deja el resultado en 5
     STOREFP, RET(2) // restaura fp y saca e y m
+  )
+
+  private val fromIntRoutine: List[Instruction] = List(
+    LABEL(fromIntLabel), LOADFP, LOADSP, STOREFP, // int_to_float(n): n en 3, resultado en 3
+    LOAD(3), PUSH(0), EQ, BT(fromIntEnd), // 0 tiene los mismos bits como float
+    LOAD(3), PUSH(signBit), EQ, BF(fromIntNotMinimum), PUSH(minimumIntBits), STORE(3), JUMP(fromIntEnd), // el mínimo int no tiene opuesto: -2^31 directo
+    LABEL(fromIntNotMinimum), LOAD(3), LOAD(3), PUSH(0), LT, BF(fromIntPositive), LOAD(0), NEG, STORE(0), // m = |n| en la local 0
+    LABEL(fromIntPositive), PUSH(156) // e en la local -1: m * 2^(e - 156) = |n|
+  ) ++ List(16, 8, 4, 2, 1).flatMap { k => // normaliza m a [2^30, 2^31) corriendo de a 16, 8, 4, 2 y 1 bits
+    val shifted = s"int_to_float_shifted_$k"
+    List(LOAD(0), PUSH(1 << (31 - k)), LT, BF(shifted), LOAD(0), PUSH(1 << k), MUL, STORE(0), LOAD(-1), PUSH(k), SUB, STORE(-1), LABEL(shifted))
+  } ++ List(
+    LOAD(3), PUSH(0), LT, LOAD(-1), LOAD(0), PUSH_LABEL(packLabel), CALL, STORE(3), // float_pack(signo, e, m) redondea si |n| > 2^24
+    FMEM(2), // libera m y e
+    LABEL(fromIntEnd), STOREFP, RET(0) // restaura fp; el resultado queda en la celda de n
   )
 
   private def append(value: List[Instruction]): List[Instruction] = // agrega al texto el caracter que deja value y avanza la posición
@@ -232,4 +252,6 @@ object FloatRoutines:
 
   val negation: List[Instruction] = List(PUSH(signBit), ADD) // menos unario: invierte el bit de signo sumando el mínimo int
 
-  val instructions: List[Instruction] = unpack ++ pack ++ floatToString
+  val fromInt: List[Instruction] = List(PUSH_LABEL(fromIntLabel), CALL) // convierte a float el int del tope
+
+  val instructions: List[Instruction] = unpack ++ pack ++ fromIntRoutine ++ floatToString
