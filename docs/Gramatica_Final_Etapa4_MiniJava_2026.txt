@@ -42,6 +42,10 @@
 <TipoPrimitivo> ::= boolean | char | int | float | double
 <TipoGenericoOpcional> ::= < <InstanciadoOParametrico> > | ε
 <InstanciadoOParametrico> ::= idGen | <TipoReferencia>
+<ArgumentosTipoOpcional> ::= <ArgumentosTipo> | ε
+<ArgumentosTipo> ::= < <ListaArgumentosTipo> >
+<ListaArgumentosTipo> ::= <InstanciadoOParametrico> <RestoListaArgumentosTipo>
+<RestoListaArgumentosTipo> ::= , <ListaArgumentosTipo> | ε
 <ArgsFormales> ::= ( <ListaArgsFormalesOpcional> )
 <ListaArgsFormalesOpcional> ::= <ListaArgsFormales> | ε
 <ListaArgsFormales> ::= <ArgFormal> <RestoArgumentos>
@@ -54,8 +58,8 @@
 <ListaDecl> ::= idMetVar <InicOpcional> <RestoListaDecl>
 <InicOpcional> ::= = <ExpresionValor> | ε
 <RestoListaDecl> ::= , <ListaDecl> | ε
-<RestoSentIdClase> ::= <TipoGenericoOpcional> <RestoDeclLocal> | . idMetVar <ArgsActuales> <ColaExpresion>
-<RestoSentSuper> ::= <ArgsActuales> | . idMetVar <ArgsActualesOpcional> <ColaExpresion>
+<RestoSentIdClase> ::= <TipoGenericoOpcional> <RestoDeclLocal> | . <ArgumentosTipoOpcional> idMetVar <ArgsActuales> <ColaExpresion>
+<RestoSentSuper> ::= <ArgsActuales> | . <RestoAccesoSuper> <ColaExpresion>
 <VarLocal> ::= var idMetVar = <ExpresionValor>
 <Return> ::= return <ExpresionOpcional>
 <ExpresionOpcional> ::= <Expresion> | ε
@@ -67,7 +71,7 @@
 <RestoForVar> ::= = <ExpresionValor> ; <RestoForClasico> | : <Expresion>
 <RestoDeclFor> ::= <DimensionesOpcionales> idMetVar <RestoForDecl>
 <RestoForDecl> ::= <InicOpcional> ; <RestoForClasico> | : <Expresion>
-<RestoForIdClase> ::= <TipoGenericoOpcional> <RestoDeclFor> | . idMetVar <ArgsActuales> <ColaExpresion> ; <RestoForClasico>
+<RestoForIdClase> ::= <TipoGenericoOpcional> <RestoDeclFor> | . <ArgumentosTipoOpcional> idMetVar <ArgsActuales> <ColaExpresion> ; <RestoForClasico>
 <RestoForClasico> ::= <ExpresionOpcional> ; <ExpresionOpcional>
 <ExpresionSinIdClase> ::= idMetVar <ArgsActualesOpcional> <ColaExpresion> | <ExpresionParentizada> <ColaExpresion> | <ExpresionCompuestaSinIdNiParen> <RestoExpresion>
 <Expresion> ::= idMetVar <RestoExpresionIdMetVar> | ( <RestoExpresionParen> | <ExpresionSinIdMetVarNiParen>
@@ -100,7 +104,8 @@
 <PostfijoOpcional> ::= ++ | -- | ε
 <Primitivo> ::= true | false | intLiteral | charLiteral | floatLiteral | doubleLiteral | null
 <Referencia> ::= <Primario> <RestoReferencia>
-<RestoReferencia> ::= . idMetVar <ArgsActualesOpcional> <RestoReferencia> | <AccesoArreglo> <RestoReferencia> | ε
+<RestoReferencia> ::= . <RestoEncadenado> <RestoReferencia> | <AccesoArreglo> <RestoReferencia> | ε
+<RestoEncadenado> ::= idMetVar <ArgsActualesOpcional> | <ArgumentosTipo> idMetVar <ArgsActuales>
 <AccesoArreglo> ::= [ <Expresion> ]
 <ArgsActualesOpcional> ::= <ArgsActuales> | ε
 <ArgsActuales> ::= ( <ListaExpsOpcional> )
@@ -109,8 +114,9 @@
 <RestoListaExps> ::= , <ListaExps> | ε
 <Primario> ::= this | <AccesoSuper> | stringLiteral | idMetVar <ArgsActualesOpcional> | new <Creacion> | <LlamadaMetodoEstatico> | <ExpresionParentizada>
 <ExpresionParentizada> ::= ( <Expresion> )
-<LlamadaMetodoEstatico> ::= idClase . idMetVar <ArgsActuales>
-<AccesoSuper> ::= super . idMetVar <ArgsActualesOpcional>
+<LlamadaMetodoEstatico> ::= idClase . <ArgumentosTipoOpcional> idMetVar <ArgsActuales>
+<AccesoSuper> ::= super . <RestoAccesoSuper>
+<RestoAccesoSuper> ::= idMetVar <ArgsActualesOpcional> | <ArgumentosTipo> idMetVar <ArgsActuales>
 <Creacion> ::= <TipoPrimitivoOGenerico> <RestoArreglo> | idClase <RestoCreacionIdClase>
 <RestoCreacionIdClase> ::= < <RestoDiamante> | <RestoCreacion>
 <RestoDiamante> ::= > <ArgsActuales> | <InstanciadoOParametrico> > <RestoCreacion>
@@ -146,7 +152,8 @@
 <ExpresionBasicaSinThis> ::= <OperadorUnario> <OperandoSinThis> | <OperandoSinThis>
 <OperandoSinThis> ::= <Primitivo> | <ReferenciaSinThis> <PostfijoOpcional>
 <ReferenciaSinThis> ::= <PrimarioSinThis> <RestoReferenciaSinThis>
-<RestoReferenciaSinThis> ::= . idMetVar <ArgsActualesOpcionalSinThis> <RestoReferenciaSinThis> | <AccesoArregloSinThis> <RestoReferenciaSinThis> | ε
+<RestoReferenciaSinThis> ::= . <RestoEncadenadoSinThis> <RestoReferenciaSinThis> | <AccesoArregloSinThis> <RestoReferenciaSinThis> | ε
+<RestoEncadenadoSinThis> ::= idMetVar <ArgsActualesOpcionalSinThis> | <ArgumentosTipo> idMetVar <ArgsActualesSinThis>
 <AccesoArregloSinThis> ::= [ <ExpresionSinThis> ]
 <ArgsActualesOpcionalSinThis> ::= <ArgsActualesSinThis> | ε
 <ArgsActualesSinThis> ::= ( <ListaExpsOpcionalSinThis> )
@@ -155,7 +162,7 @@
 <RestoListaExpsSinThis> ::= , <ListaExpsSinThis> | ε
 <PrimarioSinThis> ::= stringLiteral | idMetVar <ArgsActualesOpcionalSinThis> | new <CreacionSinThis> | <LlamadaMetodoEstaticoSinThis> | <ExpresionParentizadaSinThis>
 <ExpresionParentizadaSinThis> ::= ( <ExpresionSinThis> )
-<LlamadaMetodoEstaticoSinThis> ::= idClase . idMetVar <ArgsActualesSinThis>
+<LlamadaMetodoEstaticoSinThis> ::= idClase . <ArgumentosTipoOpcional> idMetVar <ArgsActualesSinThis>
 <CreacionSinThis> ::= <TipoPrimitivoOGenerico> <RestoArregloSinThis> | idClase <RestoCreacionIdClaseSinThis>
 <RestoCreacionIdClaseSinThis> ::= < <RestoDiamanteSinThis> | <RestoCreacionSinThis>
 <RestoDiamanteSinThis> ::= > <ArgsActualesSinThis> | <InstanciadoOParametrico> > <RestoCreacionSinThis>
