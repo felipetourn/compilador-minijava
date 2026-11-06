@@ -102,21 +102,9 @@ case class CallStatement(token: Token, expression: Expression) extends Statement
       throw new SemanticException(token, "only method calls, object creations and ++/-- can be used as statements")
   }
 
-  private def leavesValue: Boolean =
-    expression match {
-      case p: Primary => p.lastInChain match {
-        case c: Call => c.calledUnit match {
-          case Some(m: MethodST) => m.returnsValue
-          case _ => true
-        }
-        case _ => true
-      }
-      case _ => true
-    }
-
   override def generate(): List[Instruction] = {
     val code = expression.generate()
-    if leavesValue then code :+ POP else code
+    if expression.leavesValue then code :+ POP else code
   }
 }
 

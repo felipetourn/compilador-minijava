@@ -10,7 +10,7 @@ import compiler.entity.symbolTable.Visibility.Public
 import compiler.entity.symbolTable.VoidType.voidType
 import compiler.entity.{Token, TokenType}
 import compiler.generation.Instruction.{CALL, CODE, HALT, PUSH_LABEL}
-import compiler.generation.{ArrayRoutines, HeapRoutines, Instruction, LabelGenerator, StringRoutines}
+import compiler.generation.{ArrayRoutines, HeapRoutines, Instruction, LabelGenerator, LambdaRoutines, StringRoutines}
 
 import scala.collection.mutable
 import scala.compiletime.uninitialized
@@ -272,10 +272,12 @@ class SymbolTable {
 
   def generate(): List[Instruction] = {
     LabelGenerator.reset()
+    LambdaRoutines.reset()
     val main = types.values.view.flatMap(_.findMethod("main", 0)).find(_.isStatic)
       .getOrElse(throw new IllegalStateException("program has no static method main"))
+    val units = types.values.toList.flatMap(_.generate())
     List(CODE, PUSH_LABEL(HeapRoutines.initLabel), CALL, PUSH_LABEL(main.label), CALL, HALT) ++ HeapRoutines.instructions ++ ArrayRoutines.instructions ++ StringRoutines.instructions ++
-      types.values.flatMap(_.generate())
+      units ++ LambdaRoutines.instructions
   }
 
   def checkMain(): Unit = {

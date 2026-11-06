@@ -4,8 +4,8 @@ import compiler.entity.Token
 import compiler.entity.TokenType.*
 import compiler.entity.symbolTable.*
 import compiler.entity.symbolTable.PrimitiveType.{booleanType, charType, intType}
-import compiler.generation.Instruction.{ADD, BF, BT, CALL, DIV, DUP, EQ, GE, GT, JUMP, LABEL, LE, LOAD, LOADREF, LT, MOD, MUL, NE, NEG, POP, PUSH, PUSH_LABEL, RMEM, STORE, STOREREF, SUB, SWAP}
-import compiler.generation.{ArrayRoutines, Instruction, LabelGenerator, StringRoutines}
+import compiler.generation.Instruction.{ADD, BF, BT, CALL, CODE, DATA, DIV, DUP, DW, EQ, GE, GT, JUMP, LABEL, LE, LOAD, LOADFP, LOADREF, LOADSP, LT, MOD, MUL, NE, NEG, POP, PUSH, PUSH_LABEL, RET, RMEM, STORE, STOREFP, STOREREF, SUB, SWAP}
+import compiler.generation.{ArrayRoutines, Instruction, LabelGenerator, LambdaRoutines, StringRoutines}
 import compiler.semantic.{SemanticException, SymbolTable}
 
 type ConstantValue = Int | Float | Double | Boolean
@@ -22,6 +22,17 @@ sealed abstract class Expression extends ASTNode {
   def usesTarget: Boolean = needsTarget
 
   def constantValue: Option[ConstantValue] = None
+
+  def leavesValue: Boolean = this match {
+    case p: Primary => p.lastInChain match {
+      case c: Call => c.calledUnit match {
+        case Some(m: MethodST) => m.returnsValue
+        case _ => true
+      }
+      case _ => true
+    }
+    case _ => true
+  }
 
   protected def checkOperand(operand: Expression, expectedType: Type): Unit = {
     val operandType = operand.check()
@@ -762,6 +773,9 @@ case class TernaryExpression(token: Token, condition: Expression, thenExpression
 }
 
 case class Lambda(token: Token, parameters: List[Token], body: Expression) extends Expression {
+  private[ast] var functionalMethod: Option[MethodST] = None
+  private[ast] var lambdaParameters: List[LocalVariableST] = List.empty
+  private val runtimeName: String = "Lambda"
 
   override def needsTarget: Boolean = true
 
@@ -775,6 +789,9 @@ case class Lambda(token: Token, parameters: List[Token], body: Expression) exten
         val lambdaParams = parameters.zip(m.parameters).map((parameterToken, parameterST) =>
           new LocalVariableST(parameterToken, parameterST.paramType)
         )
+        lambdaParams.zipWithIndex.foreach((p, i) => p.offset = m.arity + 3 - i)
+        functionalMethod = Some(m)
+        lambdaParameters = lambdaParams
         SymbolTable.instance.openLambdaScope(lambdaParams)
         try {
           checkBody(m)
@@ -797,4 +814,25 @@ case class Lambda(token: Token, parameters: List[Token], body: Expression) exten
         }
     }
   }
+
+  override def generate(): List[Instruction] = {
+    val m = functionalMethod.getOrElse(throw new IllegalStateException("lambda was not checked against a functional interface"))
+    val base = "$" + LabelGenerator.newLabel("lambda")
+    val routineLabel = s"lblMet$base"
+    val objectLabel = s"lblObj$base"
+    val bodyCode =
+      if m.returnsValue then body.generate() :+ STORE(m.arity + 4)
+      else if body.leavesValue then body.generate() :+ POP
+      else body.generate()
+    val routine = List(LABEL(routineLabel), LOADFP, LOADSP, STOREFP) ++ bodyCode ++ List(STOREFP, RET(m.arity + 1))
+    val virtualTable = List.tabulate(m.offset + 1)(i => if i == 0 then objectToStringLabel else if i == m.offset then routineLabel else "0")
+    val data = List(DATA, DW(ClassST.nameLabel(base), List(runtimeName.length.toString, s"\"$runtimeName\"")),
+      DW(ClassST.namePointerLabel(base), List(ClassST.nameLabel(base))), DW(ClassST.vtLabel(base), virtualTable), DW(objectLabel, List(ClassST.vtLabel(base))), CODE)
+    LambdaRoutines.add(data ++ routine)
+    List(PUSH_LABEL(objectLabel))
+  }
+
+  private def objectToStringLabel: String =
+    SymbolTable.instance.findType("Object").flatMap(_.findMethod("toString", 0)).map(_.label)
+      .getOrElse(throw new IllegalStateException("method toString of Object is not declared"))
 }
