@@ -430,6 +430,8 @@ case class ParenthesizedExpression(token: Token, expression: Expression) extends
 
 case class BinaryExpression(token: Token, left: CompoundExpression, right: CompoundExpression) extends CompoundExpression {
   private[ast] var isConcatenation: Boolean = false
+  private[ast] var leftOperandType: Option[ExpressionType] = None
+  private[ast] var rightOperandType: Option[ExpressionType] = None
 
   override def check(): ExpressionType = {
     token.tokenType match {
@@ -438,6 +440,8 @@ case class BinaryExpression(token: Token, left: CompoundExpression, right: Compo
         val rightType = right.check()
         if token.tokenType == PLUS && (isString(leftType) || isString(rightType)) then {
           isConcatenation = true
+          leftOperandType = Some(leftType)
+          rightOperandType = Some(rightType)
           concatenation(leftType, rightType)
         } else PrimitiveType.promote(numericType(leftType), numericType(rightType))
       case LESS | LESS_EQUAL | GREATER | GREATER_EQUAL =>
@@ -488,7 +492,17 @@ case class BinaryExpression(token: Token, left: CompoundExpression, right: Compo
     token.tokenType match {
       case AND => shortCircuit(BF(_))
       case OR => shortCircuit(BT(_))
+      case _ if isConcatenation =>
+        (RMEM(1) :: stringOf(left, leftOperandType)) ++ stringOf(right, rightOperandType) ++ List(PUSH_LABEL(StringRoutines.concatenationLabel), CALL)
       case _ => left.generate() ++ right.generate() :+ operation
+    }
+  }
+
+  private def stringOf(operand: CompoundExpression, operandType: Option[ExpressionType]): List[Instruction] = {
+    operandType match {
+      case Some(t: Type) if t.sameType(charType) => (RMEM(1) :: operand.generate()) ++ List(PUSH_LABEL(StringRoutines.charToStringLabel), CALL)
+      case Some(t: Type) if t.sameType(intType) => (RMEM(1) :: operand.generate()) ++ List(PUSH_LABEL(StringRoutines.intToStringLabel), CALL)
+      case _ => operand.generate()
     }
   }
 
