@@ -440,6 +440,7 @@ case class BinaryExpression(token: Token, left: CompoundExpression, right: Compo
   private[ast] var isConcatenation: Boolean = false
   private[ast] var leftOperandType: Option[ExpressionType] = None
   private[ast] var rightOperandType: Option[ExpressionType] = None
+  private[ast] var isFloatOperation: Boolean = false
 
   override def check(): ExpressionType = {
     token.tokenType match {
@@ -451,10 +452,9 @@ case class BinaryExpression(token: Token, left: CompoundExpression, right: Compo
           leftOperandType = Some(leftType)
           rightOperandType = Some(rightType)
           concatenation(leftType, rightType)
-        } else PrimitiveType.promote(numericType(leftType), numericType(rightType))
+        } else promoteOperands(numericType(leftType), numericType(rightType))
       case LESS | LESS_EQUAL | GREATER | GREATER_EQUAL =>
-        numericType(left.check())
-        numericType(right.check())
+        promoteOperands(numericType(left.check()), numericType(right.check()))
         booleanType
       case AND | OR =>
         checkOperand(left, booleanType)
@@ -465,7 +465,9 @@ case class BinaryExpression(token: Token, left: CompoundExpression, right: Compo
         val rightType = right.check()
         (leftType, rightType) match {
           case (_: NullType, _: NullType) => booleanType
-          case (lt: PrimitiveType, rt: PrimitiveType) if lt.isNumeric && rt.isNumeric => booleanType
+          case (lt: PrimitiveType, rt: PrimitiveType) if lt.isNumeric && rt.isNumeric =>
+            promoteOperands(lt, rt)
+            booleanType
           case (lt: Type, rt) if rt.conformsTo(lt) => booleanType
           case (lt, rt: Type) if lt.conformsTo(rt) => booleanType
           case _ =>
@@ -474,6 +476,30 @@ case class BinaryExpression(token: Token, left: CompoundExpression, right: Compo
       case _ => throw new IllegalStateException(s"unexpected binary operator ${token.tokenType}")
     }
   }
+
+  private def promoteOperands(leftType: PrimitiveType, rightType: PrimitiveType): PrimitiveType = {
+    val promotedType = PrimitiveType.promote(leftType, rightType)
+    isFloatOperation = promotedType.isFloating
+    left.isCoercedToFloat = isFloatOperation && leftType.convertsTo(intType)
+    right.isCoercedToFloat = isFloatOperation && rightType.convertsTo(intType)
+    promotedType
+  }
+
+  private def floatOperation: List[Instruction] =
+    token.tokenType match {
+      case PLUS => FloatRoutines.addition
+      case MINUS => FloatRoutines.negation ++ FloatRoutines.addition
+      case TIMES => FloatRoutines.multiplication
+      case DIVIDE => FloatRoutines.division
+      case MODULE => FloatRoutines.remainder
+      case LESS => FloatRoutines.comparison ++ List(PUSH(0), LT)
+      case LESS_EQUAL => FloatRoutines.comparison ++ List(PUSH(0), LE)
+      case GREATER => (SWAP :: FloatRoutines.comparison) ++ List(PUSH(0), LT)
+      case GREATER_EQUAL => (SWAP :: FloatRoutines.comparison) ++ List(PUSH(0), LE)
+      case EQUAL_EQUAL => FloatRoutines.comparison ++ List(PUSH(0), EQ)
+      case NOT_EQUAL => FloatRoutines.comparison ++ List(PUSH(0), NE)
+      case _ => throw new IllegalStateException(s"generation of float operator ${token.lexeme} is not implemented")
+    }
 
   private def operation: Instruction =
     token.tokenType match {
@@ -502,6 +528,7 @@ case class BinaryExpression(token: Token, left: CompoundExpression, right: Compo
       case OR => shortCircuit(BT(_))
       case _ if isConcatenation =>
         (RMEM(1) :: stringOf(left, leftOperandType)) ++ stringOf(right, rightOperandType) ++ List(PUSH_LABEL(StringRoutines.concatenationLabel), CALL)
+      case _ if isFloatOperation => left.generateCoerced() ++ right.generateCoerced() ++ floatOperation
       case _ => left.generate() ++ right.generate() :+ operation
     }
   }

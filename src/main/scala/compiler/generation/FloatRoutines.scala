@@ -8,6 +8,11 @@ object FloatRoutines:
   val packLabel: String = "float_pack"
   val toStringLabel: String = "float_to_string"
   val fromIntLabel: String = "int_to_float"
+  val compareLabel: String = "float_compare"
+  val addLabel: String = "float_add"
+  val multiplyLabel: String = "float_mul"
+  val divideLabel: String = "float_div"
+  val remainderLabel: String = "float_rem"
   private val unpackPositive: String = "float_unpack_positive"
   private val packFinite: String = "float_pack_finite"
   private val packShift: String = "float_pack_shift"
@@ -19,6 +24,50 @@ object FloatRoutines:
   private val fromIntNotMinimum: String = "int_to_float_not_minimum"
   private val fromIntPositive: String = "int_to_float_positive"
   private val fromIntEnd: String = "int_to_float_end"
+  private val compareOrdered: String = "float_compare_ordered"
+  private val compareLeftKey: String = "float_compare_left_key"
+  private val compareRightKey: String = "float_compare_right_key"
+  private val compareNotLess: String = "float_compare_not_less"
+  private val compareEnd: String = "float_compare_end"
+  private val addNotNaN: String = "float_add_not_nan"
+  private val addLeftFinite: String = "float_add_left_finite"
+  private val addRight: String = "float_add_right"
+  private val addLeftNonZero: String = "float_add_left_non_zero"
+  private val addOrdered: String = "float_add_ordered"
+  private val addShift: String = "float_add_shift"
+  private val addAligned: String = "float_add_aligned"
+  private val addSticky: String = "float_add_sticky"
+  private val addDifferentSigns: String = "float_add_different_signs"
+  private val addNotCancelled: String = "float_add_not_cancelled"
+  private val addRightBigger: String = "float_add_right_bigger"
+  private val addNormalize: String = "float_add_normalize"
+  private val addPack: String = "float_add_pack"
+  private val addEnd: String = "float_add_end"
+  private val multiplyNaN: String = "float_mul_nan"
+  private val multiplyNotNaN: String = "float_mul_not_nan"
+  private val multiplyLeftFinite: String = "float_mul_left_finite"
+  private val multiplyRightFinite: String = "float_mul_right_finite"
+  private val multiplyNonZero: String = "float_mul_non_zero"
+  private val multiplyNormalized: String = "float_mul_normalized"
+  private val multiplyPack: String = "float_mul_pack"
+  private val multiplyEnd: String = "float_mul_end"
+  private val divideNaN: String = "float_div_nan"
+  private val divideNotNaN: String = "float_div_not_nan"
+  private val divideLeftFinite: String = "float_div_left_finite"
+  private val divideRightNonZero: String = "float_div_right_non_zero"
+  private val divideZero: String = "float_div_zero"
+  private val divideNonZero: String = "float_div_non_zero"
+  private val divideLoop: String = "float_div_loop"
+  private val divideNoSubtraction: String = "float_div_no_subtraction"
+  private val dividePack: String = "float_div_pack"
+  private val divideEnd: String = "float_div_end"
+  private val remainderFinite: String = "float_rem_finite"
+  private val remainderLoop: String = "float_rem_loop"
+  private val remainderReduced: String = "float_rem_reduced"
+  private val remainderNonZero: String = "float_rem_non_zero"
+  private val remainderNormalize: String = "float_rem_normalize"
+  private val remainderPack: String = "float_rem_pack"
+  private val remainderEnd: String = "float_rem_end"
   private val toStringInfinite: String = "float_to_string_infinite"
   private val toStringPositiveInfinite: String = "float_to_string_positive_infinite"
   private val toStringFinite: String = "float_to_string_finite"
@@ -64,6 +113,8 @@ object FloatRoutines:
   private val hiddenBit: Int = 8388608
   private val infinityBits: Int = 2139095040
   private val minimumIntBits: Int = -822083584
+  private val nanBits: Int = 2143289344
+  private val normalBound: Int = 1 << 30
 
   private val sign: Int = 0
   private val exponent: Int = -1
@@ -90,6 +141,13 @@ object FloatRoutines:
   private val localCells: Int = 22
   private val bufferCells: Int = 120
   private val textStart: Int = 20
+
+  private val leftSign: Int = 0
+  private val leftExponent: Int = -1
+  private val leftSignificand: Int = -2
+  private val rightSign: Int = -3
+  private val rightExponent: Int = -4
+  private val rightSignificand: Int = -5
 
   private val unpack: List[Instruction] = List(
     LABEL(unpackLabel), LOADFP, LOADSP, STOREFP, // float_unpack(x, _, _): x en 5; deja el signo en 5, el exponente en 4 y la fracción en 3
@@ -132,6 +190,160 @@ object FloatRoutines:
     LOAD(3), PUSH(0), LT, LOAD(-1), LOAD(0), PUSH_LABEL(packLabel), CALL, STORE(3), // float_pack(signo, e, m) redondea si |n| > 2^24
     FMEM(2), // libera m y e
     LABEL(fromIntEnd), STOREFP, RET(0) // restaura fp; el resultado queda en la celda de n
+  )
+
+  private val unpackOperands: List[Instruction] = List( // deja signo, exponente y fracción de a (en 4) en las locales 0, -1 y -2, y los de b (en 3) en -3, -4 y -5
+    LOAD(4), PUSH(0), PUSH(0), PUSH_LABEL(unpackLabel), CALL, LOAD(3), PUSH(0), PUSH(0), PUSH_LABEL(unpackLabel), CALL
+  )
+
+  private def isNaN(e: Int, f: Int): List[Instruction] = List(LOAD(e), PUSH(255), EQ, LOAD(f), PUSH(0), NE, AND) // exponente 255 con fracción
+
+  private def isInfinite(e: Int, f: Int): List[Instruction] = List(LOAD(e), PUSH(255), EQ, LOAD(f), PUSH(0), EQ, AND) // exponente 255 sin fracción
+
+  private def isZero(e: Int, f: Int): List[Instruction] = List(LOAD(e), PUSH(0), EQ, LOAD(f), PUSH(0), EQ, AND) // exponente y fracción en 0
+
+  private def result(value: List[Instruction], end: String): List[Instruction] = value ++ List(STORE(4), JUMP(end)) // deja value en la celda de a y termina
+
+  private def signed(bits: Int): List[Instruction] = List(PUSH(bits), LOAD(leftSign), PUSH(signBit), MUL, ADD) // bits con el signo de la local 0 (0 o 1 por el mínimo int)
+
+  private def normalize(e: Int, f: Int, prefix: String): List[Instruction] = List( // mantisa con el bit implícito en [2^23, 2^24): vale m * 2^(e - 150)
+    LOAD(e), PUSH(0), EQ, BF(s"${prefix}_normal"), PUSH(1), STORE(e), // subnormal: exponente 1 sin bit implícito
+    LABEL(s"${prefix}_shift"), LOAD(f), PUSH(hiddenBit), LT, BF(s"${prefix}_ready"), LOAD(f), PUSH(2), MUL, STORE(f), LOAD(e), PUSH(1), SUB, STORE(e), JUMP(s"${prefix}_shift"), // corre a la izquierda hasta llegar al bit 23
+    LABEL(s"${prefix}_normal"), LOAD(f), PUSH(hiddenBit), ADD, STORE(f), // normal: agrega el bit implícito
+    LABEL(s"${prefix}_ready")
+  )
+
+  private def magnitude(offset: Int, label: String): List[Instruction] = // deja en el tope los bits sin el de signo
+    List(LOAD(offset), DUP, PUSH(0), LT, BF(label), PUSH(signBit), ADD, LABEL(label))
+
+  private val compareRoutine: List[Instruction] = List(
+    LABEL(compareLabel), LOADFP, LOADSP, STOREFP // float_compare(a, b): a en 4, b en 3; deja en 4 -1, 0 o 1, o 2 si alguno es NaN
+  ) ++ magnitude(4, "float_compare_left_magnitude") ++ magnitude(3, "float_compare_right_magnitude") ++ List( // magnitudes en las locales 0 y -1
+    LOAD(0), PUSH(infinityBits), GT, LOAD(-1), PUSH(infinityBits), GT, OR, BF(compareOrdered), PUSH(2), STORE(4), JUMP(compareEnd), // magnitud mayor que infinito: NaN
+    LABEL(compareOrdered), LOAD(4), PUSH(0), LT, BF(compareLeftKey), LOAD(0), NEG, STORE(0), // clave de a: la magnitud, negada si es negativo (+0 y -0 dan 0)
+    LABEL(compareLeftKey), LOAD(3), PUSH(0), LT, BF(compareRightKey), LOAD(-1), NEG, STORE(-1), // clave de b
+    LABEL(compareRightKey), LOAD(0), LOAD(-1), LT, BF(compareNotLess), PUSH(-1), STORE(4), JUMP(compareEnd), // -1 si a < b
+    LABEL(compareNotLess), LOAD(0), LOAD(-1), GT, STORE(4), // 1 si a > b, 0 si son iguales
+    LABEL(compareEnd), FMEM(2), STOREFP, RET(1) // libera las magnitudes, restaura fp y saca b
+  )
+
+  private def scaledSignificand(e: Int, f: Int, prefix: String): List[Instruction] = List( // m * 64 (6 bits de guarda) con el bit implícito: vale m * 2^(e - 156)
+    LOAD(e), PUSH(0), EQ, BF(s"${prefix}_normal"), PUSH(1), STORE(e), JUMP(s"${prefix}_ready"), // subnormal: exponente 1 sin bit implícito
+    LABEL(s"${prefix}_normal"), LOAD(f), PUSH(hiddenBit), ADD, STORE(f),
+    LABEL(s"${prefix}_ready"), LOAD(f), PUSH(64), MUL, STORE(f)
+  )
+
+  private val addRoutine: List[Instruction] = List(
+    LABEL(addLabel), LOADFP, LOADSP, STOREFP // float_add(a, b): a en 4, b en 3, resultado en 4
+  ) ++ unpackOperands ++ List(
+    RMEM(2) // sticky en -6 y diferencia de exponentes en -7
+  ) ++ isNaN(leftExponent, leftSignificand) ++ isNaN(rightExponent, rightSignificand) ++ List(OR, BF(addNotNaN)) ++ result(List(PUSH(nanBits)), addEnd) ++ List( // NaN si alguno lo es
+    LABEL(addNotNaN)
+  ) ++ isInfinite(leftExponent, leftSignificand) ++ List(BF(addLeftFinite)) ++ isInfinite(rightExponent, rightSignificand) ++ List(
+    LOAD(leftSign), LOAD(rightSign), NE, AND, BF(addEnd) // a infinito: el resultado es a, salvo infinitos de distinto signo
+  ) ++ result(List(PUSH(nanBits)), addEnd) ++ List(
+    LABEL(addLeftFinite)
+  ) ++ isInfinite(rightExponent, rightSignificand) ++ List(BT(addRight)) ++ isZero(leftExponent, leftSignificand) ++ List(BF(addLeftNonZero)) ++ isZero(rightExponent, rightSignificand) ++ List(
+    BF(addRight) // a es cero: el resultado es b, salvo que los dos sean cero
+  ) ++ result(List(LOAD(leftSign), LOAD(rightSign), AND, PUSH(signBit), MUL), addEnd) ++ List( // dos ceros: -0 solo si los dos son -0
+    LABEL(addRight)
+  ) ++ result(List(LOAD(3)), addEnd) ++ List(
+    LABEL(addLeftNonZero)
+  ) ++ isZero(rightExponent, rightSignificand) ++ List(BT(addEnd)) ++ // b es cero: el resultado es a
+    scaledSignificand(leftExponent, leftSignificand, "float_add_left") ++ scaledSignificand(rightExponent, rightSignificand, "float_add_right") ++ List(
+    LOAD(rightExponent), LOAD(leftExponent), GT, BF(addOrdered), // deja en a el de exponente mayor
+    LOAD(leftSign), LOAD(rightSign), STORE(leftSign), STORE(rightSign), LOAD(leftExponent), LOAD(rightExponent), STORE(leftExponent), STORE(rightExponent),
+    LOAD(leftSignificand), LOAD(rightSignificand), STORE(leftSignificand), STORE(rightSignificand),
+    LABEL(addOrdered), LOAD(leftExponent), LOAD(rightExponent), SUB, STORE(-7), PUSH(0), STORE(-6), // diferencia de exponentes y sticky en 0
+    LOAD(-7), PUSH(31), GT, BF(addShift), PUSH(0), STORE(rightSignificand), PUSH(1), STORE(-6), JUMP(addAligned), // más de 31 bits: de b solo queda el sticky
+    LABEL(addShift), LOAD(-7), PUSH(0), GT, BF(addAligned), // corre b a la derecha hasta alinear los exponentes
+    LOAD(rightSignificand), PUSH(2), MOD, LOAD(-6), OR, STORE(-6), LOAD(rightSignificand), PUSH(2), DIV, STORE(rightSignificand), LOAD(-7), PUSH(1), SUB, STORE(-7), JUMP(addShift), // acumula el bit perdido en el sticky
+    LABEL(addAligned), LOAD(-6), LOAD(rightSignificand), PUSH(2), MOD, NOT, AND, BF(addSticky), LOAD(rightSignificand), PUSH(1), ADD, STORE(rightSignificand), // si se perdieron bits, prende el bit 0 de b
+    LABEL(addSticky), LOAD(leftSign), LOAD(rightSign), EQ, BF(addDifferentSigns), LOAD(leftSignificand), LOAD(rightSignificand), ADD, STORE(leftSignificand), JUMP(addNormalize), // mismo signo: suma las mantisas
+    LABEL(addDifferentSigns), LOAD(leftSignificand), LOAD(rightSignificand), EQ, BF(addNotCancelled) // distinto signo: resta la menor de la mayor
+  ) ++ result(List(PUSH(0)), addEnd) ++ List( // se cancelan: +0, como en Java
+    LABEL(addNotCancelled), LOAD(leftSignificand), LOAD(rightSignificand), GT, BF(addRightBigger), LOAD(leftSignificand), LOAD(rightSignificand), SUB, STORE(leftSignificand), JUMP(addNormalize),
+    LABEL(addRightBigger), LOAD(rightSignificand), LOAD(leftSignificand), SUB, STORE(leftSignificand), LOAD(rightSign), STORE(leftSign), // b es mayor: el signo es el de b
+    LABEL(addNormalize), LOAD(leftSignificand), PUSH(normalBound), LT, BF(addPack), // normaliza a [2^30, 2^31)
+    LOAD(leftSignificand), PUSH(2), MUL, STORE(leftSignificand), LOAD(leftExponent), PUSH(1), SUB, STORE(leftExponent), JUMP(addNormalize),
+    LABEL(addPack), LOAD(leftSign), LOAD(leftExponent), LOAD(leftSignificand), PUSH_LABEL(packLabel), CALL, STORE(4), // redondea y arma el float
+    LABEL(addEnd), FMEM(8), STOREFP, RET(1) // libera las locales, restaura fp y saca b
+  )
+
+  private val multiplyRoutine: List[Instruction] = List(
+    LABEL(multiplyLabel), LOADFP, LOADSP, STOREFP // float_mul(a, b): a en 4, b en 3, resultado en 4
+  ) ++ unpackOperands ++ List(
+    RMEM(7), // mitades de 12 bits de las mantisas en -6..-9, parte media en -10, sticky en -11 y producto en -12
+    LOAD(leftSign), LOAD(rightSign), NE, STORE(leftSign) // signo del resultado
+  ) ++ isNaN(leftExponent, leftSignificand) ++ isNaN(rightExponent, rightSignificand) ++ List(OR, BF(multiplyNotNaN), LABEL(multiplyNaN)) ++ result(List(PUSH(nanBits)), multiplyEnd) ++ List(
+    LABEL(multiplyNotNaN)
+  ) ++ isInfinite(leftExponent, leftSignificand) ++ List(BF(multiplyLeftFinite)) ++ isZero(rightExponent, rightSignificand) ++ List(BT(multiplyNaN)) ++ result(signed(infinityBits), multiplyEnd) ++ List( // infinito por cero es NaN
+    LABEL(multiplyLeftFinite)
+  ) ++ isInfinite(rightExponent, rightSignificand) ++ List(BF(multiplyRightFinite)) ++ isZero(leftExponent, leftSignificand) ++ List(BT(multiplyNaN)) ++ result(signed(infinityBits), multiplyEnd) ++ List(
+    LABEL(multiplyRightFinite)
+  ) ++ isZero(leftExponent, leftSignificand) ++ isZero(rightExponent, rightSignificand) ++ List(OR, BF(multiplyNonZero)) ++ result(signed(0), multiplyEnd) ++ List( // un cero da cero con signo
+    LABEL(multiplyNonZero)
+  ) ++ normalize(leftExponent, leftSignificand, "float_mul_left") ++ normalize(rightExponent, rightSignificand, "float_mul_right") ++ List(
+    LOAD(leftSignificand), PUSH(4096), DIV, STORE(-6), LOAD(leftSignificand), PUSH(4096), MOD, STORE(-7), // a = alto * 2^12 + bajo
+    LOAD(rightSignificand), PUSH(4096), DIV, STORE(-8), LOAD(rightSignificand), PUSH(4096), MOD, STORE(-9), // b = alto * 2^12 + bajo
+    LOAD(-6), LOAD(-9), MUL, LOAD(-7), LOAD(-8), MUL, ADD, LOAD(-7), LOAD(-9), MUL, PUSH(4096), DIV, ADD, STORE(-10), // t = productos cruzados + bajo * bajo / 2^12
+    LOAD(-7), LOAD(-9), MUL, PUSH(4096), MOD, PUSH(0), NE, STORE(-11), // sticky con los 12 bits perdidos de bajo * bajo
+    LOAD(-6), LOAD(-8), MUL, PUSH(128), MUL, LOAD(-10), PUSH(32), DIV, ADD, STORE(-12), // u = alto * alto * 2^7 + t / 2^5: los bits altos del producto de 48 bits, en [2^29, 2^31)
+    LOAD(-10), PUSH(32), MOD, PUSH(0), NE, LOAD(-11), OR, STORE(-11), // sticky con los 5 bits perdidos de t
+    LOAD(leftExponent), LOAD(rightExponent), ADD, PUSH(127), SUB, STORE(leftExponent), // u * 2^(ea + eb - 127 - 156) es el producto
+    LOAD(-12), PUSH(normalBound), LT, BF(multiplyNormalized), LOAD(-12), PUSH(2), MUL, STORE(-12), LOAD(leftExponent), PUSH(1), SUB, STORE(leftExponent), // normaliza a [2^30, 2^31)
+    LABEL(multiplyNormalized), LOAD(-11), LOAD(-12), PUSH(2), MOD, NOT, AND, BF(multiplyPack), LOAD(-12), PUSH(1), ADD, STORE(-12), // si se perdieron bits, prende el bit 0
+    LABEL(multiplyPack), LOAD(leftSign), LOAD(leftExponent), LOAD(-12), PUSH_LABEL(packLabel), CALL, STORE(4), // redondea y arma el float
+    LABEL(multiplyEnd), FMEM(13), STOREFP, RET(1) // libera las locales, restaura fp y saca b
+  )
+
+  private val divideRoutine: List[Instruction] = List(
+    LABEL(divideLabel), LOADFP, LOADSP, STOREFP // float_div(a, b): a en 4, b en 3, resultado en 4
+  ) ++ unpackOperands ++ List(
+    RMEM(1), // cociente en -6
+    LOAD(leftSign), LOAD(rightSign), NE, STORE(leftSign) // signo del resultado
+  ) ++ isNaN(leftExponent, leftSignificand) ++ isNaN(rightExponent, rightSignificand) ++ List(OR, BF(divideNotNaN), LABEL(divideNaN)) ++ result(List(PUSH(nanBits)), divideEnd) ++ List(
+    LABEL(divideNotNaN)
+  ) ++ isInfinite(leftExponent, leftSignificand) ++ List(BF(divideLeftFinite)) ++ isInfinite(rightExponent, rightSignificand) ++ List(BT(divideNaN)) ++ result(signed(infinityBits), divideEnd) ++ List( // infinito sobre infinito es NaN
+    LABEL(divideLeftFinite)
+  ) ++ isInfinite(rightExponent, rightSignificand) ++ List(BT(divideZero)) ++ isZero(rightExponent, rightSignificand) ++ List(BF(divideRightNonZero)) ++ isZero(leftExponent, leftSignificand) ++ List( // sobre infinito da cero
+    BT(divideNaN) // cero sobre cero es NaN
+  ) ++ result(signed(infinityBits), divideEnd) ++ List( // sobre cero da infinito
+    LABEL(divideRightNonZero)
+  ) ++ isZero(leftExponent, leftSignificand) ++ List(BF(divideNonZero), LABEL(divideZero)) ++ result(signed(0), divideEnd) ++ List(
+    LABEL(divideNonZero)
+  ) ++ normalize(leftExponent, leftSignificand, "float_div_left") ++ normalize(rightExponent, rightSignificand, "float_div_right") ++ List(
+    LOAD(leftExponent), LOAD(rightExponent), SUB, PUSH(157), ADD, STORE(leftExponent), PUSH(0), STORE(-6), // después de n pasos el cociente q vale q * 2^(ea - eb + 157 - n - 156)
+    LABEL(divideLoop), LOAD(-6), PUSH(2), MUL, STORE(-6), LOAD(leftSignificand), LOAD(rightSignificand), GE, BF(divideNoSubtraction), // división larga: q = 2q
+    LOAD(leftSignificand), LOAD(rightSignificand), SUB, STORE(leftSignificand), LOAD(-6), PUSH(1), ADD, STORE(-6), // si el resto alcanza, resta el divisor y q++
+    LABEL(divideNoSubtraction), LOAD(leftSignificand), PUSH(2), MUL, STORE(leftSignificand), LOAD(leftExponent), PUSH(1), SUB, STORE(leftExponent), // resto = 2 * resto
+    LOAD(-6), PUSH(normalBound), LT, BT(divideLoop), // hasta que q llegue a [2^30, 2^31)
+    LOAD(leftSignificand), PUSH(0), NE, LOAD(-6), PUSH(2), MOD, NOT, AND, BF(dividePack), LOAD(-6), PUSH(1), ADD, STORE(-6), // si queda resto, prende el bit 0
+    LABEL(dividePack), LOAD(leftSign), LOAD(leftExponent), LOAD(-6), PUSH_LABEL(packLabel), CALL, STORE(4), // redondea y arma el float
+    LABEL(divideEnd), FMEM(7), STOREFP, RET(1) // libera las locales, restaura fp y saca b
+  )
+
+  private val remainderRoutine: List[Instruction] = List(
+    LABEL(remainderLabel), LOADFP, LOADSP, STOREFP // float_rem(a, b): a en 4, b en 3, resultado en 4 con el signo de a (el resultado es exacto)
+  ) ++ unpackOperands ++ List(
+    RMEM(1) // pasos que faltan en -6
+  ) ++ isNaN(leftExponent, leftSignificand) ++ isNaN(rightExponent, rightSignificand) ++ List(OR) ++ isInfinite(leftExponent, leftSignificand) ++ List(OR) ++ isZero(rightExponent, rightSignificand) ++ List(
+    OR, BF(remainderFinite) // NaN si alguno es NaN, a es infinito o b es cero
+  ) ++ result(List(PUSH(nanBits)), remainderEnd) ++ List(
+    LABEL(remainderFinite)
+  ) ++ isInfinite(rightExponent, rightSignificand) ++ isZero(leftExponent, leftSignificand) ++ List(OR, BT(remainderEnd)) ++ // b infinito o a cero: el resultado es a
+    normalize(leftExponent, leftSignificand, "float_rem_left") ++ normalize(rightExponent, rightSignificand, "float_rem_right") ++ List(
+    LOAD(leftExponent), LOAD(rightExponent), LT, BT(remainderEnd), // |a| < |b|: el resultado es a
+    LOAD(leftSignificand), LOAD(rightSignificand), MOD, STORE(leftSignificand), LOAD(leftExponent), LOAD(rightExponent), SUB, STORE(-6), // r = ma % mb, en la escala de b
+    LABEL(remainderLoop), LOAD(-6), PUSH(0), GT, BF(remainderReduced), // por cada bit que a tiene de más: r = 2r % mb
+    LOAD(leftSignificand), PUSH(2), MUL, LOAD(rightSignificand), MOD, STORE(leftSignificand), LOAD(-6), PUSH(1), SUB, STORE(-6), JUMP(remainderLoop),
+    LABEL(remainderReduced), LOAD(leftSignificand), PUSH(0), EQ, BF(remainderNonZero)
+  ) ++ result(signed(0), remainderEnd) ++ List( // resto 0: cero con el signo de a
+    LABEL(remainderNonZero), LOAD(rightExponent), PUSH(6), ADD, STORE(leftExponent), // r * 2^(eb - 150) = r * 2^(eb + 6 - 156)
+    LABEL(remainderNormalize), LOAD(leftSignificand), PUSH(normalBound), LT, BF(remainderPack), // normaliza a [2^30, 2^31)
+    LOAD(leftSignificand), PUSH(2), MUL, STORE(leftSignificand), LOAD(leftExponent), PUSH(1), SUB, STORE(leftExponent), JUMP(remainderNormalize),
+    LABEL(remainderPack), LOAD(leftSign), LOAD(leftExponent), LOAD(leftSignificand), PUSH_LABEL(packLabel), CALL, STORE(4), // arma el float (no redondea: el resto es exacto)
+    LABEL(remainderEnd), FMEM(7), STOREFP, RET(1) // libera las locales, restaura fp y saca b
   )
 
   private def append(value: List[Instruction]): List[Instruction] = // agrega al texto el caracter que deja value y avanza la posición
@@ -254,4 +466,14 @@ object FloatRoutines:
 
   val fromInt: List[Instruction] = List(PUSH_LABEL(fromIntLabel), CALL) // convierte a float el int del tope
 
-  val instructions: List[Instruction] = unpack ++ pack ++ fromIntRoutine ++ floatToString
+  val comparison: List[Instruction] = List(PUSH_LABEL(compareLabel), CALL) // compara los dos floats del tope: -1, 0, 1 o 2 si alguno es NaN
+
+  val addition: List[Instruction] = List(PUSH_LABEL(addLabel), CALL) // suma los dos floats del tope
+
+  val multiplication: List[Instruction] = List(PUSH_LABEL(multiplyLabel), CALL) // multiplica los dos floats del tope
+
+  val division: List[Instruction] = List(PUSH_LABEL(divideLabel), CALL) // divide los dos floats del tope
+
+  val remainder: List[Instruction] = List(PUSH_LABEL(remainderLabel), CALL) // resto de los dos floats del tope, como el % de Java
+
+  val instructions: List[Instruction] = unpack ++ pack ++ fromIntRoutine ++ compareRoutine ++ addRoutine ++ multiplyRoutine ++ divideRoutine ++ remainderRoutine ++ floatToString
