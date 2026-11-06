@@ -103,7 +103,7 @@ case class ChainedVar(token: Token) extends Chained {
   }
 }
 
-case class ChainedMethod(token: Token, args: List[Expression]) extends Chained with Call {
+case class ChainedMethod(token: Token, override val typeArguments: List[Type], args: List[Expression]) extends Chained with Call {
 
   override protected def checkLink(receiverType: ExpressionType): ExpressionType = {
     receiverType match {

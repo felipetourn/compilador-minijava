@@ -179,7 +179,7 @@ case class MethodCall(token: Token, args: List[Expression]) extends Primary with
   }
 }
 
-case class StaticMethodCall(token: Token, classToken: Token, args: List[Expression]) extends Primary with Call {
+case class StaticMethodCall(token: Token, classToken: Token, override val typeArguments: List[Type], args: List[Expression]) extends Primary with Call {
 
   override protected def isPrimaryCall: Boolean = true
 
@@ -228,7 +228,7 @@ case class SuperAccess(token: Token, superToken: Token) extends Primary with Sup
   override protected def generatePrimaryIncrement(operation: Instruction): List[Instruction] = LOAD(3) :: attributeLink.generateIncrement(operation)
 }
 
-case class SuperMethodCall(token: Token, superToken: Token, args: List[Expression]) extends Primary with Call with SuperReference {
+case class SuperMethodCall(token: Token, superToken: Token, override val typeArguments: List[Type], args: List[Expression]) extends Primary with Call with SuperReference {
 
   override protected def isPrimaryCall: Boolean = true
 

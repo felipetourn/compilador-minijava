@@ -575,9 +575,10 @@ class Parser(private val lexer: Lexer) {
         restoDeclLocal(classToken, ReferenceType(classToken, tipoGenericoOpcional()))
       case DOT =>
         consumeToken(DOT)
+        val typeArguments = argumentosTipoOpcional()
         val token = acceptToken(METVAR_IDENTIFIER)
         val args = argsActuales(allowThis = true)
-        sentenciaExpresion(colaExpresion(StaticMethodCall(token, classToken, args), allowThis = true))
+        sentenciaExpresion(colaExpresion(StaticMethodCall(token, classToken, typeArguments, args), allowThis = true))
       case _ => expect(Set(LESS, OBRACKET, METVAR_IDENTIFIER, DOT))
     }
 
@@ -729,9 +730,10 @@ class Parser(private val lexer: Lexer) {
         restoDeclFor(classToken, refType)
       case DOT =>
         consumeToken(DOT)
+        val typeArguments = argumentosTipoOpcional()
         val idToken = acceptToken(METVAR_IDENTIFIER)
         val args = argsActuales(allowThis = true)
-        val init = sentenciaExpresion(colaExpresion(StaticMethodCall(idToken, classToken, args), allowThis = true))
+        val init = sentenciaExpresion(colaExpresion(StaticMethodCall(idToken, classToken, typeArguments, args), allowThis = true))
         consumeToken(SEMICOLON)
         restoForClasico(Some(init))
       case _ => expect(Set(LESS, OBRACKET, METVAR_IDENTIFIER, DOT))
@@ -1071,10 +1073,16 @@ class Parser(private val lexer: Lexer) {
     actualToken.tokenType match {
       case DOT =>
         consumeToken(DOT)
-        val idToken = acceptToken(METVAR_IDENTIFIER)
-        val link = argsActualesOpcional(allowThis) match {
-          case Some(args) => ChainedMethod(idToken, args)
-          case None => ChainedVar(idToken)
+        val link = actualToken.tokenType match {
+          case LESS =>
+            val typeArguments = argumentosTipo()
+            ChainedMethod(acceptToken(METVAR_IDENTIFIER), typeArguments, argsActuales(allowThis))
+          case _ =>
+            val idToken = acceptToken(METVAR_IDENTIFIER)
+            argsActualesOpcional(allowThis) match {
+              case Some(args) => ChainedMethod(idToken, Nil, args)
+              case None => ChainedVar(idToken)
+            }
         }
         link.chain = restoReferencia(allowThis)
         Some(link)
@@ -1089,6 +1097,19 @@ class Parser(private val lexer: Lexer) {
     val arrayAccess = ArrayAccess(acceptToken(OBRACKET), expresion(allowThis))
     consumeToken(CBRACKET)
     arrayAccess
+
+  private def argumentosTipoOpcional(): List[Type] =
+    if actualToken.tokenType == LESS then argumentosTipo() else Nil
+
+  private def argumentosTipo(): List[Type] = inContext("a type argument list") {
+    consumeToken(LESS)
+    val typeArguments = listaArgumentosTipo()
+    consumeToken(GREATER)
+    typeArguments
+  }
+
+  private def listaArgumentosTipo(): List[Type] =
+    instanciadoOParametrico() :: (if matchOpcional(COMMA) then listaArgumentosTipo() else Nil)
 
   private def argsActualesOpcional(allowThis: Boolean): Option[List[Expression]] =
     if actualToken.tokenType == OPAREN then Some(argsActuales(allowThis)) else None
@@ -1148,19 +1169,26 @@ class Parser(private val lexer: Lexer) {
   private def llamadaMetodoEstatico(allowThis: Boolean): StaticMethodCall =
     val classToken = acceptToken(CLASS_IDENTIFIER)
     consumeToken(DOT)
+    val typeArguments = argumentosTipoOpcional()
     val token = acceptToken(METVAR_IDENTIFIER)
     val args = argsActuales(allowThis)
-    StaticMethodCall(token, classToken, args)
+    StaticMethodCall(token, classToken, typeArguments, args)
 
   private def accesoSuper(allowThis: Boolean): Primary =
     restoAccesoSuper(acceptToken(KW_SUPER), allowThis)
 
   private def restoAccesoSuper(superToken: Token, allowThis: Boolean): Primary = {
     consumeToken(DOT)
-    val idToken = acceptToken(METVAR_IDENTIFIER)
-    argsActualesOpcional(allowThis) match {
-      case Some(args) => SuperMethodCall(idToken, superToken, args)
-      case None => SuperAccess(idToken, superToken)
+    actualToken.tokenType match {
+      case LESS =>
+        val typeArguments = argumentosTipo()
+        SuperMethodCall(acceptToken(METVAR_IDENTIFIER), superToken, typeArguments, argsActuales(allowThis))
+      case _ =>
+        val idToken = acceptToken(METVAR_IDENTIFIER)
+        argsActualesOpcional(allowThis) match {
+          case Some(args) => SuperMethodCall(idToken, superToken, Nil, args)
+          case None => SuperAccess(idToken, superToken)
+        }
     }
   }
 

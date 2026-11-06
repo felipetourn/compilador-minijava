@@ -16,6 +16,8 @@ enum InferenceBound {
 trait Call extends ASTNode {
   def args: List[Expression]
 
+  def typeArguments: List[Type] = List.empty
+
   private[ast] var destinationType: Option[Type] = None
   private[ast] var calledUnit: Option[UnitST] = None
 
@@ -28,10 +30,23 @@ trait Call extends ASTNode {
 
   protected def checkMethodCall(m: MethodST): ReturnType = {
     val method =
-      if m.generics.isEmpty then m
+      if m.generics.isEmpty then ignoreTypeArguments(m)
+      else if typeArguments.nonEmpty then m.instantiateGenerics(explicitTypeArguments(m))
       else m.instantiateGenerics(inferTypeArguments(m.generics, m.parameters, m.returnType))
     checkArgs(method)
     method.returnType
+  }
+
+  private def ignoreTypeArguments(m: MethodST): MethodST = {
+    typeArguments.foreach(SymbolTable.instance.checkType)
+    m
+  }
+
+  private def explicitTypeArguments(m: MethodST): Map[String, Type] = {
+    typeArguments.foreach(SymbolTable.instance.checkType)
+    if m.generics.length != typeArguments.length then
+      throw new SemanticException(token, s"method ${m.name} has ${m.generics.length} type parameters, but ${typeArguments.length} type arguments were given")
+    m.generics.map(_.token.lexeme).zip(typeArguments).toMap
   }
 
   protected def inferTypeArguments(generics: List[GenericType], parameters: List[ParameterST], resultType: ReturnType): Map[String, Type] = {
