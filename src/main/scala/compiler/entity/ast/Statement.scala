@@ -2,7 +2,7 @@ package compiler.entity.ast
 
 import compiler.entity.Token
 import compiler.entity.symbolTable.*
-import compiler.generation.Instruction.{BF, CALL, DUP, FMEM, JUMP, LABEL, LOAD, LOADREF, POP, PUSH, RMEM, STORE}
+import compiler.generation.Instruction.{BF, BT, CALL, DUP, FMEM, JUMP, LABEL, LOAD, LOADREF, POP, PUSH, RMEM, STORE}
 import compiler.generation.{Instruction, LabelGenerator}
 import compiler.semantic.{SemanticException, SymbolTable}
 
@@ -223,9 +223,11 @@ case class WhileStatement(token: Token, condition: Expression, body: Statement) 
 
   override def generate(): List[Instruction] = {
     val start = LabelGenerator.newLabel("while")
-    val end = LabelGenerator.newLabel("endwhile")
-    val conditionCode = if condition.constantValue.contains(true) then List.empty else condition.generate() :+ BF(end)
-    (LABEL(start) :: conditionCode) ++ body.generate() ++ List(JUMP(start), LABEL(end))
+    if condition.constantValue.contains(true) then (LABEL(start) :: body.generate()) :+ JUMP(start)
+    else {
+      val test = LabelGenerator.newLabel("whiletest")
+      (JUMP(test) :: LABEL(start) :: body.generate()) ++ (LABEL(test) :: condition.generate()) :+ BT(start)
+    }
   }
 }
 
@@ -262,11 +264,15 @@ case class ClassicFor(token: Token, initialization: Option[Statement], condition
 
   override def generate(): List[Instruction] = {
     val start = LabelGenerator.newLabel("for")
-    val end = LabelGenerator.newLabel("endfor")
     val initializationCode = initialization.toList.flatMap(_.generate())
-    val conditionCode = condition.filterNot(_.constantValue.contains(true)).toList.flatMap(c => c.generate() :+ BF(end))
     val updateCode = update.toList.flatMap(u => u.generate() :+ POP)
-    initializationCode ++ List(LABEL(start)) ++ conditionCode ++ body.generate() ++ updateCode ++ List(JUMP(start), LABEL(end), FMEM(declaredLocals))
+    val loopCode = condition.filterNot(_.constantValue.contains(true)) match {
+      case None => (LABEL(start) :: body.generate()) ++ updateCode :+ JUMP(start)
+      case Some(c) =>
+        val test = LabelGenerator.newLabel("fortest")
+        (JUMP(test) :: LABEL(start) :: body.generate()) ++ updateCode ++ (LABEL(test) :: c.generate()) :+ BT(start)
+    }
+    (initializationCode ++ loopCode) :+ FMEM(declaredLocals)
   }
 }
 
@@ -327,8 +333,8 @@ case class ForEach(token: Token, declaredType: Option[Type], id: Token, iterable
       case _ => throw new IllegalStateException("variables of for were not resolved")
     }
     val start = LabelGenerator.newLabel("foreach")
-    val end = LabelGenerator.newLabel("endforeach")
-    (iterable.generate() :+ PUSH(0)) ++ iterableCall(iterator, "start") ++ List(LABEL(start)) ++ iterableCall(iterator, "hasNext") ++
-      List(BF(end)) ++ iterableCall(iterator, "next") ++ List(STORE(variable.offset)) ++ body.generate() ++ List(JUMP(start), LABEL(end), FMEM(declaredLocals))
+    val test = LabelGenerator.newLabel("foreachtest")
+    (iterable.generate() :+ PUSH(0)) ++ iterableCall(iterator, "start") ++ List(JUMP(test), LABEL(start)) ++ iterableCall(iterator, "next") ++ List(STORE(variable.offset)) ++
+      body.generate() ++ (LABEL(test) :: iterableCall(iterator, "hasNext")) ++ List(BT(start), FMEM(declaredLocals))
   }
 }
