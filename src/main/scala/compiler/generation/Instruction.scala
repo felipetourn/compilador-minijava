@@ -54,6 +54,7 @@ enum Instruction(val asm: String):
   case HALT extends Instruction("HALT")
 
   case LABEL(name: String) extends Instruction(s"$name: NOP")
+  case LABELED(name: String, instruction: Instruction) extends Instruction(s"$name: ${instruction.asm}")
   case CODE extends Instruction(".CODE")
   case DATA extends Instruction(".DATA")
   case DW(label: String, values: List[String]) extends Instruction(s"$label: DW ${values.mkString(",")}")
