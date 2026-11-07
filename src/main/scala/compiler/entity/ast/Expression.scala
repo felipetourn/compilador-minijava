@@ -69,7 +69,19 @@ sealed abstract class Expression extends ASTNode {
   def generate(): List[Instruction] = throw new IllegalStateException(s"generation of ${getClass.getSimpleName} is not implemented")
 
   final def generateCoerced(): List[Instruction] =
-    if isCoercedToFloat then generate() ++ FloatRoutines.fromInt else generate()
+    (isCoercedToFloat, constantValue) match {
+      case (true, Some(n: Int)) => List(PUSH(java.lang.Float.floatToIntBits(n.toFloat)))
+      case (true, _) => generate() ++ FloatRoutines.fromInt
+      case _ => generate()
+    }
+
+  protected def constantCode: Option[List[Instruction]] =
+    constantValue.map {
+      case n: Int => List(PUSH(n))
+      case f: Float => List(PUSH(java.lang.Float.floatToIntBits(f)))
+      case d: Double => List(PUSH(java.lang.Float.floatToIntBits(d.toFloat)))
+      case b: Boolean => List(PUSH(if b then 1 else 0))
+    }
 
   def generateStore(): List[Instruction] = throw new IllegalStateException(s"generation of ${getClass.getSimpleName} is not implemented")
 }
@@ -315,15 +327,8 @@ case class PrimitiveLiteral(token: Token) extends Literal {
       throw new SemanticException(token, "floating-point number too small")
   }
 
-  override def generate(): List[Instruction] = {
-    constantValue match {
-      case Some(n: Int) => List(PUSH(n))
-      case Some(f: Float) => List(PUSH(java.lang.Float.floatToIntBits(f)))
-      case Some(_: Double) => List(PUSH(java.lang.Float.floatToIntBits(token.lexeme.toFloat)))
-      case Some(b: Boolean) => List(PUSH(if b then 1 else 0))
-      case _ => throw new IllegalStateException(s"generation of literal ${token.lexeme} is not implemented")
-    }
-  }
+  override def generate(): List[Instruction] =
+    constantCode.getOrElse(throw new IllegalStateException(s"generation of literal ${token.lexeme} is not implemented"))
 }
 
 case class NullLiteral(token: Token) extends Literal {
@@ -522,10 +527,12 @@ case class BinaryExpression(token: Token, left: CompoundExpression, right: Compo
     left.generate() ++ List(DUP, jump(end), POP) ++ right.generate() ++ List(LABEL(end))
   }
 
-  override def generate(): List[Instruction] = {
-    token.tokenType match {
-      case AND => shortCircuit(BF(_))
-      case OR => shortCircuit(BT(_))
+  override def generate(): List[Instruction] = constantCode.getOrElse {
+    (token.tokenType, left.constantValue) match {
+      case (AND, Some(false)) | (OR, Some(true)) => left.generate()
+      case (AND, Some(true)) | (OR, Some(false)) => right.generate()
+      case (AND, _) => shortCircuit(BF(_))
+      case (OR, _) => shortCircuit(BT(_))
       case _ if isConcatenation =>
         (RMEM(1) :: stringOf(left, leftOperandType)) ++ stringOf(right, rightOperandType) ++ List(PUSH_LABEL(StringRoutines.concatenationLabel), CALL)
       case _ if isFloatOperation => left.generateCoerced() ++ right.generateCoerced() ++ floatOperation
@@ -686,7 +693,7 @@ case class UnaryExpression(token: Token, operand: CompoundExpression) extends Co
       case NOT => List(Instruction.NOT)
       case _ => throw new IllegalStateException(s"generation of unary operator ${token.lexeme} is not implemented")
     }
-    operand.generate() ++ operation
+    constantCode.getOrElse(operand.generate() ++ operation)
   }
 }
 
@@ -770,6 +777,7 @@ case class DiamondCreation(token: Token, args: List[Expression]) extends Primary
 }
 
 case class TernaryExpression(token: Token, condition: Expression, thenExpression: Expression, elseExpression: Expression) extends Expression {
+  private[ast] var branchesType: Option[PrimitiveType] = None
 
   override def check(): ExpressionType = {
     checkTernaryCondition()
@@ -805,6 +813,7 @@ case class TernaryExpression(token: Token, condition: Expression, thenExpression
       else PrimitiveType.promote(thenType, elseType)
     thenExpression.isCoercedToFloat = resultType.isFloating && thenType.convertsTo(intType)
     elseExpression.isCoercedToFloat = resultType.isFloating && elseType.convertsTo(intType)
+    branchesType = Some(resultType)
     resultType
   }
 
@@ -812,10 +821,18 @@ case class TernaryExpression(token: Token, condition: Expression, thenExpression
 
   override def constantValue: Option[ConstantValue] = {
     (condition.constantValue, thenExpression.constantValue, elseExpression.constantValue) match {
-      case (Some(c: Boolean), Some(t), Some(e)) => if c then Some(t) else Some(e)
+      case (Some(c: Boolean), Some(t), Some(e)) => Some(promoted(if c then t else e))
       case _ => None
     }
   }
+
+  private def promoted(value: ConstantValue): ConstantValue =
+    (value, branchesType) match {
+      case (n: Int, Some(t)) if t.sameType(PrimitiveType.doubleType) => n.toDouble
+      case (f: Float, Some(t)) if t.sameType(PrimitiveType.doubleType) => f.toDouble
+      case (n: Int, Some(t)) if t.isFloating => n.toFloat
+      case _ => value
+    }
 
   private def checkTernaryCondition(): Unit = {
     val conditionType = condition.check()
@@ -824,10 +841,15 @@ case class TernaryExpression(token: Token, condition: Expression, thenExpression
   }
 
   override def generate(): List[Instruction] = {
-    val elseStart = LabelGenerator.newLabel("ternaryelse")
-    val end = LabelGenerator.newLabel("endternary")
-    condition.generate() ++ List(BF(elseStart)) ++ thenExpression.generateCoerced() ++ List(JUMP(end), LABEL(elseStart)) ++
-      elseExpression.generateCoerced() ++ List(LABEL(end))
+    condition.constantValue match {
+      case Some(true) => thenExpression.generateCoerced()
+      case Some(false) => elseExpression.generateCoerced()
+      case _ =>
+        val elseStart = LabelGenerator.newLabel("ternaryelse")
+        val end = LabelGenerator.newLabel("endternary")
+        condition.generate() ++ List(BF(elseStart)) ++ thenExpression.generateCoerced() ++ List(JUMP(end), LABEL(elseStart)) ++
+          elseExpression.generateCoerced() ++ List(LABEL(end))
+    }
   }
 }
 

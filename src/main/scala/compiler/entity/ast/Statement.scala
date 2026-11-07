@@ -197,11 +197,13 @@ case class IfStatement(token: Token, condition: Expression, thenStatement: State
   override def completesNormally: Boolean = elseStatement.forall(s => thenStatement.completesNormally || s.completesNormally)
 
   override def generate(): List[Instruction] = {
-    elseStatement match {
-      case None =>
+    (condition.constantValue, elseStatement) match {
+      case (Some(true), _) => thenStatement.generate()
+      case (Some(false), _) => elseStatement.toList.flatMap(_.generate())
+      case (_, None) =>
         val end = LabelGenerator.newLabel("endif")
         condition.generate() ++ List(BF(end)) ++ thenStatement.generate() ++ List(LABEL(end))
-      case Some(s) =>
+      case (_, Some(s)) =>
         val elseStart = LabelGenerator.newLabel("else")
         val end = LabelGenerator.newLabel("endif")
         condition.generate() ++ List(BF(elseStart)) ++ thenStatement.generate() ++ List(JUMP(end), LABEL(elseStart)) ++
@@ -222,7 +224,8 @@ case class WhileStatement(token: Token, condition: Expression, body: Statement) 
   override def generate(): List[Instruction] = {
     val start = LabelGenerator.newLabel("while")
     val end = LabelGenerator.newLabel("endwhile")
-    List(LABEL(start)) ++ condition.generate() ++ List(BF(end)) ++ body.generate() ++ List(JUMP(start), LABEL(end))
+    val conditionCode = if condition.constantValue.contains(true) then List.empty else condition.generate() :+ BF(end)
+    (LABEL(start) :: conditionCode) ++ body.generate() ++ List(JUMP(start), LABEL(end))
   }
 }
 
@@ -261,7 +264,7 @@ case class ClassicFor(token: Token, initialization: Option[Statement], condition
     val start = LabelGenerator.newLabel("for")
     val end = LabelGenerator.newLabel("endfor")
     val initializationCode = initialization.toList.flatMap(_.generate())
-    val conditionCode = condition.toList.flatMap(c => c.generate() :+ BF(end))
+    val conditionCode = condition.filterNot(_.constantValue.contains(true)).toList.flatMap(c => c.generate() :+ BF(end))
     val updateCode = update.toList.flatMap(u => u.generate() :+ POP)
     initializationCode ++ List(LABEL(start)) ++ conditionCode ++ body.generate() ++ updateCode ++ List(JUMP(start), LABEL(end), FMEM(declaredLocals))
   }
