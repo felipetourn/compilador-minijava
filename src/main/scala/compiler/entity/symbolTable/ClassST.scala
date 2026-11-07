@@ -5,6 +5,7 @@ import compiler.entity.symbolTable.Inheritance.*
 import compiler.entity.symbolTable.Visibility.Public
 import compiler.generation.Instruction
 import compiler.generation.Instruction.{CODE, DATA, DW, LOAD, STOREREF}
+import compiler.generation.LabelGenerator.encodeName
 import compiler.semantic.{SemanticException, SymbolTable}
 
 import scala.collection.mutable
@@ -213,9 +214,9 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
 }
 
 object ClassST {
-  def vtLabel(name: String): String = s"lblVT$name"
+  def vtLabel(name: String): String = s"lblVT${encodeName(name)}"
 
-  def nameLabel(name: String): String = s"lblName$name"
+  def nameLabel(name: String): String = s"lblName${encodeName(name)}"
 
-  def namePointerLabel(name: String): String = s"lblVTName$name"
+  def namePointerLabel(name: String): String = s"lblVTName${encodeName(name)}"
 }

@@ -876,7 +876,7 @@ case class Lambda(token: Token, parameters: List[Token], body: Expression) exten
 
   override def generate(): List[Instruction] = {
     val m = functionalMethod.getOrElse(throw new IllegalStateException("lambda was not checked against a functional interface"))
-    val base = "$" + LabelGenerator.newLabel("lambda")
+    val base = "$_" + LabelGenerator.newLabel("lambda")
     val routineLabel = s"lblMet$base"
     val objectLabel = s"lblObj$base"
     val bodyCode =

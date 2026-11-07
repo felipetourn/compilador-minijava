@@ -4,6 +4,7 @@ import compiler.entity.Token
 import compiler.entity.ast.SuperConstructorCall
 import compiler.generation.Instruction
 import compiler.generation.Instruction.{LOAD, STORE}
+import compiler.generation.LabelGenerator.encodeName
 import compiler.semantic.SymbolTable
 
 class ConstructorST(
@@ -11,7 +12,7 @@ class ConstructorST(
                      parameters: List[ParameterST],
                      visibility: Visibility
                    ) extends UnitST(token, parameters, visibility) {
-  override def label: String = s"lblConstructor_$arity@$name"
+  override def label: String = s"lblConstructor_$arity@${encodeName(name)}"
 
   override def returnSequence: List[Instruction] = List(LOAD(3), STORE(arity + 4)) ++ super.returnSequence
 

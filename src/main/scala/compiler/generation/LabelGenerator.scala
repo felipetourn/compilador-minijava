@@ -9,3 +9,6 @@ object LabelGenerator:
     count += 1
     s"${prefix}_$count"
   }
+
+  def encodeName(name: String): String =
+    name.flatMap(c => if c.isUpper then "$" + c.toLower else c.toString)

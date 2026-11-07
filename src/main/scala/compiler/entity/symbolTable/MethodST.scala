@@ -2,6 +2,7 @@ package compiler.entity.symbolTable
 
 import compiler.entity.Token
 import compiler.entity.symbolTable.Visibility.Public
+import compiler.generation.LabelGenerator.encodeName
 import compiler.generation.{Instruction, PredefinedRoutines}
 import compiler.semantic.SemanticException
 
@@ -26,7 +27,7 @@ class MethodST(
     case _: Type => true
   }
 
-  override def label: String = s"lblMet${name}_$arity@${declaredIn.name}"
+  override def label: String = s"lblMet${encodeName(name)}_$arity@${encodeName(declaredIn.name)}"
 
   override protected def predefinedBody: List[Instruction] = PredefinedRoutines.bodies.getOrElse((declaredIn.name, name), List.empty)
 
