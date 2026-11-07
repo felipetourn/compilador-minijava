@@ -5,7 +5,7 @@ import compiler.entity.TokenType.*
 import compiler.entity.symbolTable.*
 import compiler.entity.symbolTable.PrimitiveType.{booleanType, charType, intType}
 import compiler.generation.Instruction.{ADD, BF, BT, CALL, CODE, DATA, DIV, DUP, DW, EQ, GE, GT, JUMP, LABEL, LE, LOAD, LOADFP, LOADREF, LOADSP, LT, MOD, MUL, NE, NEG, POP, PUSH, PUSH_LABEL, RET, RMEM, STORE, STOREFP, STOREREF, SUB, SWAP}
-import compiler.generation.{ArrayRoutines, FloatRoutines, Instruction, LabelGenerator, LambdaRoutines, StringRoutines}
+import compiler.generation.{ArrayRoutines, FloatRoutines, Instruction, LabelGenerator, LambdaRoutines, StringLiterals, StringRoutines}
 import compiler.semantic.{SemanticException, SymbolTable}
 
 type ConstantValue = Int | Float | Double | Boolean
@@ -153,7 +153,7 @@ case class StringLiteral(token: Token) extends Primary {
   }
 
   override protected def generatePrimary(): List[Instruction] =
-    StringRoutines.creation(token.value.slice(1, token.value.length - 1))
+    List(PUSH_LABEL(StringLiterals.label(token.value.slice(1, token.value.length - 1))))
 }
 
 case class ThisLiteral(token: Token) extends Primary {

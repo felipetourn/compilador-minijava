@@ -10,7 +10,7 @@ import compiler.entity.symbolTable.Visibility.Public
 import compiler.entity.symbolTable.VoidType.voidType
 import compiler.entity.{Token, TokenType}
 import compiler.generation.Instruction.{CALL, CODE, HALT, PUSH_LABEL}
-import compiler.generation.{ArrayRoutines, FloatRoutines, HeapRoutines, Instruction, LabelGenerator, LambdaRoutines, Peephole, ReachableCode, StringRoutines}
+import compiler.generation.{ArrayRoutines, FloatRoutines, HeapRoutines, Instruction, LabelGenerator, LambdaRoutines, Peephole, ReachableCode, StringLiterals, StringRoutines}
 
 import scala.collection.mutable
 import scala.compiletime.uninitialized
@@ -277,11 +277,12 @@ class SymbolTable {
   def generate(): List[Instruction] = {
     LabelGenerator.reset()
     LambdaRoutines.reset()
+    StringLiterals.reset()
     val main = types.values.view.flatMap(_.findMethod("main", 0)).find(_.isStatic)
       .getOrElse(throw new IllegalStateException("program has no static method main"))
     val units = types.values.toList.flatMap(_.generate())
     val entry = List(CODE, PUSH_LABEL(HeapRoutines.initLabel), CALL, PUSH_LABEL(main.label), CALL, HALT)
-    Peephole.optimize(ReachableCode.select(entry :: HeapRoutines.routines ++ ArrayRoutines.routines ++ StringRoutines.routines ++ FloatRoutines.routines ++ units ++ LambdaRoutines.routines))
+    Peephole.optimize(ReachableCode.select(entry :: HeapRoutines.routines ++ ArrayRoutines.routines ++ StringRoutines.routines ++ FloatRoutines.routines ++ units ++ LambdaRoutines.routines ++ StringLiterals.routines))
   }
 
   def checkMain(): Unit = {
