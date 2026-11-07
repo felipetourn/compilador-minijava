@@ -94,7 +94,7 @@ object StringRoutines:
     FMEM(2), STOREFP, RET(2) // libera las 2 locales, restaura fp y saca los 2 parámetros
   )
 
-  val instructions: List[Instruction] = fromName ++ intToString ++ charToString ++ concatenation
+  val routines: List[List[Instruction]] = List(fromName, intToString, charToString, concatenation)
 
   def creation(text: String): List[Instruction] = { // crea en el heap un String con text y deja su referencia en el tope
     val n = text.length // cantidad de caracteres, sin el terminador

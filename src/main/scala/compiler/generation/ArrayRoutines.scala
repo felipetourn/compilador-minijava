@@ -79,4 +79,4 @@ object ArrayRoutines:
     FMEM(1), STOREFP, RET(1) // libera el contador, restaura fp y saca el parámetro
   )
 
-  val instructions: List[Instruction] = creation ++ component ++ errors ++ levelsCreation ++ dimsCreation
+  val routines: List[List[Instruction]] = List(creation, component, errors, levelsCreation, dimsCreation)

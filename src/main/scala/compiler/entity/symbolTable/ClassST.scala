@@ -187,12 +187,12 @@ class ClassST(token: Token) extends DefinedTypeST(token) {
     }
   }
 
-  override def generate(): List[Instruction] = {
+  override def generate(): List[List[Instruction]] = {
     val labels = allMethods.filter(m => !m.isStatic && m.isInheritable).map(m => m.offset -> m.label).toMap
     val virtualTable = List.tabulate(methodCount)(i => labels.getOrElse(i, "0"))
     val className = DW(ClassST.nameLabel(name), List(name.length.toString, s"\"$name\""))
     val namePointer = DW(ClassST.namePointerLabel(name), List(ClassST.nameLabel(name)))
-    List(DATA, className, namePointer, DW(vtLabel, virtualTable), CODE) ++ declaredUnits.flatMap(_.generate())
+    List(DATA, className, namePointer, DW(vtLabel, virtualTable), CODE) :: declaredUnits.map(_.generate())
   }
 
   def initializeAttributes(): List[Instruction] = {

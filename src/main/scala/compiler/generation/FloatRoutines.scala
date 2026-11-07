@@ -476,4 +476,4 @@ object FloatRoutines:
 
   val remainder: List[Instruction] = List(PUSH_LABEL(remainderLabel), CALL) // resto de los dos floats del tope, como el % de Java
 
-  val instructions: List[Instruction] = unpack ++ pack ++ fromIntRoutine ++ compareRoutine ++ addRoutine ++ multiplyRoutine ++ divideRoutine ++ remainderRoutine ++ floatToString
+  val routines: List[List[Instruction]] = List(unpack, pack, fromIntRoutine, compareRoutine, addRoutine, multiplyRoutine, divideRoutine, remainderRoutine, floatToString)

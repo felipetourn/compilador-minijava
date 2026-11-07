@@ -323,5 +323,5 @@ abstract class DefinedTypeST(val token: Token) extends EntityST {
 
   def assignOffsets(): Unit
 
-  def generate(): List[Instruction]
+  def generate(): List[List[Instruction]]
 }
