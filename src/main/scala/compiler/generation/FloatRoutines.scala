@@ -93,21 +93,26 @@ object FloatRoutines:
   private val toStringTrimmed: String = "float_to_string_trimmed"
   private val toStringUnsigned: String = "float_to_string_unsigned"
   private val toStringScientificLimit: String = "float_to_string_scientific_limit"
-  private val toStringScientificDigits: String = "float_to_string_scientific_digits"
   private val toStringPositiveExponent: String = "float_to_string_positive_exponent"
   private val toStringOneDigitExponent: String = "float_to_string_one_digit_exponent"
   private val toStringPlain: String = "float_to_string_plain"
   private val toStringZeros: String = "float_to_string_zeros"
   private val toStringZerosEnd: String = "float_to_string_zeros_end"
-  private val toStringSmallDigits: String = "float_to_string_small_digits"
   private val toStringIntegerPart: String = "float_to_string_integer_part"
-  private val toStringIntegerDigits: String = "float_to_string_integer_digits"
   private val toStringFractionLimit: String = "float_to_string_fraction_limit"
-  private val toStringFractionDigits: String = "float_to_string_fraction_digits"
   private val toStringWritten: String = "float_to_string_written"
   private val toStringCopy: String = "float_to_string_copy"
   private val toStringCopied: String = "float_to_string_copied"
   private val toStringEnd: String = "float_to_string_end"
+  private val toStringSpecial: String = "float_to_string_special"
+  private val toStringAppend: String = "float_to_string_append"
+  private val toStringDigits: String = "float_to_string_digits"
+  private val toStringDigitsEnd: String = "float_to_string_digits_end"
+  private val nanText: String = "float_to_string_nan_text"
+  private val infinityText: String = "float_to_string_infinity_text"
+  private val negativeInfinityText: String = "float_to_string_negative_infinity_text"
+  private val zeroText: String = "float_to_string_zero_text"
+  private val negativeZeroText: String = "float_to_string_negative_zero_text"
 
   private val signBit: Int = Int.MinValue
   private val hiddenBit: Int = 8388608
@@ -346,17 +351,25 @@ object FloatRoutines:
     LABEL(remainderEnd), FMEM(7), STOREFP, RET(1) // libera las locales, restaura fp y saca b
   )
 
-  private def append(value: List[Instruction]): List[Instruction] = // agrega al texto el caracter que deja value y avanza la posición
-    List(LOAD(text), LOAD(position), ADD) ++ value ++ List(STOREREF(0), LOAD(position), PUSH(1), ADD, STORE(position))
+  private def append(value: List[Instruction]): List[Instruction] = value ++ List(PUSH_LABEL(toStringAppend), CALL) // agrega al texto el caracter que deja value
 
   private def character(c: Char): List[Instruction] = append(List(PUSH(c.toInt)))
 
   private val digitAtIndex: List[Instruction] = List(LOAD(buffer), LOAD(index), ADD, LOADREF(0), PUSH(48), ADD) // caracter del dígito index del buffer
 
-  private def appendDigits(loop: String): List[Instruction] = List( // agrega los dígitos del buffer desde index hasta limit (excluido)
-    LABEL(loop), LOAD(index), LOAD(limit), LT, BF(s"${loop}_end")
+  private val appendDigits: List[Instruction] = List(PUSH_LABEL(toStringDigits), CALL) // agrega los dígitos del buffer desde index hasta limit (excluido)
+
+  private val texts: List[Instruction] = List( // textos fijos con su longitud, como los nombres de clase, para copiarlos con string_from_name
+    nanText -> "NaN", infinityText -> "Infinity", negativeInfinityText -> "-Infinity", zeroText -> "0.0", negativeZeroText -> "-0.0"
+  ).map((label, value) => DW(label, List(value.length.toString, s"\"$value\"")))
+
+  private val subroutines: List[Instruction] = List( // subrutinas sin marco propio: usan las locales de float_to_string porque no cambian fp
+    LABEL(toStringAppend), SWAP, LOAD(text), LOAD(position), ADD, SWAP, STOREREF(0), // append: el caracter queda debajo de la dirección de retorno; lo guarda en texto + position
+    LOAD(position), PUSH(1), ADD, STORE(position), RET(0), // position++ y vuelve
+    LABEL(toStringDigits), LOAD(index), LOAD(limit), LT, BF(toStringDigitsEnd) // digits: mientras index < limit
   ) ++ append(digitAtIndex) ++ List(
-    LOAD(index), PUSH(1), ADD, STORE(index), JUMP(loop), LABEL(s"${loop}_end")
+    LOAD(index), PUSH(1), ADD, STORE(index), JUMP(toStringDigits), // agrega el dígito index e index++
+    LABEL(toStringDigitsEnd), RET(0)
   )
 
   private def limitAtLeast(value: List[Instruction], label: String): List[Instruction] = // limit = max(cantidad de dígitos significativos, value)
@@ -364,18 +377,13 @@ object FloatRoutines:
 
   private val special: List[Instruction] = List(
     LOAD(exponent), PUSH(255), EQ, BF(toStringFinite), // exponente 255: NaN o infinito
-    LOAD(significand), PUSH(0), NE, BF(toStringInfinite) // con fracción distinta de 0 es NaN
-  ) ++ StringRoutines.creation("NaN") ++ List(
-    STORE(4), JUMP(toStringEnd), LABEL(toStringInfinite), LOAD(sign), BF(toStringPositiveInfinite)
-  ) ++ StringRoutines.creation("-Infinity") ++ List(
-    STORE(4), JUMP(toStringEnd), LABEL(toStringPositiveInfinite)
-  ) ++ StringRoutines.creation("Infinity") ++ List(
-    STORE(4), JUMP(toStringEnd),
-    LABEL(toStringFinite), LOAD(exponent), PUSH(0), EQ, LOAD(significand), PUSH(0), EQ, AND, BF(toStringNonZero), LOAD(sign), BF(toStringPositiveZero) // exponente y fracción 0: cero con signo
-  ) ++ StringRoutines.creation("-0.0") ++ List(
-    STORE(4), JUMP(toStringEnd), LABEL(toStringPositiveZero)
-  ) ++ StringRoutines.creation("0.0") ++ List(
-    STORE(4), JUMP(toStringEnd)
+    LOAD(significand), PUSH(0), NE, BF(toStringInfinite), PUSH_LABEL(nanText), JUMP(toStringSpecial), // con fracción distinta de 0 es NaN
+    LABEL(toStringInfinite), LOAD(sign), BF(toStringPositiveInfinite), PUSH_LABEL(negativeInfinityText), JUMP(toStringSpecial),
+    LABEL(toStringPositiveInfinite), PUSH_LABEL(infinityText), JUMP(toStringSpecial),
+    LABEL(toStringFinite), LOAD(exponent), PUSH(0), EQ, LOAD(significand), PUSH(0), EQ, AND, BF(toStringNonZero), LOAD(sign), BF(toStringPositiveZero), // exponente y fracción 0: cero con signo
+    PUSH_LABEL(negativeZeroText), JUMP(toStringSpecial),
+    LABEL(toStringPositiveZero), PUSH_LABEL(zeroText),
+    LABEL(toStringSpecial), RMEM(1), SWAP, PUSH_LABEL(StringRoutines.fromNameLabel), CALL, STORE(4), JUMP(toStringEnd) // copia el texto fijo al heap y lo devuelve
   )
 
   private val expansion: List[Instruction] = List(
@@ -427,7 +435,7 @@ object FloatRoutines:
   ) ++ character('-') ++ List(
     LABEL(toStringUnsigned), LOAD(decimalExponent), PUSH(-3), LT, LOAD(decimalExponent), PUSH(7), GE, OR, BF(toStringPlain), // notación científica si el exponente decimal está fuera de [-3, 7)
     PUSH(0), STORE(index)
-  ) ++ append(digitAtIndex) ++ character('.') ++ List(PUSH(1), STORE(index)) ++ limitAtLeast(List(PUSH(2)), toStringScientificLimit) ++ appendDigits(toStringScientificDigits) ++ character('E') ++ List(
+  ) ++ append(digitAtIndex) ++ character('.') ++ List(PUSH(1), STORE(index)) ++ limitAtLeast(List(PUSH(2)), toStringScientificLimit) ++ appendDigits ++ character('E') ++ List(
     LOAD(decimalExponent), PUSH(0), LT, BF(toStringPositiveExponent), LOAD(decimalExponent), NEG, STORE(decimalExponent)
   ) ++ character('-') ++ List(
     LABEL(toStringPositiveExponent), LOAD(decimalExponent), PUSH(10), GE, BF(toStringOneDigitExponent) // el exponente tiene a lo sumo 2 dígitos
@@ -442,10 +450,10 @@ object FloatRoutines:
   ) ++ character('0') ++ List(
     LOAD(index), PUSH(1), ADD, STORE(index), JUMP(toStringZeros),
     LABEL(toStringZerosEnd), LOAD(significantDigits), STORE(limit)
-  ) ++ appendDigits(toStringSmallDigits) ++ List(
+  ) ++ appendDigits ++ List(
     JUMP(toStringWritten),
     LABEL(toStringIntegerPart), PUSH(0), STORE(index), LOAD(decimalExponent), PUSH(1), ADD, STORE(limit) // parte entera: los primeros exponente + 1 dígitos
-  ) ++ appendDigits(toStringIntegerDigits) ++ character('.') ++ limitAtLeast(List(LOAD(decimalExponent), PUSH(2), ADD), toStringFractionLimit) ++ appendDigits(toStringFractionDigits) ++ List( // al menos un decimal
+  ) ++ appendDigits ++ character('.') ++ limitAtLeast(List(LOAD(decimalExponent), PUSH(2), ADD), toStringFractionLimit) ++ appendDigits ++ List( // al menos un decimal
     LABEL(toStringWritten), RMEM(1), LOAD(position), PUSH(3), ADD, PUSH_LABEL(HeapRoutines.mallocLabel), CALL, STORE(string), // String del tamaño justo: VT, longitud, caracteres y terminador
     LOAD(string), PUSH_LABEL(ClassST.vtLabel("String")), STOREREF(0), LOAD(string), LOAD(position), STOREREF(1), // desplazamiento 0: VT de String; desplazamiento 1: longitud
     LOAD(string), LOAD(position), ADD, PUSH(0), STOREREF(2), // terminador 0
@@ -454,13 +462,13 @@ object FloatRoutines:
     LABEL(toStringCopied), LOAD(string), STORE(4) // deja el String en la celda de retorno
   )
 
-  private val floatToString: List[Instruction] = List(
-    LABEL(toStringLabel), LOADFP, LOADSP, STOREFP, // float_to_string(x): x en 3, retorno en 4
+  private val floatToString: List[Instruction] = (DATA :: texts) ++ List(
+    CODE, LABEL(toStringLabel), LOADFP, LOADSP, STOREFP, // float_to_string(x): x en 3, retorno en 4
     LOAD(3), PUSH(0), PUSH(0), PUSH_LABEL(unpackLabel), CALL, // signo, exponente y fracción quedan en las locales 0, -1 y -2
     RMEM(localCells + bufferCells - 3) // el resto de las locales y el buffer
   ) ++ special ++ expansion ++ rounding ++ formatting ++ List(
     LABEL(toStringEnd), FMEM(localCells + bufferCells), STOREFP, RET(1) // libera las locales y el buffer, restaura fp y saca el parámetro
-  )
+  ) ++ subroutines
 
   val negation: List[Instruction] = List(PUSH(signBit), ADD) // menos unario: invierte el bit de signo sumando el mínimo int
 
