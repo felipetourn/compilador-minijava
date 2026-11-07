@@ -534,18 +534,19 @@ case class BinaryExpression(token: Token, left: CompoundExpression, right: Compo
       case (AND, _) => shortCircuit(BF(_))
       case (OR, _) => shortCircuit(BT(_))
       case _ if isConcatenation =>
-        (RMEM(1) :: stringOf(left, leftOperandType)) ++ stringOf(right, rightOperandType) ++ List(PUSH_LABEL(StringRoutines.concatenationLabel), CALL)
+        (RMEM(1) :: concatenationOperand(left, leftOperandType)) ++ concatenationOperand(right, rightOperandType) ++ List(PUSH_LABEL(StringRoutines.concatenationLabel), CALL)
       case _ if isFloatOperation => left.generateCoerced() ++ right.generateCoerced() ++ floatOperation
       case _ => left.generate() ++ right.generate() :+ operation
     }
   }
 
-  private def stringOf(operand: CompoundExpression, operandType: Option[ExpressionType]): List[Instruction] = {
-    operandType match {
-      case Some(t: Type) if t.sameType(charType) => (RMEM(1) :: operand.generate()) ++ List(PUSH_LABEL(StringRoutines.charToStringLabel), CALL)
-      case Some(t: Type) if t.sameType(intType) => (RMEM(1) :: operand.generate()) ++ List(PUSH_LABEL(StringRoutines.intToStringLabel), CALL)
-      case _ => operand.generate()
+  private def concatenationOperand(operand: CompoundExpression, operandType: Option[ExpressionType]): List[Instruction] = {
+    val handler = operandType match {
+      case Some(t: Type) if t.sameType(charType) => StringRoutines.charOperand
+      case Some(t: Type) if t.sameType(intType) => StringRoutines.intOperand
+      case _ => StringRoutines.stringOperand
     }
+    operand.generate() :+ PUSH_LABEL(handler)
   }
 
   private def isString(operandType: ExpressionType): Boolean = operandType match {
