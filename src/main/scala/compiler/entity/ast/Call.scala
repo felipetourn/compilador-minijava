@@ -28,6 +28,9 @@ trait Call extends ASTNode {
     }
   }
 
+  protected def callsGenericMethod(method: Option[MethodST]): Boolean =
+    typeArguments.isEmpty && method.exists(_.generics.nonEmpty)
+
   protected def checkMethodCall(m: MethodST): ReturnType = {
     val method =
       if m.generics.isEmpty then ignoreTypeArguments(m)
@@ -110,9 +113,24 @@ trait Call extends ASTNode {
         rest.find(e => !e.sameType(exact)).foreach(e => throw incompatibleBounds(exact, e))
         lowers.find(l => !l.conformsTo(exact)).foreach(l => throw incompatibleBounds(exact, l))
         Some(exact)
-      case Nil if lowers.nonEmpty => lowers.find(l => lowers.forall(_.conformsTo(l))).orElse(Some(ReferenceType.objectType))
+      case Nil if lowers.nonEmpty => lowers.find(l => lowers.forall(_.conformsTo(l))).orElse(Some(leastUpperBound(lowers, uppers)))
       case Nil if uppers.nonEmpty => uppers.find(u => uppers.forall(u.conformsTo)).orElse(uppers.headOption)
       case Nil => None
+    }
+  }
+
+  private def leastUpperBound(lowers: List[Type], uppers: List[Type]): Type = {
+    val common = supertypes(lowers.head).filter(c => lowers.forall(_.conformsTo(c)))
+    val minimal = common.filter(c => common.forall(o => o.sameType(c) || !o.conformsTo(c)))
+    minimal.find(m => uppers.forall(m.conformsTo)).orElse(minimal.headOption).getOrElse(ReferenceType.objectType)
+  }
+
+  private def supertypes(t: Type): List[Type] = {
+    t match {
+      case r: ReferenceType =>
+        val parents = SymbolTable.instance.findType(r.name).filter(_.isValid).toList.flatMap(_.instantiatedSupertypes(r))
+        (r :: parents.flatMap(supertypes)).foldLeft(List.empty[Type])((visited, s) => if visited.exists(_.sameType(s)) then visited else visited :+ s)
+      case _ => List(t)
     }
   }
 

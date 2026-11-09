@@ -103,6 +103,8 @@ sealed abstract class Primary extends Operand, Chainable {
 
   protected def isPrimaryCall: Boolean = false
 
+  protected def primaryUsesTarget: Boolean = false
+
   final override def generate(): List[Instruction] =
     generatePrimary() ++ chain.toList.flatMap(_.generate())
 
@@ -112,6 +114,18 @@ sealed abstract class Primary extends Operand, Chainable {
   override def isAssignable: Boolean = decidedByChain(isPrimaryAssignable, _.isAssignable)
 
   override def isCall: Boolean = decidedByChain(isPrimaryCall, _.isCall)
+
+  override def usesTarget: Boolean = {
+    chain match {
+      case None => primaryUsesTarget
+      case Some(c) =>
+        try {
+          c.usesTargetAfter(checkPrimary())
+        } catch {
+          case _: SemanticException => false
+        }
+    }
+  }
 
   override def checkAgainst(target: Type, errorToken: Token, narrowing: Boolean)(mismatch: String => String): Unit = {
     lastInChain match {
@@ -170,6 +184,9 @@ case class MethodCall(token: Token, args: List[Expression]) extends Primary with
 
   override protected def isPrimaryCall: Boolean = true
 
+  override protected def primaryUsesTarget: Boolean =
+    callsGenericMethod(SymbolTable.instance.currentType.findMethod(token.lexeme, args.length))
+
   override protected def checkPrimary(): ExpressionType = {
     SymbolTable.instance.currentType.findMethod(token.lexeme, args.length) match {
       case Some(m) =>
@@ -200,6 +217,9 @@ case class MethodCall(token: Token, args: List[Expression]) extends Primary with
 case class StaticMethodCall(token: Token, classToken: Token, override val typeArguments: List[Type], args: List[Expression]) extends Primary with Call {
 
   override protected def isPrimaryCall: Boolean = true
+
+  override protected def primaryUsesTarget: Boolean =
+    callsGenericMethod(SymbolTable.instance.findType(classToken.lexeme).flatMap(_.findMethod(token.lexeme, args.length)))
 
   override protected def checkPrimary(): ExpressionType = {
     SymbolTable.instance.findType(classToken.lexeme) match {
@@ -249,6 +269,13 @@ case class SuperAccess(token: Token, superToken: Token) extends Primary with Sup
 case class SuperMethodCall(token: Token, superToken: Token, override val typeArguments: List[Type], args: List[Expression]) extends Primary with Call with SuperReference {
 
   override protected def isPrimaryCall: Boolean = true
+
+  override protected def primaryUsesTarget: Boolean = {
+    SymbolTable.instance.currentType match {
+      case c: ClassST => callsGenericMethod(SymbolTable.instance.findType(c.superclass.name).flatMap(_.findMethod(token.lexeme, args.length)))
+      case _ => false
+    }
+  }
 
   override protected def checkPrimary(): ExpressionType = {
     val parent = superclass()
@@ -436,7 +463,7 @@ case class ParenthesizedExpression(token: Token, expression: Expression) extends
 
   override def constantValue: Option[ConstantValue] = if chain.isEmpty then expression.constantValue else None
 
-  override def usesTarget: Boolean = chain.isEmpty && expression.usesTarget
+  override protected def primaryUsesTarget: Boolean = expression.usesTarget
 
   override protected def generatePrimary(): List[Instruction] = expression.generateCoerced()
 }
@@ -758,7 +785,7 @@ case class DiamondCreation(token: Token, args: List[Expression]) extends Primary
 
   override protected def isPrimaryCall: Boolean = true
 
-  override def usesTarget: Boolean = chain.isEmpty
+  override protected def primaryUsesTarget: Boolean = true
 
   override protected def checkPrimary(): ExpressionType = {
     val c = createdClass()

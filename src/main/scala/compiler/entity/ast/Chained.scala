@@ -22,6 +22,15 @@ sealed abstract class Chained extends ASTNode, Chainable {
 
   final def isCall: Boolean = decidedByChain(isLinkCall, _.isCall)
 
+  final def usesTargetAfter(receiverType: ExpressionType): Boolean = {
+    chain match {
+      case None => linkUsesTarget(receiverType)
+      case Some(c) => c.usesTargetAfter(checkLink(receiverType))
+    }
+  }
+
+  protected def linkUsesTarget(receiverType: ExpressionType): Boolean = false
+
   final def generate(): List[Instruction] =
     generateLink() ++ chain.toList.flatMap(_.generate())
 
@@ -104,6 +113,13 @@ case class ChainedVar(token: Token) extends Chained {
 }
 
 case class ChainedMethod(token: Token, override val typeArguments: List[Type], args: List[Expression]) extends Chained with Call {
+
+  override protected def linkUsesTarget(receiverType: ExpressionType): Boolean = {
+    receiverType match {
+      case r: ReferenceType => callsGenericMethod(SymbolTable.instance.findType(r.name).flatMap(_.findMethod(token.lexeme, args.length)))
+      case _ => false
+    }
+  }
 
   override protected def checkLink(receiverType: ExpressionType): ExpressionType = {
     receiverType match {

@@ -222,7 +222,7 @@ class SymbolTable {
   def functionalMethod(target: Type): Option[MethodST] = {
     target match {
       case rt: ReferenceType =>
-        findType(rt.name).collect { case i: InterfaceST if i.isValid => i }.flatMap { interfaceST =>
+        findType(rt.name).collect { case i: InterfaceST if i.isValid && i.modifier != TypeModifier.Sealed => i }.flatMap { interfaceST =>
           interfaceST.allMethods.filterNot(isObjectMethod).toList match {
             case List(m) if m.generics.isEmpty => Some(m.instantiateMethod(interfaceST.substitutionFor(interfaceST, rt)))
             case _ => None
