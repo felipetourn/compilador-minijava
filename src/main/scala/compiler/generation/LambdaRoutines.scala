@@ -1,10 +1,12 @@
 package compiler.generation
 
+import scala.collection.mutable
+
 object LambdaRoutines:
-  private var accumulated: List[List[Instruction]] = List.empty
+  private val accumulated = mutable.ListBuffer.empty[List[Instruction]]
 
-  def reset(): Unit = accumulated = List.empty
+  def reset(): Unit = accumulated.clear()
 
-  def add(code: List[Instruction]): Unit = accumulated = accumulated :+ code
+  def add(code: List[Instruction]): Unit = accumulated += code
 
-  def routines: List[List[Instruction]] = accumulated
+  def routines: List[List[Instruction]] = accumulated.toList

@@ -1,39 +1,45 @@
 package sourcemanager;
 
-import java.io.IOException;
+import java.io.FileNotFoundException;
 
 public class DetailedEfficientSourceManager extends EfficientSourceManager implements DetailedSourceManager {
-    private final StringBuilder currentLine;
+    private int lineStart;
+    private int nextLineStart;
     private int columnNumber;
     private boolean lineJustEnded = false;
 
     public DetailedEfficientSourceManager() {
         super();
-        currentLine = new StringBuilder();
-        columnNumber = 0;
+        resetDetails();
     }
 
     @Override
-    public void open(String filePath) throws java.io.FileNotFoundException {
+    public void open(String filePath) throws FileNotFoundException {
         super.open(filePath);
-        currentLine.setLength(0);
+        resetDetails();
+    }
+
+    private void resetDetails() {
+        lineStart = 0;
+        nextLineStart = 0;
         columnNumber = 0;
+        lineJustEnded = false;
     }
 
     @Override
-    public char getNextChar() throws IOException {
+    public char getNextChar() {
         char c = super.getNextChar();
 
         if (lineJustEnded) {
-            currentLine.setLength(0);
+            lineStart = nextLineStart;
             columnNumber = 0;
             lineJustEnded = false;
         }
 
         if (c == '\n') {
             lineJustEnded = true;
+            nextLineStart = position;
         } else if (c != END_OF_FILE) {
-            currentLine.append(c);
             columnNumber++;
         }
 
@@ -46,28 +52,19 @@ public class DetailedEfficientSourceManager extends EfficientSourceManager imple
     }
 
     @Override
-    public String getCurrentLineText() throws IOException {
+    public String getCurrentLineText() {
+        int end;
         if (lineJustEnded) {
-            return currentLine.toString();
+            end = nextLineStart - 1;
+        } else {
+            end = lineStart;
+            while (end < content.length && content[end] != '\n') {
+                end++;
+            }
         }
-        StringBuilder full = new StringBuilder(currentLine);
-        java.util.List<Integer> consumed = new java.util.ArrayList<>();
-
-        int c = readRaw();
-        while (c != -1 && c != '\n' && c != '\r') {
-            full.append((char) c);
-            consumed.add(c);
-            c = readRaw();
+        if (end < lineStart) {
+            end = lineStart;
         }
-
-        if (c != -1) {
-            consumed.add(c);
-        }
-
-        for (int ch : consumed) {
-            pushBack(ch);
-        }
-
-        return full.toString();
+        return new String(content, lineStart, end - lineStart);
     }
 }

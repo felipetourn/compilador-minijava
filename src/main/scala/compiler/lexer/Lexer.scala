@@ -6,8 +6,8 @@ import sourcemanager.{DetailedSourceManager, SourceManager}
 import scala.annotation.tailrec
 
 class Lexer(private val sourceManager: DetailedSourceManager) {
-  private var lexeme: String = ""
-  private var tokenValue = ""
+  private val lexeme = new StringBuilder
+  private val tokenValue = new StringBuilder
   private var tokenLine = 1
   private var tokenColumn = 1
   private var actualCharacter: Char = sourceManager.getNextChar
@@ -15,17 +15,18 @@ class Lexer(private val sourceManager: DetailedSourceManager) {
   private val MAX_INT_DIGITS = 9
 
   def nextToken(): Token = {
-    lexeme = ""
-    tokenValue = ""
+    lexeme.clear()
+    tokenValue.clear()
     handleStart()
   }
 
-  private def updateLexeme(): Unit =
-    lexeme += actualCharacter
-    tokenValue += actualCharacter
+  private def updateLexeme(): Unit = {
+    lexeme.append(actualCharacter)
+    tokenValue.append(actualCharacter)
+  }
 
   private def updateLexemeOnly(): Unit =
-    lexeme += actualCharacter
+    lexeme.append(actualCharacter)
 
   private def updateActualCharacter(): Char = {
     actualCharacter = sourceManager.getNextChar
@@ -38,7 +39,7 @@ class Lexer(private val sourceManager: DetailedSourceManager) {
       case SourceManager.END_OF_FILE =>
         tokenLine = sourceManager.getLineNumber
         tokenColumn = sourceManager.getColumnNumber
-        lexeme = "$"
+        lexeme.clear(); lexeme.append("$")
         handleFinish(TokenType.EOF);
       case c if c.isWhitespace =>
         updateActualCharacter()
@@ -108,8 +109,8 @@ class Lexer(private val sourceManager: DetailedSourceManager) {
       case _ => handleFinish(TokenType.DOUBLE)
 
   private def handleSuffix(isFloatSuffix: Boolean): Token =
-    lexeme += actualCharacter
-    tokenValue += actualCharacter
+    lexeme.append(actualCharacter)
+    tokenValue.append(actualCharacter)
     updateActualCharacter()
     handleFinish(if isFloatSuffix then TokenType.FLOAT else TokenType.DOUBLE)
 
@@ -171,7 +172,7 @@ class Lexer(private val sourceManager: DetailedSourceManager) {
       updateActualCharacter()
       handleMetVarIdentifier()
     } else {
-      Keywords.get(lexeme) match
+      Keywords.get(lexeme.toString) match
         case Some(kw) => handleFinish(kw)
         case None => handleFinish(TokenType.METVAR_IDENTIFIER)
     }
@@ -185,8 +186,8 @@ class Lexer(private val sourceManager: DetailedSourceManager) {
   @tailrec
   private def handleLineComment(): Token =
     actualCharacter match
-      case SourceManager.END_OF_FILE => lexeme = ""; handleStart();
-      case '\n' => updateActualCharacter(); lexeme = ""; handleStart();
+      case SourceManager.END_OF_FILE => lexeme.clear(); handleStart();
+      case '\n' => updateActualCharacter(); lexeme.clear(); handleStart();
       case _ => updateActualCharacter(); handleLineComment();
 
   @tailrec
@@ -200,7 +201,7 @@ class Lexer(private val sourceManager: DetailedSourceManager) {
   private def handleMultilineCommentStar(): Token =
     actualCharacter match
       case SourceManager.END_OF_FILE => handleError("Open multiline comment");
-      case '/' => updateActualCharacter(); lexeme = ""; handleStart();
+      case '/' => updateActualCharacter(); lexeme.clear(); handleStart();
       case '*' => updateActualCharacter(); handleMultilineCommentStar()
       case _ => updateActualCharacter(); handleMultilineComment();
 
@@ -220,8 +221,8 @@ class Lexer(private val sourceManager: DetailedSourceManager) {
       case '\n' => handleError("Incomplete string escape at the end of the line");
       case 'u' => updateLexemeOnly(); updateActualCharacter(); handleUnicodeU(handleString);
       case _ =>
-        lexeme += actualCharacter
-        tokenValue += interpretEscape(actualCharacter)
+        lexeme.append(actualCharacter)
+        tokenValue.append(interpretEscape(actualCharacter))
         updateActualCharacter()
         handleString()
 
@@ -247,8 +248,8 @@ class Lexer(private val sourceManager: DetailedSourceManager) {
       case '\n' => handleError("Incomplete character escape at the end of the line")
       case 'u' => updateLexemeOnly(); updateActualCharacter(); handleUnicodeU(handleCharClose);
       case _ =>
-        lexeme += actualCharacter
-        tokenValue += interpretEscape(actualCharacter)
+        lexeme.append(actualCharacter)
+        tokenValue.append(interpretEscape(actualCharacter))
         updateActualCharacter()
         handleCharClose()
 
@@ -279,7 +280,7 @@ class Lexer(private val sourceManager: DetailedSourceManager) {
   @tailrec
   private def handleUnicodeEscape(digits: Int, value: Int, continuation: () => Token): Token =
     if digits == 4 then {
-      tokenValue += value.toChar
+      tokenValue.append(value.toChar)
       continuation()
     } else {
       val d = hexValue(actualCharacter)
@@ -339,10 +340,10 @@ class Lexer(private val sourceManager: DetailedSourceManager) {
       case _ => updateActualCharacter(); handleError("Another | expected")
 
   private def handleError(message: String): Nothing =
-    throw LexicalException(lexeme, tokenLine, tokenColumn, sourceManager.getCurrentLineText, message)
+    throw LexicalException(lexeme.toString, tokenLine, tokenColumn, sourceManager.getCurrentLineText, message)
 
   private def handleFinish(tokenType: TokenType): Token =
-    Token(tokenType, lexeme, tokenLine, tokenValue, tokenColumn)
+    Token(tokenType, lexeme.toString, tokenLine, tokenValue.toString, tokenColumn)
 
   private def singleCharToken(t: TokenType): Token =
     updateLexeme()
