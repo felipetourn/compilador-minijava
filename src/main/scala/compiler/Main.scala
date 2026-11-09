@@ -11,8 +11,19 @@ import java.io.PrintStream
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path}
 
+import scala.util.{Success, Try}
+
 object Main:
+  private val STACK_SIZE: Long = 512L * 1024 * 1024
+
   def main(args: Array[String]): Unit =
+    var result: Try[Unit] = Success(())
+    val compiler = Thread(null, () => result = Try(compile(args)), "compiler", STACK_SIZE)
+    compiler.start()
+    compiler.join()
+    result.get
+
+  private def compile(args: Array[String]): Unit =
     System.setOut(new PrintStream(System.out, true, StandardCharsets.UTF_8))
 
     val onlyLexer = args.contains("-l")
