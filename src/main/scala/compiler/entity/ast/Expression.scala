@@ -167,7 +167,7 @@ case class StringLiteral(token: Token) extends Primary {
   }
 
   override protected def generatePrimary(): List[Instruction] =
-    List(PUSH_LABEL(StringLiterals.label(token.value.slice(1, token.value.length - 1))))
+    List(PUSH_LABEL(StringLiterals.label(token.value.slice(1, token.value.length - 1))), LOADREF(0))
 }
 
 case class ThisLiteral(token: Token) extends Primary {

@@ -12,6 +12,7 @@ import compiler.entity.{Token, TokenType}
 import compiler.generation.Instruction.{CALL, CODE, HALT, PUSH_LABEL}
 import compiler.generation.{ArrayRoutines, FloatRoutines, HeapRoutines, InstanceOfRoutines, Instruction, LabelGenerator, LambdaRoutines, Peephole, ReachableCode, StringLiterals, StringRoutines}
 
+import scala.annotation.tailrec
 import scala.collection.mutable
 import scala.compiletime.uninitialized
 
@@ -282,8 +283,16 @@ class SymbolTable {
     val main = types.values.view.flatMap(_.findMethod("main", 0)).find(_.isStatic)
       .getOrElse(throw new IllegalStateException("program has no static method main"))
     val units = types.values.toList.flatMap(_.generate())
-    val entry = List(CODE, PUSH_LABEL(HeapRoutines.initLabel), CALL, PUSH_LABEL(main.label), CALL, HALT)
-    Peephole.optimize(ReachableCode.select(entry :: HeapRoutines.routines ++ ArrayRoutines.routines ++ StringRoutines.routines ++ FloatRoutines.routines ++ units ++ LambdaRoutines.routines ++ InstanceOfRoutines.routines ++ StringLiterals.routines))
+    val blocks = HeapRoutines.routines ++ ArrayRoutines.routines ++ StringRoutines.routines ++ FloatRoutines.routines ++ units ++ LambdaRoutines.routines ++ InstanceOfRoutines.routines ++ StringLiterals.routines
+    Peephole.optimize(selectReachable(main.label, blocks, Set.empty))
+  }
+
+  @tailrec
+  private def selectReachable(mainLabel: String, blocks: List[List[Instruction]], literals: Set[String]): List[Instruction] = {
+    val entry = List(CODE, PUSH_LABEL(HeapRoutines.initLabel), CALL) ++ StringLiterals.initialization(literals) ++ List(PUSH_LABEL(mainLabel), CALL, HALT)
+    val selected = ReachableCode.select(entry :: blocks)
+    val reached = StringLiterals.reached(selected)
+    if reached == literals then selected else selectReachable(mainLabel, blocks, reached)
   }
 
   def checkMain(): Unit = {
