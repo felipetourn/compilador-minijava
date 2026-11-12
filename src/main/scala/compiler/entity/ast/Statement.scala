@@ -51,6 +51,8 @@ case class Block(token: Token, statements: List[Statement], closeToken: Token) e
 
 case class EmptyStatement(token: Token) extends Statement {
   override def check(): Unit = {}
+
+  override def generate(): List[Instruction] = List.empty
 }
 
 case class ReturnStatement(token: Token, expression: Option[Expression]) extends Statement {

@@ -5,7 +5,7 @@ import compiler.entity.TokenType.*
 import compiler.entity.symbolTable.*
 import compiler.entity.symbolTable.PrimitiveType.{booleanType, charType, intType}
 import compiler.generation.Instruction.{ADD, BF, BT, CALL, CODE, DATA, DIV, DUP, DW, EQ, GE, GT, JUMP, LABEL, LE, LOAD, LOADFP, LOADREF, LOADSP, LT, MOD, MUL, NE, NEG, POP, PUSH, PUSH_LABEL, RET, RMEM, STORE, STOREFP, STOREREF, SUB, SWAP}
-import compiler.generation.{ArrayRoutines, FloatRoutines, Instruction, LabelGenerator, LambdaRoutines, StringLiterals, StringRoutines}
+import compiler.generation.{ArrayRoutines, FloatRoutines, InstanceOfRoutines, Instruction, LabelGenerator, LambdaRoutines, StringLiterals, StringRoutines}
 import compiler.semantic.{SemanticException, SymbolTable}
 
 type ConstantValue = Int | Float | Double | Boolean
@@ -427,6 +427,8 @@ case class ArrayInitializer(token: Token, baseType: Type, dims: Int, elements: L
     checkElements(arrayType)
     arrayType
   }
+
+  override protected def generatePrimary(): List[Instruction] = generateElements()
 }
 
 case class NestedInitializer(token: Token, elements: List[Expression]) extends Expression with ArrayInitialization {
@@ -441,6 +443,8 @@ case class NestedInitializer(token: Token, elements: List[Expression]) extends E
       case _ => throw new SemanticException(errorToken, mismatch("array initializer"))
     }
   }
+
+  override def generate(): List[Instruction] = generateElements()
 }
 
 case class ParenthesizedExpression(token: Token, expression: Expression) extends Primary {
@@ -661,6 +665,8 @@ case class BinaryExpression(token: Token, left: CompoundExpression, right: Compo
 }
 
 case class InstanceOf(token: Token, left: CompoundExpression, typeToken: Token) extends CompoundExpression {
+  private[ast] var knownSubtype: Boolean = false
+
   override def check(): ExpressionType = {
     val leftType = left.check() match {
       case t@(_: PrimitiveType | _: VoidType) =>
@@ -681,8 +687,16 @@ case class InstanceOf(token: Token, left: CompoundExpression, typeToken: Token) 
         throw new SemanticException(token, s"incompatible types in instanceof: ${leftType.displayName} cannot be converted to ${typeToken.lexeme}")
       case _ => ()
     }
+    knownSubtype = testedType.name == "Object" || (leftType match {
+      case rt: ReferenceType => SymbolTable.instance.findSupertype(rt, testedType.name).isDefined
+      case _ => false
+    })
     booleanType
   }
+
+  override def generate(): List[Instruction] =
+    if knownSubtype then left.generate() ++ List(PUSH(0), NE)
+    else (RMEM(1) :: left.generate()) ++ List(PUSH_LABEL(InstanceOfRoutines.label(typeToken.lexeme)), CALL)
 }
 
 case class UnaryExpression(token: Token, operand: CompoundExpression) extends CompoundExpression {
@@ -884,6 +898,7 @@ case class TernaryExpression(token: Token, condition: Expression, thenExpression
 case class Lambda(token: Token, parameters: List[Token], body: Expression) extends Expression {
   private[ast] var functionalMethod: Option[MethodST] = None
   private[ast] var lambdaParameters: List[LocalVariableST] = List.empty
+  private[ast] var functionalType: Option[Type] = None
   private val runtimeName: String = "Lambda"
 
   override def needsTarget: Boolean = true
@@ -900,6 +915,7 @@ case class Lambda(token: Token, parameters: List[Token], body: Expression) exten
         )
         lambdaParams.zipWithIndex.foreach((p, i) => p.offset = m.arity + 3 - i)
         functionalMethod = Some(m)
+        functionalType = Some(target)
         lambdaParameters = lambdaParams
         SymbolTable.instance.openLambdaScope(lambdaParams)
         try {
@@ -938,6 +954,7 @@ case class Lambda(token: Token, parameters: List[Token], body: Expression) exten
     val data = List(DATA, DW(ClassST.nameLabel(base), List(runtimeName.length.toString, s"\"$runtimeName\"")),
       DW(ClassST.namePointerLabel(base), List(ClassST.nameLabel(base))), DW(ClassST.vtLabel(base), virtualTable), DW(objectLabel, List(ClassST.vtLabel(base))), CODE)
     LambdaRoutines.add(data ++ routine)
+    functionalType.foreach(t => InstanceOfRoutines.addLambda(t, ClassST.vtLabel(base)))
     List(PUSH_LABEL(objectLabel))
   }
 
