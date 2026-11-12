@@ -1,5 +1,5 @@
 ///<a:true>&<b:true>&<c:false>&<d:String>&<e:hola>&<f:3000>&<g:>&exitosamente
-// Literales String como objetos unicos en .DATA, como en Java: el mismo literal en dos lugares es el mismo objeto (==), una concatenacion crea un objeto nuevo, toString sobre un literal, y un literal evaluado 3000 veces en un ciclo sin agotar el heap
+// Literales String como objetos unicos creados en el heap al arrancar, como en Java: el mismo literal en dos lugares es el mismo objeto (==), una concatenacion crea un objeto nuevo, toString sobre un literal, y un literal evaluado 3000 veces en un ciclo sin agotar el heap
 class Init {
     static String saludo()
     {
