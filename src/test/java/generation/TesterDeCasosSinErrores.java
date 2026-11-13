@@ -23,6 +23,7 @@ public class TesterDeCasosSinErrores {
 
     private static final String msgExito = "[SinErrores]";
     private static final String testFilesDirectoryPath = "resources/sinErrores/generation/";
+    private static final String generatedFilesDirectoryPath = "target/generation/";
 
     //TODO: el tipo de esta variable init tiene que ser la clase que tiene el main
     private static final Main init = null;
@@ -75,7 +76,8 @@ public class TesterDeCasosSinErrores {
         for(String s: expectedValues){
             expectedValuesMatchers.add(CoreMatchers.containsString(s));
         }
-        String generatedFileName = "["+name+"].out";
+        new File(generatedFilesDirectoryPath).mkdirs();
+        String generatedFileName = generatedFilesDirectoryPath+"["+name+"].out";
         String[] args = {path, generatedFileName};
         init.main(args);
         String result ="";

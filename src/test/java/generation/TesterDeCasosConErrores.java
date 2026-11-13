@@ -23,6 +23,7 @@ public class TesterDeCasosConErrores {
     private final ByteArrayOutputStream outContent = new ByteArrayOutputStream();
     private final PrintStream originalOut = System.out;
     private static final String testFilesDirectoryPath = "resources/conErrores/generation/";
+    private static final String generatedFilesDirectoryPath = "target/generation/";
     private boolean fullCompilerOuputPrintingInEachTest = true;
      
     @Before
@@ -61,7 +62,8 @@ public class TesterDeCasosConErrores {
     private void probarFallo(String name) {
         String testCaseFilePath = testFilesDirectoryPath+name;
         String errorCode = getErrorCode(testCaseFilePath);
-        String[] args = {testCaseFilePath, "[" + name + "].out"};
+        new File(generatedFilesDirectoryPath).mkdirs();
+        String[] args = {testCaseFilePath, generatedFilesDirectoryPath + "[" + name + "].out"};
         init.main(args);
 
         if(fullCompilerOuputPrintingInEachTest){
