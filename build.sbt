@@ -6,7 +6,7 @@ Test / parallelExecution := false
 
 lazy val root = (project in file("."))
   .settings(
-    name := "compilador",
+    name := "compilador-minijava",
     Compile / mainClass := Some("compiler.Main"),
     assembly / mainClass := Some("compiler.Main"),
     assembly / assemblyJarName := "Compilador.jar",
