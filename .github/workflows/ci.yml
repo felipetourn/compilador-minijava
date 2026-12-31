@@ -1,0 +1,30 @@
+name: CI
+
+on: push
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: sbt
+      - uses: sbt/setup-sbt@v1
+      - run: sbt test
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t minijava .
+      - name: Run a sample program
+        run: |
+          docker run --rm -v "$PWD:/work" minijava /work/resources/sinErrores/generation/gen-33.java | tee output.txt
+          grep -a "lambda ok" output.txt
+          grep -a "exitosamente" output.txt
