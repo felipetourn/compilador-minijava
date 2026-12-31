@@ -1,10 +1,23 @@
 # Compilador de MiniJava
 
+[![CI](https://github.com/felipetourn/compilador-minijava/actions/workflows/ci.yml/badge.svg)](https://github.com/felipetourn/compilador-minijava/actions/workflows/ci.yml)
+
 Compilador de MiniJava, un subconjunto de Java, escrito en Scala 3. Traduce un archivo fuente a código ensamblador para CeIVM, una máquina virtual de pila, sin usar generadores de lexers ni de parsers.
 
 Además del lenguaje base, soporta genéricos, lambdas, clases selladas y punto flotante. La gramática completa está en [docs/Gramatica_final.txt](docs/Gramatica_final.txt).
 
 ## Cómo usarlo
+
+### Con Docker
+
+Compila el programa y lo ejecuta:
+
+```bash
+docker build -t minijava .
+docker run --rm -i -v "${PWD}:/work" minijava /work/programa.java
+```
+
+### Sin Docker
 
 Requiere JDK 21 y [sbt](https://www.scala-sbt.org/).
 
@@ -62,7 +75,7 @@ Diagramas: [tabla de símbolos](docs/DiagramaDeClases.png), [AST](docs/DiagramaD
 sbt test
 ```
 
-La suite tiene 1.291 programas en `resources/`, separados en correctos y con errores para cada etapa. Los de generación se compilan, se ejecutan en CeIVM y se compara su salida.
+La suite tiene 1.291 programas en `resources/`, separados en correctos y con errores para cada etapa. Los de generación se compilan, se ejecutan en CeIVM y se compara su salida. En cada push, GitHub Actions corre la suite y prueba la imagen de Docker.
 
 ## Limitaciones
 
